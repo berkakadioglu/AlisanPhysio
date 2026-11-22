@@ -60,14 +60,14 @@ export default function DemoNavbar({ lang }: { lang: Lang }) {
   const portalLabel = marketingText(lang, MARKETING.nav.portal.anonymous);
 
   return (
-    <header className="marketing-navbar marketing-navbar--scrolled">
-      <div className="marketing-container marketing-navbar__inner">
-        <Link href="/" prefetch={false} className="marketing-wordmark">
+    <header className="twa-navbar twa-navbar--scrolled">
+      <div className="twa-container twa-navbar__inner">
+        <Link href="/" prefetch={false} className="twa-wordmark">
           {MARKETING.brand.name}
         </Link>
 
         <nav
-          className="marketing-navbar__links"
+          className="twa-navbar__links"
           aria-label={marketingText(lang, MARKETING.nav.primaryLabel)}
         >
           {links.map((link) => (
@@ -77,11 +77,11 @@ export default function DemoNavbar({ lang }: { lang: Lang }) {
           ))}
         </nav>
 
-        <div className="marketing-navbar__actions">
-          <div className="marketing-navbar__desktop-controls">
+        <div className="twa-navbar__actions">
+          <div className="twa-navbar__desktop-controls">
             <DemoLanguageToggle label={marketingText(lang, MARKETING.nav.languageLabel)} />
             <ThemeToggle />
-            <Link href="/login" prefetch={false} className="marketing-portal-link">
+            <Link href="/login" prefetch={false} className="twa-portal-link">
               {portalLabel}
             </Link>
           </div>

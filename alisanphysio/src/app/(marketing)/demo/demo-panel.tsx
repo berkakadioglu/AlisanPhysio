@@ -709,7 +709,7 @@ export default function DemoPanel({ lang }: { lang: Lang }) {
   return (
     <main id="main-content" className="min-w-0 overflow-x-clip bg-background text-foreground">
       <section className="border-b border-border pb-12 pt-32 sm:pb-16 sm:pt-36">
-        <div className="marketing-container">
+        <div className="twa-container">
           <div className="max-w-4xl">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="rounded-full border border-brand/25 bg-brand-tint px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand">
@@ -730,7 +730,7 @@ export default function DemoPanel({ lang }: { lang: Lang }) {
       </section>
 
       <section className="py-10 sm:py-14" aria-label={copy(lang, DEMO_DATA.frame.panelLabel)}>
-        <div className="marketing-container">
+        <div className="twa-container">
           <div className="min-w-0 overflow-clip rounded-[1.5rem] border border-border bg-background/85 shadow-lift sm:rounded-[2rem]">
             <aside className="sticky top-[4.5rem] z-30 flex min-w-0 items-start gap-3 border-b border-brand/25 bg-brand-tint px-4 py-3.5 text-brand shadow-sm sm:top-20 sm:items-center sm:px-6">
               <Info className="mt-0.5 h-4 w-4 flex-none sm:mt-0" aria-hidden />
@@ -833,7 +833,7 @@ export default function DemoPanel({ lang }: { lang: Lang }) {
       </section>
 
       <section className="border-t border-border py-14 sm:py-20">
-        <div className="marketing-container">
+        <div className="twa-container">
           <div className="rounded-[1.5rem] border border-brand/25 bg-brand-tint p-6 sm:p-10">
             <div className="max-w-2xl">
               <div className="flex items-center gap-2 text-brand">

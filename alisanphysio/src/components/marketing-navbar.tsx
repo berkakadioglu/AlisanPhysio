@@ -53,18 +53,18 @@ export default function MarketingNavbar({
 
   return (
     <header
-      className={`marketing-navbar${scrolled ? " marketing-navbar--scrolled" : ""}`}
+      className={`twa-navbar${scrolled ? " twa-navbar--scrolled" : ""}`}
     >
-      <span className="marketing-scroll-progress" aria-hidden>
+      <span className="twa-scroll-progress" aria-hidden>
         <span ref={progressRef} />
       </span>
-      <div className="marketing-container marketing-navbar__inner">
-        <Link href="/" className="marketing-wordmark" aria-label={MARKETING.brand.name}>
+      <div className="twa-container twa-navbar__inner">
+        <Link href="/" className="twa-wordmark" aria-label={MARKETING.brand.name}>
           {MARKETING.brand.name}
         </Link>
 
         <nav
-          className="marketing-navbar__links"
+          className="twa-navbar__links"
           aria-label={marketingText(lang, MARKETING.nav.primaryLabel)}
         >
           {links.map((link) => (
@@ -74,11 +74,11 @@ export default function MarketingNavbar({
           ))}
         </nav>
 
-        <div className="marketing-navbar__actions">
-          <div className="marketing-navbar__desktop-controls">
+        <div className="twa-navbar__actions">
+          <div className="twa-navbar__desktop-controls">
             <LanguageToggle />
             <ThemeToggle />
-            <Link href={portalHref} className="marketing-portal-link">
+            <Link href={portalHref} className="twa-portal-link">
               {portalLabel}
             </Link>
           </div>

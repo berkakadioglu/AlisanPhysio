@@ -35,30 +35,30 @@ const completedCounterKeys = new Set<string>();
 const REVEAL_SETTLE_MS = 1800;
 
 function counterKey(element: HTMLElement) {
-  return `${element.dataset.marketingCount ?? "0"}:${element.dataset.marketingCountSuffix ?? ""}`;
+  return `${element.dataset.twaCount ?? "0"}:${element.dataset.twaCountSuffix ?? ""}`;
 }
 
 function counterIsComplete(element: HTMLElement) {
   return (
-    element.dataset.marketingCountComplete === "true" ||
+    element.dataset.twaCountComplete === "true" ||
     completedCounterKeys.has(counterKey(element))
   );
 }
 
 function finishCounter(element: HTMLElement) {
-  const target = Number(element.dataset.marketingCount ?? 0);
-  const suffix = element.dataset.marketingCountSuffix ?? "";
+  const target = Number(element.dataset.twaCount ?? 0);
+  const suffix = element.dataset.twaCountSuffix ?? "";
   element.textContent = `${target}${suffix}`;
-  element.dataset.marketingCountComplete = "true";
+  element.dataset.twaCountComplete = "true";
   completedCounterKeys.add(counterKey(element));
 }
 
 function animateCounter(element: HTMLElement) {
-  const target = Number(element.dataset.marketingCount ?? 0);
-  const suffix = element.dataset.marketingCountSuffix ?? "";
+  const target = Number(element.dataset.twaCount ?? 0);
+  const suffix = element.dataset.twaCountSuffix ?? "";
   const startedAt = performance.now();
   const duration = 1000;
-  element.dataset.marketingCountStarted = "true";
+  element.dataset.twaCountStarted = "true";
 
   let frame = 0;
   const tick = (now: number) => {
@@ -78,9 +78,9 @@ function animateCounter(element: HTMLElement) {
 }
 
 function prepareBenefitIcons(root: HTMLElement, finish = false) {
-  const selector = root.matches(".marketing-benefit")
+  const selector = root.matches(".twa-benefit")
     ? "svg *"
-    : ".marketing-benefit > svg *";
+    : ".twa-benefit > svg *";
   root
     .querySelectorAll<SVGGeometryElement>(selector)
     .forEach((geometry) => {
@@ -110,7 +110,7 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
   const [activeSection, setActiveSection] = useState("hero");
 
   useLayoutEffect(() => {
-    const root = document.querySelector<HTMLElement>(".marketing");
+    const root = document.querySelector<HTMLElement>(".twa");
     if (!root) return;
     const html = document.documentElement;
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -133,11 +133,11 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
     const showEverything = (markFallback = false) => {
       if (markFallback) {
         failedOpen = true;
-        html.classList.add("marketing-motion-fallback");
+        html.classList.add("twa-motion-fallback");
       }
-      delete html.dataset.marketingMotionReady;
-      html.classList.remove("marketing-motion-enabled");
-      root.classList.remove("marketing-motion-ready");
+      delete html.dataset.twaMotionReady;
+      html.classList.remove("twa-motion-enabled");
+      root.classList.remove("twa-motion-ready");
       revealFrames.forEach((frame) => window.cancelAnimationFrame(frame));
       revealFrames.clear();
       revealTimeouts.forEach((timeout) => window.clearTimeout(timeout));
@@ -145,13 +145,13 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       counterCleanups.forEach((cleanup) => cleanup());
       counterCleanups.clear();
       root
-        .querySelectorAll<HTMLElement>("[data-marketing-reveal]")
+        .querySelectorAll<HTMLElement>("[data-twa-reveal]")
         .forEach((item) => {
-          item.classList.remove("marketing-reveal-armed");
+          item.classList.remove("twa-reveal-armed");
           item.classList.add("is-visible");
         });
       root
-        .querySelectorAll<HTMLElement>("[data-marketing-count]")
+        .querySelectorAll<HTMLElement>("[data-twa-count]")
         .forEach(finishCounter);
       prepareBenefitIcons(root, true);
     };
@@ -170,7 +170,7 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
 
     if (
       reduceMotion ||
-      html.classList.contains("marketing-motion-fallback") ||
+      html.classList.contains("twa-motion-fallback") ||
       !("IntersectionObserver" in window) ||
       !("MutationObserver" in window)
     ) {
@@ -190,11 +190,11 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
 
       // Only a node the runtime has registered can ever be hidden. If the
       // following frame stalls, this per-node watchdog removes the armed state.
-      item.classList.add("marketing-reveal-armed");
+      item.classList.add("twa-reveal-armed");
       prepareBenefitIcons(item);
       const timeout = window.setTimeout(() => {
         revealTimeouts.delete(timeout);
-        item.classList.remove("marketing-reveal-armed");
+        item.classList.remove("twa-reveal-armed");
         item.classList.add("is-visible");
         prepareBenefitIcons(item, true);
       }, 700);
@@ -212,7 +212,7 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
         // canceled CSS animations cannot strand nested headline or SVG parts.
         const settleTimeout = window.setTimeout(() => {
           revealTimeouts.delete(settleTimeout);
-          item.classList.remove("marketing-reveal-armed");
+          item.classList.remove("twa-reveal-armed");
           prepareBenefitIcons(item, true);
         }, REVEAL_SETTLE_MS);
         revealTimeouts.add(settleTimeout);
@@ -250,13 +250,13 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
     };
 
     const registerTree = (tree: HTMLElement) => {
-      if (tree.matches("[data-marketing-reveal]")) registerReveal(tree);
+      if (tree.matches("[data-twa-reveal]")) registerReveal(tree);
       tree
-        .querySelectorAll<HTMLElement>("[data-marketing-reveal]")
+        .querySelectorAll<HTMLElement>("[data-twa-reveal]")
         .forEach(registerReveal);
-      if (tree.matches("[data-marketing-count]")) registerCounter(tree);
+      if (tree.matches("[data-twa-count]")) registerCounter(tree);
       tree
-        .querySelectorAll<HTMLElement>("[data-marketing-count]")
+        .querySelectorAll<HTMLElement>("[data-twa-count]")
         .forEach(registerCounter);
     };
 
@@ -315,15 +315,15 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
 
       // This class is a non-authoritative styling hook. The dataset flag is the
       // runtime-only readiness signal read by the inline watchdog.
-      root.classList.add("marketing-motion-ready");
+      root.classList.add("twa-motion-ready");
       readyFrame = window.requestAnimationFrame(() => {
         if (
           !disposed &&
           !failedOpen &&
           !motionDisabled &&
-          !html.classList.contains("marketing-motion-fallback")
+          !html.classList.contains("twa-motion-fallback")
         ) {
-          html.dataset.marketingMotionReady = "true";
+          html.dataset.twaMotionReady = "true";
         }
       });
 
@@ -343,16 +343,16 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       counterCleanups.forEach((cleanup) => cleanup());
       Array.from(counters)
         .filter(
-          (counter) => counter.dataset.marketingCountStarted === "true",
+          (counter) => counter.dataset.twaCountStarted === "true",
         )
         .forEach(finishCounter);
       revealItems.forEach((item) =>
-        item.classList.remove("marketing-reveal-armed"),
+        item.classList.remove("twa-reveal-armed"),
       );
       prepareBenefitIcons(root, true);
-      delete html.dataset.marketingMotionReady;
-      html.classList.remove("marketing-motion-enabled");
-      root.classList.remove("marketing-motion-ready");
+      delete html.dataset.twaMotionReady;
+      html.classList.remove("twa-motion-enabled");
+      root.classList.remove("twa-motion-ready");
     };
   }, [lang, pathname]);
 
@@ -378,8 +378,8 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
 
   return (
     <>
-      <div className="marketing-loading-veil" aria-hidden>
-        <div className="marketing-loading-veil__icons">
+      <div className="twa-loading-veil" aria-hidden>
+        <div className="twa-loading-veil__icons">
           {veilIcons.map((Icon, index) => (
             <Icon key={index} />
           ))}
@@ -389,7 +389,7 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
 
       {pathname === "/" && (
         <nav
-          className="marketing-section-rail"
+          className="twa-section-rail"
           aria-label={marketingText(lang, MARKETING.motion.railLabel)}
         >
           {MARKETING.motion.sectionLinks.map((item, index) => (

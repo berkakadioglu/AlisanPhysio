@@ -8,6 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: DEMO_DATA.metadata.title[lang],
     description: DEMO_DATA.metadata.description[lang],
+    alternates: { canonical: "/demo" },
   };
 }
 

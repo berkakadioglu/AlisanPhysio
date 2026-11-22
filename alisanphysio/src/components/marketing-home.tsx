@@ -33,7 +33,7 @@ const benefitIcons: Record<string, LucideIcon> = {
 
 function SectionIndex({ value }: { value: number }) {
   return (
-    <span className="marketing-section-index" aria-hidden>
+    <span className="twa-section-index" aria-hidden>
       {String(value).padStart(2, "0")}
     </span>
   );
@@ -44,7 +44,7 @@ function HeroMedia({ lang }: { lang: Lang }) {
   const videoId = marketingText(lang, copy.videoId);
 
   return (
-    <div className="marketing-hero-media" data-marketing-reveal>
+    <div className="twa-hero-media" data-twa-reveal>
       {videoId ? (
         <iframe
           src={`${youtubeEmbedUrl(videoId)}?rel=0`}
@@ -53,7 +53,7 @@ function HeroMedia({ lang }: { lang: Lang }) {
           allowFullScreen
         />
       ) : (
-        <div className="marketing-hero-poster">
+        <div className="twa-hero-poster">
           <Image
             src={copy.poster}
             alt={marketingText(lang, copy.posterAlt)}
@@ -61,8 +61,8 @@ function HeroMedia({ lang }: { lang: Lang }) {
             priority
             sizes="(max-width: 767px) 100vw, 70vw"
           />
-          <div className="marketing-hero-poster__scrim" />
-          <span className="marketing-hero-poster__play" aria-hidden>
+          <div className="twa-hero-poster__scrim" />
+          <span className="twa-hero-poster__play" aria-hidden>
             <Play fill="currentColor" />
           </span>
           <p>{marketingText(lang, copy.comingSoon)}</p>
@@ -81,46 +81,46 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
   const headlineLines = marketingText(lang, hero.headline);
 
   return (
-    <main id="main-content" className="marketing-main">
-      <section id="hero" className="marketing-hero" aria-labelledby="hero-heading">
-        <div className="marketing-container marketing-hero__copy">
-          <div className="marketing-hero__rail" data-marketing-reveal>
+    <main id="main-content" className="twa-main">
+      <section id="hero" className="twa-hero" aria-labelledby="hero-heading">
+        <div className="twa-container twa-hero__copy">
+          <div className="twa-hero__rail" data-twa-reveal>
             <SectionIndex value={1} />
             <span>{marketingText(lang, hero.scrollLabel)}</span>
             <ArrowDown aria-hidden />
           </div>
-          <div className="marketing-hero__content">
-            <p className="marketing-eyebrow marketing-delay-1" data-marketing-reveal>
+          <div className="twa-hero__content">
+            <p className="twa-eyebrow twa-delay-1" data-twa-reveal>
               {marketingText(lang, hero.eyebrow)}
             </p>
             <h1
               id="hero-heading"
-              className="marketing-delay-2"
+              className="twa-delay-2"
               data-headline={headlineLines.join("\n")}
-              data-marketing-reveal
+              data-twa-reveal
               style={{ "--headline-line-count": headlineLines.length } as CSSProperties}
             >
               {headlineLines.map((line, index) => (
                 <span
                   key={index}
-                  className="marketing-hero__headline-line"
+                  className="twa-hero__headline-line"
                   style={{ "--headline-line-index": index } as CSSProperties}
                 >
                   <span data-line={line}>{line}</span>
                 </span>
               ))}
-              <span className="marketing-hero__headline-sweep" aria-hidden="true">
+              <span className="twa-hero__headline-sweep" aria-hidden="true">
                 {headlineLines.join("\n")}
               </span>
             </h1>
-            <div className="marketing-hero__intro marketing-delay-3" data-marketing-reveal>
+            <div className="twa-hero__intro twa-delay-3" data-twa-reveal>
               <p>{marketingText(lang, hero.subhead)}</p>
-              <div className="marketing-button-row">
-                <Link href="/pricing" className="marketing-button marketing-button--primary">
+              <div className="twa-button-row">
+                <Link href="/pricing" className="twa-button twa-button--primary">
                   {marketingText(lang, hero.primaryCta)}
                   <ArrowUpRight aria-hidden />
                 </Link>
-                <Link href="/#about" className="marketing-button marketing-button--secondary">
+                <Link href="/#about" className="twa-button twa-button--secondary">
                   {marketingText(lang, hero.secondaryCta)}
                 </Link>
               </div>
@@ -128,38 +128,38 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
           </div>
         </div>
         <div
-          className="marketing-credibility-strip"
+          className="twa-credibility-strip"
           aria-label={marketingText(lang, hero.credibilityLabel)}
         >
-          <div className="marketing-container marketing-credibility-strip__track">
+          <div className="twa-container twa-credibility-strip__track">
             {hero.credibilityItems.map((item) => (
               <span key={item.en}>{marketingText(lang, item)}</span>
             ))}
           </div>
         </div>
-        <div className="marketing-container marketing-hero__media-wrap">
+        <div className="twa-container twa-hero__media-wrap">
           <HeroMedia lang={lang} />
         </div>
       </section>
 
-      <section id="about" className="marketing-about" aria-labelledby="about-heading">
-        <div className="marketing-container marketing-about__grid">
-          <div className="marketing-about__copy">
-            <div className="marketing-section-kicker" data-marketing-reveal>
+      <section id="about" className="twa-about" aria-labelledby="about-heading">
+        <div className="twa-container twa-about__grid">
+          <div className="twa-about__copy">
+            <div className="twa-section-kicker" data-twa-reveal>
               <SectionIndex value={2} />
               <p>{marketingText(lang, about.eyebrow)}</p>
             </div>
-            <h2 id="about-heading" data-marketing-reveal>
+            <h2 id="about-heading" data-twa-reveal>
               {marketingText(lang, about.title)}
             </h2>
-            <div className="marketing-about__bio" data-marketing-reveal>
+            <div className="twa-about__bio" data-twa-reveal>
               {about.bio.map((paragraph) => (
                 <p key={paragraph.en}>
                   {marketingText(lang, paragraph)}
                 </p>
               ))}
             </div>
-            <div className="marketing-about__credentials" data-marketing-reveal>
+            <div className="twa-about__credentials" data-twa-reveal>
               <p>{marketingText(lang, about.credentialsLabel)}</p>
               <ul>
                 {about.credentials.map((credential) => (
@@ -171,7 +171,7 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
               </ul>
             </div>
           </div>
-          <figure className="marketing-about__portrait" data-marketing-reveal>
+          <figure className="twa-about__portrait" data-twa-reveal>
             <Image
               src={about.portrait}
               alt={marketingText(lang, about.portraitAlt)}
@@ -181,12 +181,12 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
             />
             <figcaption>{MARKETING.brand.trainerName}</figcaption>
           </figure>
-          <div className="marketing-about__stats">
+          <div className="twa-about__stats">
             {about.stats.map((stat) => (
               <div key={stat.count}>
                 <strong
-                  data-marketing-count={stat.count}
-                  data-marketing-count-suffix={stat.suffix}
+                  data-twa-count={stat.count}
+                  data-twa-count-suffix={stat.suffix}
                 >
                   {marketingText(lang, stat.value)}
                 </strong>
@@ -197,26 +197,26 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
         </div>
       </section>
 
-      <section id="why" className="marketing-why" aria-labelledby="why-heading">
-        <div className="marketing-container">
-          <div className="marketing-section-heading marketing-section-heading--split">
-            <div className="marketing-section-kicker" data-marketing-reveal>
+      <section id="why" className="twa-why" aria-labelledby="why-heading">
+        <div className="twa-container">
+          <div className="twa-section-heading twa-section-heading--split">
+            <div className="twa-section-kicker" data-twa-reveal>
               <SectionIndex value={3} />
               <p>{marketingText(lang, why.eyebrow)}</p>
             </div>
-            <h2 id="why-heading" data-marketing-reveal>
+            <h2 id="why-heading" data-twa-reveal>
               {marketingText(lang, why.title)}
             </h2>
-            <p data-marketing-reveal>{marketingText(lang, why.intro)}</p>
+            <p data-twa-reveal>{marketingText(lang, why.intro)}</p>
           </div>
-          <div className="marketing-benefit-grid">
+          <div className="twa-benefit-grid">
             {why.items.map((item, index) => {
               const Icon = benefitIcons[item.icon];
               return (
                 <article
                   key={item.icon}
-                  className={`marketing-benefit marketing-benefit--${index + 1}`}
-                  data-marketing-reveal
+                  className={`twa-benefit twa-benefit--${index + 1}`}
+                  data-twa-reveal
                 >
                   <Icon aria-hidden />
                   <span aria-hidden>{String(index + 1).padStart(2, "0")}</span>
@@ -226,9 +226,9 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
               );
             })}
           </div>
-          <div className="marketing-demo-entry" data-marketing-reveal>
+          <div className="twa-demo-entry" data-twa-reveal>
             <div>
-              <p className="marketing-eyebrow">
+              <p className="twa-eyebrow">
                 {marketingText(lang, demoEntry.eyebrow)}
               </p>
               <h3>{marketingText(lang, demoEntry.title)}</h3>
@@ -236,7 +236,7 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
             </div>
             <Link
               href={demoEntry.href}
-              className="marketing-button marketing-button--secondary"
+              className="twa-button twa-button--secondary"
             >
               {marketingText(lang, demoEntry.cta)}
               <ArrowUpRight aria-hidden />
@@ -247,12 +247,12 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
 
       <div
         id="ticker"
-        className="marketing-ticker"
+        className="twa-ticker"
         aria-label={marketingText(lang, MARKETING.ticker.label)}
       >
-        <div className="marketing-ticker__track" aria-hidden>
+        <div className="twa-ticker__track" aria-hidden>
           {[0, 1].map((group) => (
-            <div className="marketing-ticker__group" key={group}>
+            <div className="twa-ticker__group" key={group}>
               {MARKETING.ticker.words.map((word) => (
                 <span key={`${group}-${word.en}`}>
                   {marketingText(lang, word)}
@@ -264,22 +264,22 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
         </div>
       </div>
 
-      <section id="next" className="marketing-next" aria-labelledby="next-heading">
-        <div className="marketing-container marketing-next__inner">
-          <div className="marketing-section-kicker" data-marketing-reveal>
+      <section id="next" className="twa-next" aria-labelledby="next-heading">
+        <div className="twa-container twa-next__inner">
+          <div className="twa-section-kicker" data-twa-reveal>
             <SectionIndex value={4} />
             <p>{marketingText(lang, next.eyebrow)}</p>
           </div>
-          <h2 id="next-heading" data-marketing-reveal>
+          <h2 id="next-heading" data-twa-reveal>
             {marketingText(lang, next.title)}
           </h2>
-          <p data-marketing-reveal>{marketingText(lang, next.body)}</p>
-          <div className="marketing-button-row" data-marketing-reveal>
-            <Link href="/pricing" className="marketing-button marketing-button--primary">
+          <p data-twa-reveal>{marketingText(lang, next.body)}</p>
+          <div className="twa-button-row" data-twa-reveal>
+            <Link href="/pricing" className="twa-button twa-button--primary">
               {marketingText(lang, next.primaryCta)}
               <ArrowUpRight aria-hidden />
             </Link>
-            <Link href="/fms" className="marketing-button marketing-button--secondary">
+            <Link href="/fms" className="twa-button twa-button--secondary">
               {marketingText(lang, next.secondaryCta)}
             </Link>
           </div>

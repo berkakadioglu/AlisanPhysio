@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import StudioCredit from "@/components/studio-credit";
 import { redirect } from "next/navigation";
 import { BRAND } from "@/lib/brand";
@@ -11,6 +12,11 @@ import ClientDashboardShell, {
 } from "@/components/client-dashboard-shell";
 import AppHeader from "./app-header";
 import WhatsAppButton from "./whatsapp-button";
+
+// Inherited by every /dashboard page (their metadata only sets a title).
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 /**
  * Wraps all client-facing pages (/dashboard/*) and adds the floating WhatsApp

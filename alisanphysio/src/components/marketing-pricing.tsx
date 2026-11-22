@@ -26,18 +26,18 @@ function PricingCard({ lang, plan }: { lang: Lang; plan: PricingPlan }) {
   const hasPrice = price.amount > 0;
 
   return (
-    <article className="marketing-price-card marketing-price-card--primary" data-marketing-reveal>
-      <div className="marketing-price-card__topline">
+    <article className="twa-price-card twa-price-card--primary" data-twa-reveal>
+      <div className="twa-price-card__topline">
         <h3>{marketingText(lang, plan.name)}</h3>
       </div>
-      <p className="marketing-price-card__description">{marketingText(lang, plan.description)}</p>
-      <div className="marketing-price-card__price-block">
-        <div className={`marketing-price-card__price${!hasPrice ? " is-contact" : ""}`}>
+      <p className="twa-price-card__description">{marketingText(lang, plan.description)}</p>
+      <div className="twa-price-card__price-block">
+        <div className={`twa-price-card__price${!hasPrice ? " is-contact" : ""}`}>
           <strong>{hasPrice ? formatPrice(lang, price.amount, price.currency) : marketingText(lang, copy.contactForPricing)}</strong>
-          {hasPrice && <span className="marketing-price-card__period">/ {marketingText(lang, copy.periodLabels[price.period])}</span>}
+          {hasPrice && <span className="twa-price-card__period">/ {marketingText(lang, copy.periodLabels[price.period])}</span>}
         </div>
       </div>
-      <div className="marketing-price-card__features">
+      <div className="twa-price-card__features">
         <p>{marketingText(lang, copy.featureListLabel)}</p>
         <ul>
           {copy.sharedFeatures.map((feature) => (
@@ -45,7 +45,7 @@ function PricingCard({ lang, plan }: { lang: Lang; plan: PricingPlan }) {
           ))}
         </ul>
       </div>
-      <Link href={`/assessment?plan=${plan.id}`} className="marketing-button marketing-button--primary marketing-button--price">
+      <Link href={`/assessment?plan=${plan.id}`} className="twa-button twa-button--primary twa-button--price">
         {marketingText(lang, plan.cta)}<MoveRight aria-hidden />
       </Link>
     </article>
@@ -55,20 +55,20 @@ function PricingCard({ lang, plan }: { lang: Lang; plan: PricingPlan }) {
 export function MarketingPricingPlans({ lang }: { lang: Lang }) {
   const fms = MARKETING.pricing.fms;
   return (
-    <div className="marketing-pricing-grid">
+    <div className="twa-pricing-grid">
       {MARKETING.pricing.plans.map((plan) => <PricingCard key={plan.id} lang={lang} plan={plan} />)}
-      <article className="marketing-price-card marketing-price-card--fms" data-marketing-reveal>
-        <div className="marketing-price-card__topline"><h3>{marketingText(lang, fms.title)}</h3></div>
-        <p className="marketing-price-card__description">{marketingText(lang, fms.description)}</p>
-        <div className="marketing-price-card__price-block">
-          <div className="marketing-price-card__price"><strong>{marketingText(lang, fms.price)}</strong></div>
-          <p className="marketing-price-card__format">{marketingText(lang, fms.format)}</p>
+      <article className="twa-price-card twa-price-card--fms" data-twa-reveal>
+        <div className="twa-price-card__topline"><h3>{marketingText(lang, fms.title)}</h3></div>
+        <p className="twa-price-card__description">{marketingText(lang, fms.description)}</p>
+        <div className="twa-price-card__price-block">
+          <div className="twa-price-card__price"><strong>{marketingText(lang, fms.price)}</strong></div>
+          <p className="twa-price-card__format">{marketingText(lang, fms.format)}</p>
         </div>
-        <div className="marketing-price-card__features">
+        <div className="twa-price-card__features">
           <p>{marketingText(lang, fms.eyebrow)}</p>
           <ul>{fms.points.map((point) => <li key={point.en}><Check aria-hidden /><span>{marketingText(lang, point)}</span></li>)}</ul>
         </div>
-        <Link href="/fms" className="marketing-button marketing-button--secondary marketing-button--price">
+        <Link href="/fms" className="twa-button twa-button--secondary twa-button--price">
           {marketingText(lang, fms.cta)}<MoveRight aria-hidden />
         </Link>
       </article>
@@ -80,7 +80,7 @@ export function MarketingFaq({ lang }: { lang: Lang }) {
   const copy = MARKETING.pricing;
 
   return (
-    <div className="marketing-faq-list" data-marketing-reveal>
+    <div className="twa-faq-list" data-twa-reveal>
       {copy.faqs.map((item, index) => (
         <details key={item.question.en}>
           <summary>

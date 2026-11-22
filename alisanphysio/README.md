@@ -5,8 +5,9 @@ whose clients are mainly in Canada. It combines a public bilingual website, a
 client dashboard and an admin area where the coach writes programmes, manages
 nutrition and runs scheduling.
 
-- Live: https://alisanphysio.vercel.app
-- Public demo with sample data (no login): https://alisanphysio.vercel.app/demo
+- Live: https://www.trainwithalisan.com
+- Public demo with sample data (no login): https://www.trainwithalisan.com/demo
+- The original Vercel address, https://alisanphysio.vercel.app, still works.
 
 There is no public sign-up. Client accounts are created by the coach.
 

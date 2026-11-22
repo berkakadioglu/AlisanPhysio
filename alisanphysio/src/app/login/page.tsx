@@ -8,6 +8,7 @@ import ThemeToggle from "@/app/theme-toggle";
 
 export const metadata: Metadata = {
   title: `Sign in · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
 export default async function LoginPage() {

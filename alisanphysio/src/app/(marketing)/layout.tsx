@@ -23,5 +23,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MarketingLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return <div className="marketing">{children}</div>;
+  return <div className="twa">{children}</div>;
 }

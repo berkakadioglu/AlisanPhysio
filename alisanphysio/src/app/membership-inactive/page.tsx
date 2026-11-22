@@ -10,6 +10,7 @@ import { signOut } from "@/app/dashboard/actions";
 
 export const metadata: Metadata = {
   title: `${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
 /**

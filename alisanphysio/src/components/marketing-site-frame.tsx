@@ -22,7 +22,7 @@ export default async function MarketingSiteFrame({
 
   return (
     <>
-      <a href="#main-content" className="marketing-skip-link">
+      <a href="#main-content" className="twa-skip-link">
         {marketingText(lang, MARKETING.nav.skipLabel)}
       </a>
       <MarketingNavbar

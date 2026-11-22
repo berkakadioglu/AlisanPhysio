@@ -17,19 +17,19 @@ export default function MarketingFooter({
   const copy = MARKETING.footer;
 
   return (
-    <footer className="marketing-footer">
-      <div className="marketing-container marketing-footer__grid">
+    <footer className="twa-footer">
+      <div className="twa-container twa-footer__grid">
         <div>
-          <Link href="/" prefetch={prefetch} className="marketing-wordmark">
+          <Link href="/" prefetch={prefetch} className="twa-wordmark">
             {MARKETING.brand.name}
           </Link>
-          <p className="marketing-footer__blurb">
+          <p className="twa-footer__blurb">
             {marketingText(lang, copy.blurb)}
           </p>
         </div>
 
         <nav
-          className="marketing-footer__links"
+          className="twa-footer__links"
           aria-label={marketingText(lang, copy.navLabel)}
         >
           {copy.links.map((link) => (
@@ -44,7 +44,7 @@ export default function MarketingFooter({
           ))}
         </nav>
 
-        <div className="marketing-footer__social">
+        <div className="twa-footer__social">
           <p>{marketingText(lang, copy.socialTitle)}</p>
           <div aria-label={marketingText(lang, copy.socialState)}>
             {copy.socialNames.map((name) => (
@@ -53,7 +53,7 @@ export default function MarketingFooter({
           </div>
         </div>
       </div>
-      <div className="marketing-container marketing-footer__bottom">
+      <div className="twa-container twa-footer__bottom">
         <span>
           {marketingTemplate(marketingText(lang, copy.copyright), {
             year: new Date().getFullYear(),

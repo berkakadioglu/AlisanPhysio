@@ -2,7 +2,10 @@ import { getLang } from "@/lib/i18n-server";
 import { fmsCopy } from "@/lib/fms-copy";
 import FmsForm from "./fms-form";
 export async function generateMetadata() {
-  return { title: `${fmsCopy(await getLang()).title} · Train with Alisan` };
+  return {
+    title: `${fmsCopy(await getLang()).title} · Train with Alisan`,
+    alternates: { canonical: "/fms" },
+  };
 }
 export default async function FmsPage() {
   const lang = await getLang();

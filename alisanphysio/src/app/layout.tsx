@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
+import { SITE_URL } from "@/lib/brand";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/constants";
 import { getLang } from "@/lib/i18n-server";
 import { getTheme } from "@/lib/theme-server";
@@ -17,17 +18,17 @@ const MARKETING_INIT_SCRIPT = `(() => {
   ) return;
   const root = document.documentElement;
   const releaseMotion = () => {
-    delete root.dataset.marketingMotionReady;
-    root.classList.remove("marketing-motion-enabled");
+    delete root.dataset.twaMotionReady;
+    root.classList.remove("twa-motion-enabled");
     document
-      .querySelector(".marketing")
-      ?.classList.remove("marketing-motion-ready");
-    document.querySelectorAll(".marketing-reveal-armed").forEach((item) => {
-      item.classList.remove("marketing-reveal-armed");
+      .querySelector(".twa")
+      ?.classList.remove("twa-motion-ready");
+    document.querySelectorAll(".twa-reveal-armed").forEach((item) => {
+      item.classList.remove("twa-reveal-armed");
     });
   };
   const clearVeil = () => {
-    root.classList.remove("marketing-veil-show", "marketing-veil-leave");
+    root.classList.remove("twa-veil-show", "twa-veil-leave");
   };
 
   // CSS also has a deadline, but this timer releases the root scroll lock in
@@ -41,7 +42,7 @@ const MARKETING_INIT_SCRIPT = `(() => {
   if (reduced) {
     releaseMotion();
     clearVeil();
-    root.classList.add("marketing-veil-skip");
+    root.classList.add("twa-veil-skip");
     return;
   }
 
@@ -49,10 +50,10 @@ const MARKETING_INIT_SCRIPT = `(() => {
   // the only code allowed to arm reveal elements, and this runtime-only flag
   // is set only after its observers are attached.
   setTimeout(() => {
-    if (root.dataset.marketingMotionReady !== "true") releaseMotion();
+    if (root.dataset.twaMotionReady !== "true") releaseMotion();
   }, 1200);
 
-  const key = "twa-marketing-veil-seen";
+  const key = "twa-veil-seen";
   let show = true;
   try {
     show = !sessionStorage.getItem(key);
@@ -61,7 +62,7 @@ const MARKETING_INIT_SCRIPT = `(() => {
 
   if (!show) {
     clearVeil();
-    root.classList.add("marketing-veil-skip");
+    root.classList.add("twa-veil-skip");
     return;
   }
 
@@ -69,19 +70,19 @@ const MARKETING_INIT_SCRIPT = `(() => {
   const leave = () => {
     if (finished) return;
     finished = true;
-    root.classList.add("marketing-veil-leave");
+    root.classList.add("twa-veil-leave");
     setTimeout(clearVeil, 180);
   };
 
   try {
-    root.dataset.marketingVeilStart = String(performance.now());
-    root.classList.add("marketing-veil-show");
+    root.dataset.twaVeilStart = String(performance.now());
+    root.classList.add("twa-veil-show");
     setTimeout(leave, 500);
     if (document.readyState === "complete") leave();
     else addEventListener("load", leave, { once: true });
   } catch {
     clearVeil();
-    root.classList.add("marketing-veil-skip");
+    root.classList.add("twa-veil-skip");
   }
 })();`;
 
@@ -127,6 +128,7 @@ const archivo = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: BRAND_NAME,
     template: `%s`,
@@ -151,7 +153,7 @@ export default async function RootLayout({
     >
       <head>
         <script
-          id="marketing-init"
+          id="twa-init"
           dangerouslySetInnerHTML={{ __html: MARKETING_INIT_SCRIPT }}
         />
       </head>

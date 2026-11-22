@@ -13,8 +13,15 @@ subdirectory — run all commands from there.
 ## Stack & layout
 
 - **Next.js 16** (App Router, TypeScript, React 19) + **Supabase** (auth +
-  Postgres with RLS) + **Tailwind v4**. Deployed on Vercel at
-  https://alisanphysio.vercel.app (Vercel root directory = `alisanphysio/`).
+  Postgres with RLS) + **Tailwind v4**. Deployed on Vercel (root directory =
+  `alisanphysio/`) at https://www.trainwithalisan.com (apex redirects to www;
+  demo at https://www.trainwithalisan.com/demo). The old
+  https://alisanphysio.vercel.app still works as a secondary address. The
+  canonical origin lives in one constant, `SITE_URL` in `lib/brand.ts`.
+- Rendered class names, ids and data attributes on the public site use the
+  `twa-` prefix, never `marketing-` (ad-block cosmetic filters hide
+  `.marketing-container` and similar); also avoid ad/ads/banner/promo/
+  sponsor/popup/advert. `tests/public-dom-names.test.cjs` enforces this.
 - Key dirs (under `alisanphysio/src`):
   - `app/(marketing)` — public site: home, pricing, assessment request form,
     free FMS booking, and `/demo` (static sample data from `lib/demo-data.ts`,

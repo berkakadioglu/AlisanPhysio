@@ -12,6 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: marketingText(lang, MARKETING.metadata.pricingTitle),
     description: marketingText(lang, MARKETING.metadata.pricingDescription),
+    alternates: { canonical: "/pricing" },
   };
 }
 
@@ -20,44 +21,44 @@ export default async function PricingPage() {
   const copy = MARKETING.pricing;
 
   return (
-    <main id="main-content" className="marketing-pricing-page">
-      <section className="marketing-pricing-hero" aria-labelledby="pricing-page-heading">
-        <div className="marketing-container marketing-pricing-hero__inner">
-          <div className="marketing-section-kicker" data-marketing-reveal>
-            <span className="marketing-section-index" aria-hidden>01</span>
+    <main id="main-content" className="twa-pricing-page">
+      <section className="twa-pricing-hero" aria-labelledby="pricing-page-heading">
+        <div className="twa-container twa-pricing-hero__inner">
+          <div className="twa-section-kicker" data-twa-reveal>
+            <span className="twa-section-index" aria-hidden>01</span>
             <p>{marketingText(lang, copy.eyebrow)}</p>
           </div>
-          <h1 id="pricing-page-heading" data-marketing-reveal>
+          <h1 id="pricing-page-heading" data-twa-reveal>
             {marketingText(lang, copy.pageTitle)}
           </h1>
-          <div className="marketing-pricing-hero__intro" data-marketing-reveal>
+          <div className="twa-pricing-hero__intro" data-twa-reveal>
             <p>{marketingText(lang, copy.pageIntro)}</p>
             <ArrowDown aria-hidden />
           </div>
         </div>
       </section>
 
-      <section className="marketing-pricing-page__plans" aria-label={marketingText(lang, copy.title)}>
-        <div className="marketing-container">
+      <section className="twa-pricing-page__plans" aria-label={marketingText(lang, copy.title)}>
+        <div className="twa-container">
           <h2 className="sr-only">{marketingText(lang, copy.title)}</h2>
           <MarketingPricingPlans lang={lang} />
-          <p className="marketing-pricing-page__note" data-marketing-reveal>
+          <p className="twa-pricing-page__note" data-twa-reveal>
             {marketingText(lang, copy.gettingStartedNote)}
           </p>
         </div>
       </section>
 
-      <section className="marketing-faq" aria-labelledby="faq-heading">
-        <div className="marketing-container marketing-faq__grid">
-          <div className="marketing-faq__heading">
-            <div className="marketing-section-kicker" data-marketing-reveal>
-              <span className="marketing-section-index" aria-hidden>02</span>
+      <section className="twa-faq" aria-labelledby="faq-heading">
+        <div className="twa-container twa-faq__grid">
+          <div className="twa-faq__heading">
+            <div className="twa-section-kicker" data-twa-reveal>
+              <span className="twa-section-index" aria-hidden>02</span>
               <p>{marketingText(lang, copy.faqEyebrow)}</p>
             </div>
-            <h2 id="faq-heading" data-marketing-reveal>
+            <h2 id="faq-heading" data-twa-reveal>
               {marketingText(lang, copy.faqTitle)}
             </h2>
-            <p data-marketing-reveal>{marketingText(lang, copy.faqIntro)}</p>
+            <p data-twa-reveal>{marketingText(lang, copy.faqIntro)}</p>
           </div>
           <MarketingFaq lang={lang} />
         </div>

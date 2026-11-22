@@ -10,6 +10,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: marketingText(lang, MARKETING.assessment.metaTitle),
     description: marketingText(lang, MARKETING.assessment.metaDescription),
+    // Without ?plan=…, so every plan variant consolidates on one URL.
+    alternates: { canonical: "/assessment" },
   };
 }
 
@@ -22,25 +24,25 @@ export default async function AssessmentPage({
   const copy = MARKETING.assessment;
 
   return (
-    <main id="main-content" className="marketing-assessment-page">
+    <main id="main-content" className="twa-assessment-page">
       <section
-        className="marketing-assessment-hero"
+        className="twa-assessment-hero"
         aria-labelledby="assessment-heading"
       >
-        <div className="marketing-container marketing-assessment-hero__inner">
-          <div className="marketing-assessment-hero__copy">
-            <div className="marketing-section-kicker" data-marketing-reveal>
-              <span className="marketing-section-index" aria-hidden>
+        <div className="twa-container twa-assessment-hero__inner">
+          <div className="twa-assessment-hero__copy">
+            <div className="twa-section-kicker" data-twa-reveal>
+              <span className="twa-section-index" aria-hidden>
                 01
               </span>
               <p>{marketingText(lang, copy.eyebrow)}</p>
             </div>
-            <h1 id="assessment-heading" data-marketing-reveal>
+            <h1 id="assessment-heading" data-twa-reveal>
               {marketingText(lang, copy.title)}
             </h1>
-            <p data-marketing-reveal>{marketingText(lang, copy.intro)}</p>
+            <p data-twa-reveal>{marketingText(lang, copy.intro)}</p>
           </div>
-          <div className="marketing-assessment-hero__mark" data-marketing-reveal>
+          <div className="twa-assessment-hero__mark" data-twa-reveal>
             <ShieldCheck aria-hidden />
             <ArrowDown aria-hidden />
           </div>
@@ -48,11 +50,11 @@ export default async function AssessmentPage({
       </section>
 
       <section
-        className="marketing-assessment-form-section"
+        className="twa-assessment-form-section"
         aria-label={marketingText(lang, copy.formLabel)}
       >
-        <div className="marketing-container">
-          <div className="marketing-assessment-form-reveal" data-marketing-reveal>
+        <div className="twa-container">
+          <div className="twa-assessment-form-reveal" data-twa-reveal>
             <AssessmentForm
               lang={lang}
               initialPlan={normalizeAssessmentPlan(query.plan)}
