@@ -88,7 +88,7 @@ export default async function ProgramReviewPage({
           <span aria-hidden>←</span> {t(lang, "prog.back")}
         </Link>
 
-        <div className="mt-5"><DashboardSectionIntro eyebrow={formatMonth(month, lang)} title={t(lang, "review.heading")} /></div>
+        <div className="mt-5"><DashboardSectionIntro eyebrow={formatMonth(month, lang)} title={t(lang, "review.clientHeading")} /></div>
 
         <div className="mt-8">
           {!selected || (!due && !existing) ? (

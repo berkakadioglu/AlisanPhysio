@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import type { Lang } from "@/lib/i18n";
 import { fmsCopy } from "@/lib/fms-copy";
@@ -48,14 +48,22 @@ type Status = "loading" | "ready" | "error";
  * same server actions (validation, honeypot, minimum fill time and slot
  * re-check all live there and in lib/fms). A successful booking opens the
  * prep sheet ("Help Alişan prepare?", components/prep-sheet.tsx).
+ *
+ * Markup: .twa-book > .twa-book__card (head + body) + an optional aside. On
+ * the home page (inline) the card is one box from 768px: head and aside in
+ * the left column, body (days, times, form) in the right one; on phones the
+ * aside ("After you book") follows the card.
  */
 export default function FreeCallBooking({
   lang,
   variant = "inline",
+  aside,
 }: {
   lang: Lang;
   /** "page": /fms, with its own h1 and intro. "inline": inside the home page's plans band. */
   variant?: "page" | "inline";
+  /** Rendered after the card (the home page's "After you book" steps). */
+  aside?: ReactNode;
 }) {
   const c = fmsCopy(lang).book;
   const uid = useId();
@@ -222,36 +230,44 @@ export default function FreeCallBooking({
   }
 
   const Title = variant === "page" ? "h1" : "h3";
+  const asideBlock = aside ? <div className="twa-book__aside">{aside}</div> : null;
 
   if (confirmation) {
     const doneWhen = bookingWhen(confirmation.starts_at, confirmation.visitor_timezone, lang);
     return (
       <div className={`twa-book twa-book--${variant}`} aria-live="polite">
-        <Title ref={doneRef} tabIndex={-1} className="twa-book__title">
-          {c.booked}
-        </Title>
-        <p className="twa-book__done-when">
-          {doneWhen}
-          <span> · {zoneCity(confirmation.visitor_timezone)}</span>
-        </p>
-        <p className="twa-book__note">{c.whatNext}</p>
-        <div className="twa-book__calendar">
-          <a
-            href={googleCalendarUrl(confirmation, lang)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="twa-button twa-button--secondary"
-          >
-            {c.googleCalendar}
-            <span className="sr-only">{` ${c.newTab}`}</span>
-          </a>
-          <button type="button" onClick={download} className="twa-book__link">
-            {c.otherCalendar}
-          </button>
+        <div className="twa-book__card">
+          <div className="twa-book__head">
+            <Title ref={doneRef} tabIndex={-1} className="twa-book__title">
+              {c.booked}
+            </Title>
+            <p className="twa-book__done-when">
+              {doneWhen}
+              <span> · {zoneCity(confirmation.visitor_timezone)}</span>
+            </p>
+            <p className="twa-book__note">{c.whatNext}</p>
+          </div>
+          <div className="twa-book__body">
+            <div className="twa-book__calendar">
+              <a
+                href={googleCalendarUrl(confirmation, lang)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="twa-button twa-button--secondary"
+              >
+                {c.googleCalendar}
+                <span className="sr-only">{` ${c.newTab}`}</span>
+              </a>
+              <button type="button" onClick={download} className="twa-book__link">
+                {c.otherCalendar}
+              </button>
+            </div>
+            <Link href={PREP_HREF} onClick={storePrep} className="twa-book__link twa-book__prep-link">
+              {c.prepAgain}
+            </Link>
+          </div>
         </div>
-        <Link href={PREP_HREF} onClick={storePrep} className="twa-book__link twa-book__prep-link">
-          {c.prepAgain}
-        </Link>
+        {asideBlock}
         {prepOpen && (
           <PrepSheet
             booked={c.prep.booked.replace("{when}", doneWhen)}
@@ -271,155 +287,163 @@ export default function FreeCallBooking({
   const zoneSelectId = `${uid}-zone`;
   const daysLabelId = `${uid}-days`;
   const timesLabelId = `${uid}-times`;
+  // The free call's length, before a time is picked (every slot has the same length).
+  const callMinutes = slots[0]?.durationMin ?? 30;
 
   return (
     <div className={`twa-book twa-book--${variant}`} aria-busy={status === "loading" || pending}>
-      <div className="twa-book__head">
-        <Title className="twa-book__title">{c.title}</Title>
-        {variant === "page" && <p className="twa-book__intro">{c.intro}</p>}
-        <p className="twa-book__zone">
-          {c.zone} <strong>{zoneCity(zone)}</strong>
-          {" · "}
-          <button type="button" className="twa-book__link" aria-expanded={zoneOpen} aria-controls={zoneSelectId} onClick={openZone}>
-            {c.change}
-          </button>
-        </p>
-        {zoneOpen && (
-          <label className="twa-book__field twa-book__zone-select">
-            <span>{c.zoneLabel}</span>
-            <select
-              id={zoneSelectId}
-              value={zone}
-              onChange={(event) => {
-                if (!isValidTimeZone(event.target.value)) return;
-                setZone(event.target.value);
-                setSelected(null);
-              }}
-            >
-              <optgroup label={c.likely}>
-                {LIKELY_ZONES.map(([label, value]) => (
-                  <option key={value} value={value}>{`${label} · ${value}`}</option>
-                ))}
-              </optgroup>
-              <optgroup label={c.allZones}>
-                {[...new Set([zone, ...zones])].sort().map((z) => (
-                  <option key={z} value={z}>{z}</option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-        )}
-      </div>
-
-      {error && (
-        <p role="alert" className="twa-book__error">
-          {error}
-        </p>
-      )}
-
-      {status === "loading" && (
-        <div className="twa-book__skeleton">
-          <p role="status" className="twa-book__status">{c.loading}</p>
-          <div aria-hidden className="twa-book__days">
-            {[0, 1, 2, 3].map((n) => <span key={n} className="twa-book__day is-placeholder" />)}
-          </div>
-          <div aria-hidden className="twa-book__times">
-            {[0, 1, 2, 3, 4, 5].map((n) => <span key={n} className="twa-book__time is-placeholder" />)}
-          </div>
-        </div>
-      )}
-
-      {status === "error" && (
-        <div className="twa-book__status-row">
-          <p className="twa-book__status">{c.error}</p>
-          <button type="button" onClick={() => void load()} className="twa-button twa-button--secondary">
-            {c.retry}
-          </button>
-        </div>
-      )}
-
-      {status === "ready" && days.length === 0 && (
-        <p className="twa-book__status">{enabled ? c.empty : c.disabled}</p>
-      )}
-
-      {status === "ready" && activeDay && !selected && (
-        <>
-          <p id={daysLabelId} className="twa-book__label">{c.days}</p>
-          <div role="group" aria-labelledby={daysLabelId} className="twa-book__days">
-            {days.map((d) => (
-              <button
-                key={d.date}
-                type="button"
-                aria-pressed={d.date === activeDay.date}
-                onClick={() => setDay(d.date)}
-                className="twa-book__day"
-              >
-                <span>{d.weekday}</span>
-                <strong>{d.dayMonth}</strong>
-              </button>
-            ))}
-          </div>
-          <p id={timesLabelId} className="twa-book__label">{c.times}</p>
-          <div ref={timesRef} role="group" aria-labelledby={timesLabelId} className="twa-book__times">
-            {activeDay.slots.map((slot) => (
-              <button
-                key={slot.startsAt}
-                type="button"
-                onClick={() => pickTime(slot)}
-                className="twa-book__time"
-              >
-                {bookingTimeLabel(slot.startsAt, zone, lang)}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      {selected && (
-        <form onSubmit={submit} className="twa-book__form">
-          <div className="twa-book__picked">
-            <div>
-              <p className="twa-book__label">{c.selected}</p>
-              <p className="twa-book__picked-when">
-                {bookingWhen(selected.startsAt, zone, lang)}
-                <span> · {zoneCity(zone)}</span>
-              </p>
-              <p className="twa-book__note">{c.length.replace("{min}", String(selected.durationMin))}</p>
-            </div>
-            <button type="button" onClick={changeTime} className="twa-book__link">
-              {c.changeTime}
+      <div className="twa-book__card">
+        <div className="twa-book__head">
+          <Title className="twa-book__title">{c.title}</Title>
+          {variant === "page" && <p className="twa-book__intro">{c.intro}</p>}
+          {variant === "inline" && <p className="twa-book__meta">{c.meta.replace("{min}", String(callMinutes))}</p>}
+          <p className="twa-book__zone">
+            {c.zone} <strong>{zoneCity(zone)}</strong>
+            {" · "}
+            <button type="button" className="twa-book__link" aria-expanded={zoneOpen} aria-controls={zoneSelectId} onClick={openZone}>
+              {c.change}
             </button>
-          </div>
-          <label className="twa-book__field">
-            <span>{c.name}</span>
-            <input ref={nameRef} required autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="twa-book__field">
-            <span>{c.email}</span>
-            <input required type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <div className="twa-book__hp" aria-hidden="true">
-            <label>
-              {c.website}
-              <input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+          </p>
+          {zoneOpen && (
+            <label className="twa-book__field twa-book__zone-select">
+              <span>{c.zoneLabel}</span>
+              <select
+                id={zoneSelectId}
+                value={zone}
+                onChange={(event) => {
+                  if (!isValidTimeZone(event.target.value)) return;
+                  setZone(event.target.value);
+                  setSelected(null);
+                }}
+              >
+                <optgroup label={c.likely}>
+                  {LIKELY_ZONES.map(([label, value]) => (
+                    <option key={value} value={value}>{`${label} · ${value}`}</option>
+                  ))}
+                </optgroup>
+                <optgroup label={c.allZones}>
+                  {[...new Set([zone, ...zones])].sort().map((z) => (
+                    <option key={z} value={z}>{z}</option>
+                  ))}
+                </optgroup>
+              </select>
             </label>
-          </div>
-          <label className="twa-book__consent">
-            <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>
-              {c.consent}{" "}
-              {/* A new tab, so the picked time and typed details stay here. */}
-              <a href="/privacy" target="_blank" rel="noopener" className="twa-book__privacy">
-                {c.privacy}
-                <span className="sr-only">{` ${c.newTab}`}</span>
-              </a>
-            </span>
-          </label>
-          <button type="submit" disabled={pending} className="twa-button twa-button--primary twa-book__submit">
-            {pending ? c.confirming : c.confirm}
-          </button>
-        </form>
-      )}
+          )}
+        </div>
+
+        <div className="twa-book__body">
+          {error && (
+            <p role="alert" className="twa-book__error">
+              {error}
+            </p>
+          )}
+
+          {status === "loading" && (
+            <div className="twa-book__skeleton">
+              <p role="status" className="twa-book__status">{c.loading}</p>
+              <div aria-hidden className="twa-book__days">
+                {[0, 1, 2, 3, 4, 5].map((n) => <span key={n} className="twa-book__day is-placeholder" />)}
+              </div>
+              <div aria-hidden className="twa-book__times">
+                {[0, 1, 2, 3, 4, 5].map((n) => <span key={n} className="twa-book__time is-placeholder" />)}
+              </div>
+            </div>
+          )}
+
+          {status === "error" && (
+            <div className="twa-book__status-row">
+              <p className="twa-book__status">{c.error}</p>
+              <button type="button" onClick={() => void load()} className="twa-button twa-button--secondary">
+                {c.retry}
+              </button>
+            </div>
+          )}
+
+          {status === "ready" && days.length === 0 && (
+            <p className="twa-book__status">{enabled ? c.empty : c.disabled}</p>
+          )}
+
+          {status === "ready" && activeDay && !selected && (
+            <>
+              <p id={daysLabelId} className="twa-book__label twa-book__label--choose">{c.days}</p>
+              <div role="group" aria-labelledby={daysLabelId} className="twa-book__days">
+                {days.map((d) => (
+                  <button
+                    key={d.date}
+                    type="button"
+                    aria-pressed={d.date === activeDay.date}
+                    onClick={() => setDay(d.date)}
+                    className="twa-book__day"
+                  >
+                    <span>{d.weekday}</span>
+                    <strong>{d.dayMonth}</strong>
+                  </button>
+                ))}
+              </div>
+              <p id={timesLabelId} className="twa-book__label twa-book__label--choose">{c.times}</p>
+              <div ref={timesRef} role="group" aria-labelledby={timesLabelId} className="twa-book__times">
+                {activeDay.slots.map((slot) => (
+                  <button
+                    key={slot.startsAt}
+                    type="button"
+                    onClick={() => pickTime(slot)}
+                    className="twa-book__time"
+                  >
+                    {bookingTimeLabel(slot.startsAt, zone, lang)}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {selected && (
+            <form onSubmit={submit} className="twa-book__form">
+              <div className="twa-book__picked">
+                <div>
+                  <p className="twa-book__label">{c.selected}</p>
+                  <p className="twa-book__picked-when">
+                    {bookingWhen(selected.startsAt, zone, lang)}
+                    <span> · {zoneCity(zone)}</span>
+                  </p>
+                  <p className="twa-book__note">{c.length.replace("{min}", String(selected.durationMin))}</p>
+                </div>
+                <button type="button" onClick={changeTime} className="twa-book__link">
+                  {c.changeTime}
+                </button>
+              </div>
+              <label className="twa-book__field">
+                <span>{c.name}</span>
+                <input ref={nameRef} required autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label className="twa-book__field">
+                <span>{c.email}</span>
+                <input required type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+              </label>
+              <div className="twa-book__hp" aria-hidden="true">
+                <label>
+                  {c.website}
+                  <input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                </label>
+              </div>
+              <label className="twa-book__consent">
+                <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                <span>
+                  {c.consent}{" "}
+                  {/* A new tab, so the picked time and typed details stay here. */}
+                  <a href="/privacy" target="_blank" rel="noopener" className="twa-book__privacy">
+                    {c.privacy}
+                    <span className="sr-only">{` ${c.newTab}`}</span>
+                  </a>
+                </span>
+              </label>
+              <button type="submit" disabled={pending} className="twa-button twa-button--primary twa-book__submit">
+                {pending ? c.confirming : c.confirm}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+      {asideBlock}
     </div>
   );
 }

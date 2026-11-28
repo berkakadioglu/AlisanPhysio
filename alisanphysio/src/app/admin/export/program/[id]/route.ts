@@ -3,7 +3,8 @@ import { requireStaff } from "@/lib/admin-auth";
 import { isLang, type Lang } from "@/lib/i18n";
 import type { Program } from "@/lib/types";
 import type { ProgramDoc } from "@/lib/pdf/program-pdf";
-import { exportProgramPdf, groupIntoDays, pdfFileName, type RawExercise } from "@/lib/pdf/build";
+import { exportProgramPdf, groupIntoDays, pdfFileName, pdfVariantOf, type RawExercise } from "@/lib/pdf/build";
+import { enabledShareUrl, loadShareState } from "@/lib/share-state";
 import { deliverPdf, deliveryFailure, pdfDelivery } from "@/lib/pdf/delivery";
 
 // react-pdf + fs font reads need the Node.js runtime (not Edge).
@@ -21,6 +22,8 @@ type ExRow = RawExercise & {
  * Export a saved program (by id) as a standalone PDF. Staff-gated. Opened
  * directly it is shown inline (Safari's PDF viewer); the "Save as PDF" button
  * navigates here with `download=1&token=…` — see src/lib/pdf/delivery.ts.
+ * `variant=phone` is the phone PDF. With the private link switched on, the A4
+ * cover carries its QR code and the phone cover its link line.
  */
 export async function GET(
   req: NextRequest,
@@ -31,6 +34,7 @@ export async function GET(
   const url = new URL(req.url);
   const langParam = url.searchParams.get("lang");
   const lang: Lang = isLang(langParam) ? langParam : "en";
+  const variant = pdfVariantOf(url.searchParams.get("variant"));
   const delivery = pdfDelivery(url);
 
   const { data: program } = await supabase
@@ -40,7 +44,7 @@ export async function GET(
     .maybeSingle<Program>();
   if (!program) return deliveryFailure(delivery, 404, "Not found");
 
-  const [{ data: exRows }, { data: dayRows }, { data: profile }] =
+  const [{ data: exRows }, { data: dayRows }, { data: profile }, share] =
     await Promise.all([
       supabase
         .from("exercises")
@@ -61,6 +65,7 @@ export async function GET(
         .select("full_name")
         .eq("id", program.client_id)
         .maybeSingle<{ full_name: string | null }>() : Promise.resolve({ data: null }),
+      loadShareState(supabase, id),
     ]);
 
   const exercises: RawExercise[] = (exRows ?? []).map((e) => ({
@@ -74,17 +79,18 @@ export async function GET(
     monthStart: program.month_start_date,
     clientName: program.kind === "client" ? profile?.full_name?.trim() || null : null,
     days: groupIntoDays(dayRows ?? [], exercises),
+    shareUrl: enabledShareUrl(share, url.origin),
   };
 
   try {
-    const buf = await exportProgramPdf(doc, lang);
+    const buf = await exportProgramPdf(doc, lang, {}, variant);
     const name =
       program.kind === "client"
-        ? pdfFileName({ kind: "client", lang, firstName: doc.clientName, monthStart: program.month_start_date, title: program.title })
-        : pdfFileName({ kind: "catalog", lang, title: program.title });
+        ? pdfFileName({ kind: "client", lang, firstName: doc.clientName, monthStart: program.month_start_date, title: program.title, variant })
+        : pdfFileName({ kind: "catalog", lang, title: program.title, variant });
     return deliverPdf(buf, name, delivery);
   } catch (err) {
-    console.error(`[pdf-export] program ${id} (${lang}) failed`, err);
+    console.error(`[pdf-export] program ${id} (${lang}, ${variant}) failed`, err);
     return deliveryFailure(delivery, 500, "PDF export failed");
   }
 }

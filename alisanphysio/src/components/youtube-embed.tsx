@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { youtubeEmbedUrl, youtubeThumb } from "@/lib/youtube";
+import { youtubePlayerUrl, youtubeThumb } from "@/lib/youtube";
 
 /**
  * Responsive 16:9 YouTube player with a click-to-load facade: we show the
  * lightweight thumbnail and only load the (privacy-friendly nocookie) iframe
- * once the viewer taps play, so the page stays fast. Used on the client
+ * once the viewer taps play, so the page stays fast. The player plays inline
+ * on iPhone (playsinline=1, see youtubePlayerUrl), never fullscreen-only. Used on the client
  * program page, the admin library preview and the programme editor.
  * `autoplay` starts straight in the playing state (the editor's thumbnail
  * click already was the "play" tap); key the embed by video id so a new video
@@ -30,11 +31,15 @@ export default function YouTubeEmbed({
     <div className="aspect-video w-full overflow-hidden rounded-xl bg-video-tile">
       {play ? (
         <iframe
-          src={`${youtubeEmbedUrl(id)}?autoplay=1&rel=0`}
+          src={youtubePlayerUrl(id)}
           title={title}
           className="h-full w-full"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
+          // YouTube refuses to play without a Referer ("Error 153"). The private
+          // link page sends none (Referrer-Policy: no-referrer), so the player
+          // gets the site's ORIGIN only, never the path with the token.
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       ) : (
         <button

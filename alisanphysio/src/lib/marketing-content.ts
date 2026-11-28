@@ -31,6 +31,15 @@ export function priceLabel(price: { amount: number; currency: string }): string 
   return `${price.currency} ${price.amount}`;
 }
 
+/**
+ * The plan band's "See a sample program" link: the public sample's private
+ * link (/p/<token>), or null while no sample is chosen (no link renders).
+ */
+export function sampleProgramHref(token: string): string | null {
+  const clean = token.trim();
+  return clean === "" ? null : `/p/${encodeURIComponent(clean)}`;
+}
+
 /** Whether a localized value has text in both languages. */
 export function hasText(value: Localized<string>): boolean {
   return value.en.trim() !== "" && value.tr.trim() !== "";
@@ -143,15 +152,65 @@ export const MARKETING = {
       en: ["One plan.", "Your first call is free."],
       tr: ["Tek plan.", "İlk görüşmen ücretsiz."],
     },
-    monthly: {
-      name: { en: "Monthly coaching", tr: "Aylık koçluk" },
-      period: { en: "/ month", tr: "/ ay" },
+    // Under the big price; the price itself is read from the pricing config ("CAD 120").
+    priceNote: {
+      en: "per month · everything below included",
+      tr: "aylık · aşağıdakilerin hepsi dahil",
     },
-    // Pinned to the bottom of the booking card from 1024px (it fills the card's spare height).
-    bookNote: {
-      en: "After you confirm, add the call to Google Calendar in one tap. Alişan prepares from your answers.",
-      tr: "Onayladıktan sonra görüşmeyi tek dokunuşla Google Takvim'e ekle. Alişan cevaplarına göre hazırlanır.",
-    },
+    // The five things the plan includes: tappable tiles with a detail strip
+    // (tablet and up) or an accordion (phones). title · short line · detail.
+    includedLabel: { en: "What's included", tr: "Neler dahil" },
+    included: [
+      {
+        id: "program",
+        title: { en: "Personalized program", tr: "Sana özel program" },
+        short: { en: "Built for you, updated every month.", tr: "Sana göre hazırlanır, her ay yenilenir." },
+        detail: {
+          en: "Built from your free call: your goal, your history and how you move. A new plan every month, in the app.",
+          tr: "Ücretsiz görüşmeden çıkar: hedefin, geçmişin ve nasıl hareket ettiğin. Her ay yeni bir plan, uygulamada.",
+        },
+      },
+      {
+        id: "videos",
+        title: { en: "A video for every exercise", tr: "Her harekete video" },
+        short: { en: "Watch it in the app while you train.", tr: "Antrenman sırasında uygulamada izle." },
+        detail: {
+          en: "Every exercise has a short demo video that plays right inside your plan, so you never guess the form.",
+          tr: "Her hareketin kısa bir videosu var, planının içinde oynuyor. Formu tahmin etmek zorunda kalmıyorsun.",
+        },
+      },
+      {
+        id: "nutrition",
+        title: { en: "Nutrition guidance", tr: "Beslenme rehberi" },
+        short: { en: "Meals with amounts, if you want it.", tr: "İstersen, miktarlarıyla öğünler." },
+        detail: {
+          en: "If you want it, your plan includes meals with amounts and daily totals. You decide on the call.",
+          // "karar verirsiniz": you and Alişan together, not the formal "siz".
+          tr: "İstersen planına miktarları ve günlük toplamlarıyla öğünler eklenir. Görüşmede birlikte karar verirsiniz.",
+        },
+      },
+      {
+        id: "messages",
+        title: { en: "Weekday messages", tr: "Hafta içi mesaj" },
+        short: { en: "Replies within 24 hours.", tr: "24 saat içinde cevap." },
+        detail: {
+          en: "Write to Alişan on weekdays about pain, progress or a missed session. He replies within 24 hours.",
+          tr: "Ağrı, ilerleme ya da kaçan bir antrenman için hafta içi Alişan'a yaz. 24 saat içinde cevap verir.",
+        },
+      },
+      {
+        id: "review",
+        title: { en: "Monthly review", tr: "Aylık değerlendirme" },
+        short: { en: "What worked, what to change.", tr: "Ne işe yaradı, ne değişecek." },
+        detail: {
+          en: "Once a month you look back together: what worked, what to change, and what next month looks like.",
+          // "bakarsınız": you and Alişan together, not the formal "siz".
+          tr: "Ayda bir birlikte geriye bakarsınız: ne işe yaradı, ne değişecek, gelecek ay nasıl görünecek.",
+        },
+      },
+    ],
+    // Ends the detail strip only while PUBLIC_SAMPLE_TOKEN (brand.ts) is set (sampleProgramHref).
+    sampleLink: { en: "See a sample program", tr: "Örnek bir programa bak" },
     // What happens after booking (the three steps that were "How it works").
     afterLabel: { en: "After you book", tr: "Görüşmeyi aldıktan sonra" },
     afterSteps: [
@@ -746,7 +805,8 @@ export const MARKETING = {
       { id: "faq", label: { en: "Questions", tr: "Sorular" } },
     ],
   },
-  // Pricing config: the home page and the assessment form read it.
+  // Pricing config: the home page (hero price line, plan band) and the assessment form read it.
+  // What the plan includes is plans.included.
   pricing: {
     plans: [
       {
@@ -757,13 +817,6 @@ export const MARKETING = {
           tr: { amount: 120, currency: "CAD", period: "month" },
         },
       },
-    ],
-    sharedFeatures: [
-      { en: "Personalized program, updated monthly", tr: "Sana özel program, her ay güncellenir" },
-      { en: "Exercise videos in the app", tr: "Uygulamada egzersiz videoları" },
-      { en: "Nutrition guidance", tr: "Beslenme rehberliği" },
-      { en: "Weekday messages, replies within 24 h", tr: "Hafta içi mesaj, 24 saat içinde yanıt" },
-      { en: "Monthly review", tr: "Aylık değerlendirme" },
     ],
   },
   assessment: {

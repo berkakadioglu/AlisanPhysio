@@ -43,5 +43,15 @@ export const SOCIAL_LINKS: { instagram: string; youtube: string; whatsapp: strin
  */
 export const PRIVACY_CONTACT: string = "";
 
-/** Areas that must never be indexed (robots.txt Disallow + noindex meta). */
-export const NOINDEX_PATHS = ["/admin", "/dashboard", "/login"] as const;
+/**
+ * Areas that must never be indexed (robots.txt Disallow + noindex meta).
+ * "/p/" is the private programme links (/p/<token>): noindex, and never listed.
+ */
+export const NOINDEX_PATHS = ["/admin", "/dashboard", "/login", "/p/"] as const;
+
+/**
+ * The share token of ONE catalogue programme Alişan chose as the public sample
+ * (its private link must be switched on in the share dialog). While empty, the
+ * home page's plan band shows no "See a sample program" link at all.
+ */
+export const PUBLIC_SAMPLE_TOKEN: string = "";

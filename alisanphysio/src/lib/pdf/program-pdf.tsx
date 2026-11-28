@@ -15,6 +15,8 @@ import { BRAND_NAME, PDF_AUTHOR } from "@/lib/constants";
 import { formatMonth, setsEffort, t, type Lang } from "@/lib/i18n";
 import { titleIsMonth } from "@/lib/program-detail";
 import type { RichBlock } from "@/lib/rich-text";
+import { withoutOptional } from "@/lib/coaching-blocks";
+import { OnlineButton } from "./online-button";
 import { registerPdfFonts } from "./fonts";
 import {
   PDF_CLIENT_NAME_MAX,
@@ -64,12 +66,19 @@ export interface ProgramDoc {
   /** The client a client programme is for; null for catalogues / templates. */
   clientName: string | null;
   days: PdfDay[];
+  /**
+   * The programme's private link (/p/<token>) when it is switched on: both
+   * covers get an "Open the online version" button linking to it (the link
+   * itself is never printed). Null or absent: no button.
+   */
+  shareUrl?: string | null;
 }
 
 // ---- Brand palette (print / light — a PDF is always a light document) -------
+// (exported as PDF_COLORS for the phone PDF; `C` below is the same object)
 // Mono + khaki, matching the app: ink headings and rules, khaki for the things
 // the eye should find (labels, doses, numbers), a khaki wash for the notes box.
-const C = {
+export const PDF_COLORS = {
   /** Headings, cover wordmark, bands and rules. */
   heading: "#111111",
   /** Accent text: labels, dose pills, exercise numbers (7:1 on white). */
@@ -86,6 +95,7 @@ const C = {
   /** The dark tile a video thumbnail sits on (also when it could not be fetched). */
   videoTile: "#1A1A18",
 };
+const C = PDF_COLORS;
 
 // ---------------------------------------------------------------------------
 // Geometry. A4 is 595.28 × 841.89pt; content pages pad 52 at the sides, 48 at
@@ -281,6 +291,21 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
   },
   pillText: { fontSize: 8.5, fontWeight: 700, color: C.accent, lineHeight: 1.2 },
+  // "OPTIONAL": an ink-outlined pill after the dose (lib/coaching-blocks rule).
+  optPill: {
+    flexShrink: 0,
+    borderWidth: 0.75,
+    borderColor: C.heading,
+    borderStyle: "solid",
+    borderRadius: 7,
+    paddingHorizontal: 5,
+    paddingTop: 2,
+    paddingBottom: 1.5,
+    marginLeft: 4,
+  },
+  optPillText: { fontSize: 7.5, fontWeight: 700, color: C.heading, letterSpacing: 0.6, lineHeight: 1.2 },
+  // "Open the online version" (private link switched on): full text width.
+  coverOnline: { alignSelf: "stretch", marginTop: 32 },
   cues: { marginTop: CUES_TOP },
   cuesBody: { fontSize: CUES.fontSize, color: C.ink, lineHeight: CUES.lineHeight },
   label: { fontWeight: 700, color: C.accent },
@@ -408,23 +433,32 @@ interface PreparedExercise {
   ex: PdfExercise;
   index: number;
   dose: string | null;
+  /** A line said "optional": the OPTIONAL pill, and that line is not printed. */
+  optional: boolean;
+  optionalLabel: string;
   cues: RichBlock[];
   textWidth: number;
 }
 
 function prepareExercise(ex: PdfExercise, index: number, lang: Lang): PreparedExercise {
+  const { optional, text } = withoutOptional(ex.instructions);
   return {
     ex,
     index,
     dose: doseLabel(ex, lang),
-    cues: pdfRichBlocks(ex.instructions),
+    optional,
+    optionalLabel: upper(t(lang, "view.optional"), lang),
+    cues: pdfRichBlocks(text),
     textWidth: ex.videoId ? TEXT_W : CONTENT_WIDTH,
   };
 }
 
 // Height estimates (line heights measured, rounded up).
+/** Width of the OPTIONAL pill: its text (with letter spacing), padding, border and gap. */
+const optPillWidth = (label: string) => textWidth(label, "Inter", 700, 7.5) + 0.6 * label.length + 10 + 1.5 + 4;
+
 function estHeaderHeight(p: PreparedExercise): number {
-  const nameWidth = p.textWidth - INDEX_W - 8;
+  const nameWidth = p.textWidth - INDEX_W - 8 - (p.optional ? optPillWidth(p.optionalLabel) : 0);
   if (!p.dose) return wrappedLines(p.ex.name, nameWidth, "Inter", 700, 11) * 13.75;
   const pillText = Math.min(textWidth(p.dose, "Inter", 700, 8.5), PILL_MAX - 2 * PILL_PAD_X);
   const nameLines = wrappedLines(p.ex.name, nameWidth - pillText - 2 * PILL_PAD_X, "Inter", 700, 11);
@@ -444,7 +478,7 @@ const estDayHeadingHeight = (title: string) =>
   wrappedLines(title, DAY_TITLE_WIDTH, "Archivo", 700, 15) * 17 + 10;
 
 /** Locale-aware uppercase (Turkish i → İ), instead of textTransform. */
-function upper(s: string, lang: Lang): string {
+export function upper(s: string, lang: Lang): string {
   return s.toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-US");
 }
 
@@ -489,6 +523,11 @@ function ExerciseHeader({ p }: { p: PreparedExercise }) {
       {p.dose && (
         <View style={styles.pill}>
           <Text style={styles.pillText}>{p.dose}</Text>
+        </View>
+      )}
+      {p.optional && (
+        <View style={styles.optPill}>
+          <Text style={styles.optPillText}>{p.optionalLabel}</Text>
         </View>
       )}
     </View>
@@ -683,6 +722,11 @@ function ProgramDocument({ doc, lang }: { doc: ProgramDoc; lang: Lang }) {
           <Text style={styles.coverTitle}>{cover.title}</Text>
           {cover.month && <Text style={styles.coverMonth}>{cover.month}</Text>}
           {cover.client && <Text style={styles.coverClient}>{cover.client}</Text>}
+          {doc.shareUrl && (
+            <View style={styles.coverOnline}>
+              <OnlineButton url={doc.shareUrl} lang={lang} />
+            </View>
+          )}
         </View>
         <View style={styles.coverFooter}>
           <Text style={styles.coverSignature}>{PDF_AUTHOR}</Text>
@@ -713,7 +757,7 @@ function ProgramDocument({ doc, lang }: { doc: ProgramDoc; lang: Lang }) {
 /** Clean every user-entered plain string for the face that will draw it.
  *  Notes and cues are formatted text: they're parsed first and cleaned per
  *  text node (pdfRichBlocks), so they pass through untouched here. */
-function sanitizeDoc(doc: ProgramDoc): ProgramDoc {
+export function sanitizeDoc(doc: ProgramDoc): ProgramDoc {
   const inter = (s: string | null) => pdfSafe(s, "Inter") || null;
   return {
     ...doc,

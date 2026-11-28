@@ -59,11 +59,20 @@ test("Turkish on the public funnel speaks as 'sen' (home, booking, assessment fo
   // case ending ("Adınızı", "Hedeflerinize"),
   // minus ordinary words that merely end that way ("henüz" = yet, "yalnız" = only).
   const ORDINARY = new Set(["henüz", "yalnız", "deniz", "beyaz"]);
+  // "You two together" (the visitor and Alişan), not the formal "siz": exactly
+  // these words in exactly these plan-band details, so the check stays strict elsewhere.
+  const TOGETHER = new Map([
+    ["plans.included[2].detail.tr", "verirsiniz"], // "Görüşmede birlikte karar verirsiniz."
+    ["plans.included[4].detail.tr", "bakarsınız"], // "Ayda bir birlikte geriye bakarsınız: …"
+  ]);
   const formalWord = (word) =>
     !ORDINARY.has(word.toLocaleLowerCase("tr")) &&
     (/^(siz|sizin|size|sizi|sizinle|sizden)$/iu.test(word) || /\p{L}(n[ıiuü]z|s[ıiuü]n[ıiuü]z)([ıiuüae]|[ıiuü]n|d[ae]n?|l[ae])?$/iu.test(word));
-  const hits = tr.filter(([, s]) => (s.match(/\p{L}+/gu) ?? []).some(formalWord));
+  const hits = tr.filter(([at, s]) => (s.match(/\p{L}+/gu) ?? []).some((word) => word !== TOGETHER.get(at) && formalWord(word)));
   assert.deepEqual(hits, []);
+  for (const [at] of TOGETHER) {
+    assert.ok(tr.some(([path]) => path === at), `${at} moved: update the allowance`);
+  }
   // Spot checks of the given copy.
   assert.equal(hero.headline.tr[1], "Fizyoterapist koçluğunda.");
   assert.equal(fmsCopy("tr").book.confirm, "Görüşmemi onayla");
@@ -80,20 +89,68 @@ test("the hero price line reads its price from the pricing config", () => {
   assert.equal("secondaryCta" in MARKETING.hero, false, "the 'Plans from' button is gone");
 });
 
-test("the monthly card lists the five en-CA features (no supplement-plan claim)", () => {
-  assert.deepEqual(
-    MARKETING.pricing.sharedFeatures.map((f) => f.en),
-    [
-      "Personalized program, updated monthly",
-      "Exercise videos in the app",
-      "Nutrition guidance",
-      "Weekday messages, replies within 24 h",
-      "Monthly review",
-    ],
-  );
-  for (const [at, s] of strings(MARKETING.pricing.sharedFeatures)) {
+test("the plan band lists the five included items, exact EN/TR copy (no supplement-plan claim)", () => {
+  const items = MARKETING.plans.included.map(({ id, title, short, detail }) => ({ id, title, short, detail }));
+  assert.deepEqual(items, [
+    {
+      id: "program",
+      title: { en: "Personalized program", tr: "Sana özel program" },
+      short: { en: "Built for you, updated every month.", tr: "Sana göre hazırlanır, her ay yenilenir." },
+      detail: {
+        en: "Built from your free call: your goal, your history and how you move. A new plan every month, in the app.",
+        tr: "Ücretsiz görüşmeden çıkar: hedefin, geçmişin ve nasıl hareket ettiğin. Her ay yeni bir plan, uygulamada.",
+      },
+    },
+    {
+      id: "videos",
+      title: { en: "A video for every exercise", tr: "Her harekete video" },
+      short: { en: "Watch it in the app while you train.", tr: "Antrenman sırasında uygulamada izle." },
+      detail: {
+        en: "Every exercise has a short demo video that plays right inside your plan, so you never guess the form.",
+        tr: "Her hareketin kısa bir videosu var, planının içinde oynuyor. Formu tahmin etmek zorunda kalmıyorsun.",
+      },
+    },
+    {
+      id: "nutrition",
+      title: { en: "Nutrition guidance", tr: "Beslenme rehberi" },
+      short: { en: "Meals with amounts, if you want it.", tr: "İstersen, miktarlarıyla öğünler." },
+      detail: {
+        en: "If you want it, your plan includes meals with amounts and daily totals. You decide on the call.",
+        tr: "İstersen planına miktarları ve günlük toplamlarıyla öğünler eklenir. Görüşmede birlikte karar verirsiniz.",
+      },
+    },
+    {
+      id: "messages",
+      title: { en: "Weekday messages", tr: "Hafta içi mesaj" },
+      short: { en: "Replies within 24 hours.", tr: "24 saat içinde cevap." },
+      detail: {
+        en: "Write to Alişan on weekdays about pain, progress or a missed session. He replies within 24 hours.",
+        tr: "Ağrı, ilerleme ya da kaçan bir antrenman için hafta içi Alişan'a yaz. 24 saat içinde cevap verir.",
+      },
+    },
+    {
+      id: "review",
+      title: { en: "Monthly review", tr: "Aylık değerlendirme" },
+      short: { en: "What worked, what to change.", tr: "Ne işe yaradı, ne değişecek." },
+      detail: {
+        en: "Once a month you look back together: what worked, what to change, and what next month looks like.",
+        tr: "Ayda bir birlikte geriye bakarsınız: ne işe yaradı, ne değişecek, gelecek ay nasıl görünecek.",
+      },
+    },
+  ]);
+  for (const [at, s] of strings(MARKETING.plans)) {
     assert.doesNotMatch(s, /supplement|takviye/i, at);
   }
+  assert.deepEqual(MARKETING.plans.priceNote, {
+    en: "per month · everything below included",
+    tr: "aylık · aşağıdakilerin hepsi dahil",
+  });
+  assert.deepEqual(MARKETING.plans.sampleLink, { en: "See a sample program", tr: "Örnek bir programa bak" });
+  // The old black monthly card and its feature list are gone; the pricing config stays.
+  assert.equal("monthly" in MARKETING.plans, false);
+  assert.equal("bookNote" in MARKETING.plans, false);
+  assert.equal("sharedFeatures" in MARKETING.pricing, false);
+  assert.equal(priceLabel(MARKETING.pricing.plans[0].price.tr), "CAD 120");
   assert.deepEqual(MARKETING.plans.title, {
     en: ["One plan.", "Your first call is free."],
     tr: ["Tek plan.", "İlk görüşmen ücretsiz."],
@@ -195,7 +252,8 @@ test("one booking component serves the home page and /fms, on the existing FMS a
   // The honeypot and the minimum fill time still travel with every submission.
   assert.match(component, /website,/);
   assert.match(component, /started_at: started\.current/);
-  assert.match(read("components/marketing-home.tsx"), /<FreeCallBooking lang=\{lang\} \/>/);
+  // Home: the inline variant, with the "After you book" steps as its aside.
+  assert.match(read("components/marketing-home.tsx"), /<FreeCallBooking\s+lang=\{lang\}\s+aside=\{/);
   assert.match(read("app/(marketing)/fms/page.tsx"), /<FreeCallBooking lang=\{lang\} variant="page" \/>/);
   assert.equal(fs.existsSync(path.join(SRC, "app/(marketing)/fms/fms-form.tsx")), false);
 });

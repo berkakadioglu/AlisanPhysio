@@ -11,7 +11,7 @@
  */
 
 import { Fragment, type ReactNode } from "react";
-import { parseRichText, richTextExcerpt, type DisplayLine, type InlineNode } from "@/lib/rich-text";
+import { parseRichText, richTextExcerpt, type DisplayLine, type InlineNode, type RichBlock } from "@/lib/rich-text";
 
 const SIZE = {
   sm: "text-sm leading-relaxed",
@@ -52,7 +52,26 @@ export default function RichText({
   className?: string;
   size?: "sm" | "base";
 }) {
-  const blocks = parseRichText(value);
+  return <RichBlocks blocks={parseRichText(value)} className={className} size={size} />;
+}
+
+/**
+ * Already-parsed display blocks (e.g. one labelled part of the coaching text,
+ * see lib/coaching-blocks). `listClassName` replaces the default bullet style.
+ */
+export function RichBlocks({
+  blocks,
+  className,
+  size = "sm",
+  listClassName = "list-disc space-y-1 pl-5 marker:text-brand",
+  itemClassName = "pl-0.5",
+}: {
+  blocks: RichBlock[];
+  className?: string;
+  size?: "sm" | "base";
+  listClassName?: string;
+  itemClassName?: string;
+}) {
   if (blocks.length === 0) return null;
 
   return (
@@ -68,9 +87,9 @@ export default function RichText({
             ))}
           </p>
         ) : (
-          <ul key={blockIndex} className="list-disc space-y-1 pl-5 marker:text-brand">
+          <ul key={blockIndex} className={listClassName}>
             {block.items.map((item, itemIndex) => (
-              <li key={itemIndex} className="pl-0.5">
+              <li key={itemIndex} className={itemClassName}>
                 {renderLine(item, `${blockIndex}.${itemIndex}`)}
               </li>
             ))}

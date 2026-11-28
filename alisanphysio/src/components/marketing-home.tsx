@@ -1,15 +1,18 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
+import { PUBLIC_SAMPLE_TOKEN } from "@/lib/brand";
 import type { Lang } from "@/lib/i18n";
 import {
   MARKETING,
   marketingTemplate,
   marketingText,
   priceLabel,
+  sampleProgramHref,
   visibleFaqItems,
 } from "@/lib/marketing-content";
 import FreeCallBooking from "@/components/free-call-booking";
+import PlanBand from "@/components/plan-band";
 import HomeStickyBar from "@/components/home-sticky-bar";
 import HomeVideoCard from "@/components/home-video-card";
 
@@ -216,49 +219,53 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
         </div>
       </section>
 
+      {/* Plan band: heading + price, what's included (tiles from 768px, an
+          accordion on phones), then the free-call booking (#book) with the
+          "After you book" steps in its left column (after the card on phones). */}
       <section id="plans" className="twa-plans" aria-labelledby="plans-heading">
-        <div className="twa-container twa-plans__grid">
-          <div className="twa-plans__offer">
-            <Kicker index={3} label={t(plans.eyebrow)} />
-            <h2 id="plans-heading" data-twa-reveal>
-              {t(plans.title).map((line) => (
-                <span key={line}>{line}</span>
-              ))}
-            </h2>
-            <article className="twa-plan-card twa-plan-card--monthly" data-twa-reveal>
-              <div className="twa-plan-card__head">
-                <h3>{t(plans.monthly.name)}</h3>
-                <p className="twa-plan-card__price">
-                  <strong>{price}</strong>
-                  <span>{t(plans.monthly.period)}</span>
-                </p>
-              </div>
-              <ul>
-                {MARKETING.pricing.sharedFeatures.map((feature) => (
-                  <li key={feature.en}>
-                    <Check aria-hidden />
-                    <span>{t(feature)}</span>
-                  </li>
+        <div className="twa-container twa-plans__layout">
+          <div className="twa-plans__top">
+            <div className="twa-plans__heading">
+              <Kicker index={3} label={t(plans.eyebrow)} />
+              <h2 id="plans-heading" data-twa-reveal>
+                {t(plans.title).map((line) => (
+                  <span key={line}>{line}</span>
                 ))}
-              </ul>
-            </article>
+              </h2>
+            </div>
+            <p className="twa-plans__price" data-twa-reveal>
+              <strong>{price}</strong>
+              <span>{t(plans.priceNote)}</span>
+            </p>
           </div>
+          <PlanBand
+            label={t(plans.includedLabel)}
+            items={plans.included.map((item) => ({
+              id: item.id,
+              title: t(item.title),
+              short: t(item.short),
+              detail: t(item.detail),
+            }))}
+            sampleHref={sampleProgramHref(PUBLIC_SAMPLE_TOKEN)}
+            sampleLabel={t(plans.sampleLink)}
+          />
           <div id="book" className="twa-plans__book">
-            <FreeCallBooking lang={lang} />
-            <p className="twa-plans__book-note">{t(plans.bookNote)}</p>
-          </div>
-          {/* After the booking card in the DOM, so on phones it follows the widget;
-              from 1024px it sits under the plan card in the left column. */}
-          <div className="twa-plans__after" data-twa-reveal>
-            <h3>{t(plans.afterLabel)}</h3>
-            <ol>
-              {plans.afterSteps.map((step, index) => (
-                <li key={step.en}>
-                  <span aria-hidden>{String(index + 1).padStart(2, "0")}</span>
-                  <span>{t(step)}</span>
-                </li>
-              ))}
-            </ol>
+            <FreeCallBooking
+              lang={lang}
+              aside={
+                <div className="twa-plans__after">
+                  <h3>{t(plans.afterLabel)}</h3>
+                  <ol>
+                    {plans.afterSteps.map((step, index) => (
+                      <li key={step.en}>
+                        <span aria-hidden>{String(index + 1).padStart(2, "0")}</span>
+                        <span>{t(step)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              }
+            />
           </div>
         </div>
       </section>

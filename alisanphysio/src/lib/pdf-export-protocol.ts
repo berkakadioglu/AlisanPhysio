@@ -29,14 +29,16 @@ export function exportCookieName(token: string): string {
   return `pdf-export-${token}`;
 }
 
-/** The download URL for a saved programme / saved day. */
+/** The download URL for a saved programme / saved day (`variant` "phone": the phone PDF). */
 export function savedExportUrl(
   mode: SavedExportMode,
   id: string,
   lang: string,
   token: string,
+  variant: "a4" | "phone" = "a4",
 ): string {
   const query = new URLSearchParams({ lang, download: "1", token });
+  if (variant === "phone") query.set("variant", "phone");
   return `/admin/export/${mode}/${encodeURIComponent(id)}?${query}`;
 }
 

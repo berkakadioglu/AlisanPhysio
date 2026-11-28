@@ -15,6 +15,8 @@ import {
   undoLibraryText,
   updateLibraryFromExercise,
 } from "../library-actions";
+import { planLibraryEdit, type SavedLibraryEntry } from "@/lib/library-edit";
+import ExerciseDialog from "../library/exercise-dialog";
 import type { ExerciseDraft } from "./drafts";
 import { duplicateFlags, mergeOrder, moveItem, restoreRemoved } from "./dose";
 import { useSortable } from "./sortable";
@@ -99,6 +101,11 @@ export default function ExerciseList({
   );
 
   const [addingKey, setAddingKey] = useState<string | null>(null);
+
+  /** "Edit in library" from a row: the entry in the dialog and how its row takes focus back. */
+  const [libraryEdit, setLibraryEdit] = useState<{ entry: LibraryExercise; returnFocus: () => void } | null>(null);
+  /** Saves from that dialog per entry id (each one drops the linked rows' stale Undo notes). */
+  const [libraryEdits, setLibraryEdits] = useState<Record<string, number>>({});
 
   const duplicates = duplicateFlags(exercises);
   const inDayIds = useMemo(
@@ -346,6 +353,23 @@ export default function ExerciseList({
     }
   }
 
+  /**
+   * The library dialog saved `before` as `saved`: every row shows the saved
+   * values at once (overlay), rows of this day linked to it that still carry
+   * its old name take the new one and stay linked, then the server's copy.
+   */
+  function libraryEntrySaved(before: LibraryExercise, saved: SavedLibraryEntry) {
+    const cur = latest.current;
+    const plan = planLibraryEdit(cur.exercises, before, saved);
+    patchEntry(saved.id, plan.patch);
+    if (cur.mounted && plan.rows !== cur.exercises) cur.onChange(plan.rows);
+    setLibraryEdits((edits) => ({ ...edits, [saved.id]: (edits[saved.id] ?? 0) + 1 }));
+    // Closed by now if Cancel was pressed while saving; never close another entry's dialog.
+    setLibraryEdit((open) => (open?.entry.id === saved.id ? null : open));
+    toast(t("ed.video.editLibraryUpdated"));
+    router.refresh();
+  }
+
   /** Undo of an add: the entry goes, and the row unlinks if it is still linked to it. */
   async function undoAddToLibrary(rowKey: string, entry: LibraryExercise) {
     try {
@@ -414,6 +438,8 @@ export default function ExerciseList({
                   onAutoFocused={clearAutoFocus}
                   onAddToLibrary={() => void addToLibrary(exercise)}
                   addingToLibrary={addingKey === exercise.key}
+                  onEditLibrary={(entry, returnFocus) => setLibraryEdit({ entry, returnFocus })}
+                  libraryEditNonce={exercise.library_id ? (libraryEdits[exercise.library_id] ?? 0) : 0}
                 />
               ))}
             </ol>
@@ -445,6 +471,21 @@ export default function ExerciseList({
         </p>
       </div>
 
+      {/* Outside the rows: the row panel's Esc (collapse) and Cmd/Ctrl+Enter
+          (next exercise) handlers never see the dialog's keys. No Delete here:
+          deleting the entry would orphan the rows linked to it. */}
+      {libraryEdit && (
+        <ExerciseDialog
+          key={libraryEdit.entry.id}
+          editing={libraryEdit.entry}
+          categories={categories}
+          onClose={() => setLibraryEdit(null)}
+          onSaved={(saved) => {
+            if (saved) libraryEntrySaved(libraryEdit.entry, saved);
+          }}
+          returnFocus={libraryEdit.returnFocus}
+        />
+      )}
     </>
   );
 }

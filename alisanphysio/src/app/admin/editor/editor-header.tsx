@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, CircleDot, Loader2 } from "lucide-react";
 import { useI18n } from "@/app/i18n-provider";
@@ -44,6 +44,7 @@ export default function EditorHeader({
   locked = false,
   menuLabel,
   menuItems,
+  share = null,
 }: {
   /** The back link (like every link) is covered by the editor's leave guard. */
   backHref: string;
@@ -64,6 +65,8 @@ export default function EditorHeader({
   locked?: boolean;
   menuLabel: string;
   menuItems: OverflowMenuItem[];
+  /** The Share button (client and catalogue programmes). */
+  share?: ReactNode;
 }) {
   const { t } = useI18n();
   const titleId = useId();
@@ -155,6 +158,7 @@ export default function EditorHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {share}
           <ProgramExportButton
             mode="inline"
             align="left"

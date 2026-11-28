@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
+import type { SavedLibraryEntry } from "@/lib/library-edit";
 import { countShownLibraryVideo, planSavedDayPropagation, type LibrarySyncValues } from "@/lib/library-sync";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { normalizeYouTubeUrl, parseYouTubeId } from "@/lib/youtube";
@@ -86,13 +87,19 @@ export async function createLibraryExercise(input: {
   return { ok: true };
 }
 
+/**
+ * Edit a library entry (the library dialog, also opened from a programme
+ * editor row). Returns the values it wrote, as the database now holds them
+ * (name trimmed, YouTube link normalized, categories deduped), so the editor
+ * can patch its library overlay exactly.
+ */
 export async function updateLibraryExercise(input: {
   id: string;
   name: string;
   youtubeUrl: string;
   defaultInstructions: string;
   categoryIds?: string[];
-}): Promise<Result> {
+}): Promise<Result<{ saved: SavedLibraryEntry }>> {
   const { supabase } = await requireStaff();
   const lang = await getLang();
   const parsed = validate(input, lang);
@@ -102,13 +109,20 @@ export async function updateLibraryExercise(input: {
     .from("exercise_library")
     .update(parsed)
     .eq("id", input.id);
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    // A rename onto another entry's name: the same message as adding one.
+    if (error.message.toLowerCase().includes("duplicate")) {
+      return { ok: false, error: t(lang, "err.exerciseExists") };
+    }
+    return { ok: false, error: error.message };
+  }
 
-  const mapErr = await setExerciseCategories(supabase, input.id, input.categoryIds ?? []);
+  const categoryIds = [...new Set((input.categoryIds ?? []).filter(Boolean))];
+  const mapErr = await setExerciseCategories(supabase, input.id, categoryIds);
   if (mapErr) return { ok: false, error: mapErr };
 
   revalidatePath("/admin/library");
-  return { ok: true };
+  return { ok: true, saved: { id: input.id, ...parsed, category_ids: categoryIds } };
 }
 
 export async function deleteLibraryExercise(input: {

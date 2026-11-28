@@ -18,7 +18,7 @@ export function trainingDays(days: ProgramDay[], exercises: ExerciseWithVideo[],
   return sections;
 }
 
-export function exerciseEffort(exercise: Exercise, lang: Lang): string | null {
+export function exerciseEffort(exercise: Pick<Exercise, "sets" | "reps">, lang: Lang): string | null {
   const reps = exercise.reps?.trim();
   if (exercise.sets != null && reps) return `${exercise.sets} × ${reps}`;
   if (exercise.sets != null) return setsEffort(lang, exercise.sets);

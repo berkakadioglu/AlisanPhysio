@@ -75,8 +75,13 @@ function cleanLine(line: DisplayLine): DisplayLine | null {
  * left empty (e.g. emoji only) are dropped.
  */
 export function pdfRichBlocks(md: string | null | undefined): RichBlock[] {
+  return pdfCleanBlocks(parseRichText(md));
+}
+
+/** Already-parsed display blocks (e.g. lib/coaching-blocks parts), cleaned the same way. */
+export function pdfCleanBlocks(parsed: RichBlock[]): RichBlock[] {
   const blocks: RichBlock[] = [];
-  for (const block of parseRichText(md)) {
+  for (const block of parsed) {
     if (block.type === "paragraph") {
       const lines = block.lines.map(cleanLine).filter((l): l is DisplayLine => !!l);
       if (lines.length > 0) blocks.push({ type: "paragraph", lines });
@@ -159,6 +164,11 @@ const MARK_STYLE: Record<Exclude<InlineNode["type"], "text">, Style> = {
   italic: { fontStyle: "italic" },
   strike: { textDecoration: "line-through" },
 };
+
+/** Inline nodes (bold / italic / strike) inside a react-pdf <Text>. */
+export function PdfInline({ nodes }: { nodes: InlineNode[] }): ReactNode {
+  return <Inline nodes={nodes} />;
+}
 
 function Inline({ nodes }: { nodes: InlineNode[] }): ReactNode {
   return nodes.map((n, i) =>

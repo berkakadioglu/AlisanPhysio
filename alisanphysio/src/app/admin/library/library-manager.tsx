@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import type { CategoryWithCount, LibraryExercise } from "@/lib/types";
@@ -10,15 +10,8 @@ import { categoryLabel, type Lang } from "@/lib/i18n";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import YouTubeEmbed from "@/components/youtube-embed";
-import RichTextEditor from "@/components/rich-text-editor";
-import {
-  createCategory,
-  createLibraryExercise,
-  deleteCategory,
-  deleteLibraryExercise,
-  renameCategory,
-  updateLibraryExercise,
-} from "../library-actions";
+import { createCategory, deleteCategory, renameCategory } from "../library-actions";
+import ExerciseDialog from "./exercise-dialog";
 
 const inputClass =
   "w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15";
@@ -35,16 +28,25 @@ export default function LibraryManager({
   categories: CategoryWithCount[];
   /** Deep link `?q=`: pre-fills the search. */
   initialQuery?: string;
-  /** Deep link `?edit=<id>` (e.g. "Open in library" in the programme editor):
-   *  opens that entry's edit dialog on arrival. */
+  /** Deep link `?edit=<id>` (libraryEntryHref): opens that entry's edit
+   *  dialog on arrival. The programme editor opens the same dialog in place. */
   initialEditId?: string | null;
 }) {
   const { t, lang } = useI18n();
+  const router = useRouter();
+  const toast = useToast();
   const [activeCat, setActiveCat] = useState<string | null>(null);
   const [query, setQuery] = useState(initialQuery);
   const [editing, setEditing] = useState<Editing>(() =>
     initialEditId ? (exercises.find((e) => e.id === initialEditId) ?? null) : null,
   );
+  /** The button that opened the dialog (Safari never focuses a clicked button, so it is kept here). */
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  function openEditor(next: LibraryExercise | "new", opener: HTMLElement) {
+    openerRef.current = opener;
+    setEditing(next);
+  }
 
   function closeEditor() {
     setEditing(null);
@@ -93,7 +95,8 @@ export default function LibraryManager({
         </div>
         <button
           type="button"
-          onClick={() => setEditing("new")}
+          aria-haspopup="dialog"
+          onClick={(e) => openEditor("new", e.currentTarget)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover"
         >
           <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden />
@@ -136,7 +139,7 @@ export default function LibraryManager({
                     .map((id) => catById.get(id))
                     .filter((c): c is CategoryWithCount => Boolean(c))}
                   lang={lang}
-                  onEdit={() => setEditing(item)}
+                  onEdit={(opener) => openEditor(item, opener)}
                   onPreview={() => setPreview(item)}
                 />
               ))}
@@ -146,10 +149,27 @@ export default function LibraryManager({
       </div>
 
       {editing && (
-        <ExerciseModal
+        <ExerciseDialog
           editing={editing}
           categories={categories}
           onClose={closeEditor}
+          onSaved={(saved) => {
+            toast(saved ? t("toast.exerciseSaved") : t("toast.exerciseAdded"));
+            // Close first: dropping ?edit= dispatches a router RESTORE, which would
+            // discard a refresh that is already pending (the list wouldn't update).
+            closeEditor();
+            router.refresh();
+          }}
+          onDeleted={() => {
+            toast(t("toast.exerciseDeleted"));
+            closeEditor(); // before refresh — see onSaved
+            router.refresh();
+          }}
+          returnFocus={() => {
+            // A deep-linked dialog has no opener; a deleted entry's card is gone.
+            const opener = openerRef.current;
+            if (opener?.isConnected) opener.focus();
+          }}
         />
       )}
       {preview && <PreviewModal item={preview} onClose={() => setPreview(null)} />}
@@ -445,7 +465,8 @@ function ExerciseCard({
   item: LibraryExercise;
   cats: CategoryWithCount[];
   lang: Lang;
-  onEdit: () => void;
+  /** Opens the edit dialog; `opener` gets focus back when it closes. */
+  onEdit: (opener: HTMLElement) => void;
   onPreview: () => void;
 }) {
   const { t } = useI18n();
@@ -486,7 +507,8 @@ function ExerciseCard({
       <div className="mt-auto flex items-center gap-2 border-t border-border pt-3">
         <button
           type="button"
-          onClick={onEdit}
+          aria-haspopup="dialog"
+          onClick={(e) => onEdit(e.currentTarget)}
           className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground"
         >
           {t("common.edit")}
@@ -549,235 +571,6 @@ function PreviewModal({
             {t("lib.noValidVideo")}
           </p>
         )}
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Add / edit exercise modal — now with a category multi-select
-// ---------------------------------------------------------------------------
-function ExerciseModal({
-  editing,
-  categories,
-  onClose,
-}: {
-  editing: LibraryExercise | "new";
-  categories: CategoryWithCount[];
-  onClose: () => void;
-}) {
-  const router = useRouter();
-  const { t, lang } = useI18n();
-  const toast = useToast();
-  const isNew = editing === "new";
-  const existing = isNew ? null : editing;
-
-  const [name, setName] = useState(existing?.name ?? "");
-  const [youtubeUrl, setYoutubeUrl] = useState(existing?.youtube_url ?? "");
-  const previewId = parseYouTubeId(youtubeUrl);
-  const [defaultInstructions, setDefaultInstructions] = useState(
-    existing?.default_instructions ?? "",
-  );
-  const [selected, setSelected] = useState<Set<string>>(
-    new Set(existing?.category_ids ?? []),
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  function toggleCat(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  async function save() {
-    setError(null);
-    setPending(true);
-    const categoryIds = [...selected];
-    const res = isNew
-      ? await createLibraryExercise({ name, youtubeUrl, defaultInstructions, categoryIds })
-      : await updateLibraryExercise({
-          id: existing!.id,
-          name,
-          youtubeUrl,
-          defaultInstructions,
-          categoryIds,
-        });
-    if (res.ok) {
-      toast(isNew ? t("toast.exerciseAdded") : t("toast.exerciseSaved"));
-      // Close first: dropping ?edit= dispatches a router RESTORE, which would
-      // discard a refresh that is already pending (the list wouldn't update).
-      onClose();
-      router.refresh();
-    } else {
-      setError(res.error);
-      setPending(false);
-    }
-  }
-
-  async function remove() {
-    if (!existing) return;
-    if (!confirm(t("lib.confirmDelete", { name: existing.name }))) return;
-    setPending(true);
-    const res = await deleteLibraryExercise({ id: existing.id });
-    if (res.ok) {
-      toast(t("toast.exerciseDeleted"));
-      onClose(); // before refresh — see save()
-      router.refresh();
-    } else {
-      setError(res.error);
-      setPending(false);
-    }
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-6 shadow-lift sm:p-7"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="font-display text-xl font-bold text-foreground">
-          {isNew ? t("lib.newHeading") : t("lib.editHeading")}
-        </h2>
-
-        <div className="mt-5 space-y-4">
-          <label className="block space-y-1.5">
-            <span className="block text-sm font-medium text-foreground">
-              {t("lib.name")}
-            </span>
-            <input
-              autoComplete="off"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={inputClass}
-              placeholder="Goblet Squat"
-            />
-          </label>
-
-          <label className="block space-y-1.5">
-            <span className="block text-sm font-medium text-foreground">
-              {t("lib.youtubeUrl")}{" "}
-              <span className="text-subtle-foreground">{t("common.optional")}</span>
-            </span>
-            <input
-              autoComplete="off"
-              value={youtubeUrl}
-              onChange={(e) => setYoutubeUrl(e.target.value)}
-              className={inputClass}
-              placeholder="https://youtu.be/… "
-            />
-          </label>
-
-          {previewId ? (
-            <div className="overflow-hidden rounded-xl shadow-soft">
-              <YouTubeEmbed
-                id={previewId}
-                title={name.trim() || t("lib.preview")}
-                playLabel={t("prog.playVideo", { name: name.trim() || t("lib.preview") })}
-              />
-            </div>
-          ) : (
-            youtubeUrl.trim() !== "" && (
-              <p className="text-xs text-subtle-foreground">
-                {t("lib.enterValidUrl")}
-              </p>
-            )
-          )}
-
-          {/* Category multi-select */}
-          <div className="space-y-1.5">
-            <span className="block text-sm font-medium text-foreground">
-              {t("cat.assignLabel")}{" "}
-              <span className="text-subtle-foreground">{t("common.optional")}</span>
-            </span>
-            {categories.length === 0 ? (
-              <p className="text-xs text-subtle-foreground">{t("cat.assignHint")}</p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {categories.map((c) => {
-                  const on = selected.has(c.id);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggleCat(c.id)}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                        on
-                          ? "border-transparent bg-brand-solid text-brand-solid-fg"
-                          : "border-border bg-surface text-muted-foreground hover:border-brand/40 hover:text-foreground"
-                      }`}
-                    >
-                      {categoryLabel(lang, c)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Not a <label>: the editor's toolbar buttons would capture label clicks. */}
-          <div className="space-y-1.5">
-            <span className="block text-sm font-medium text-foreground">
-              {t("lib.defaultInstructions")}{" "}
-              <span className="text-subtle-foreground">{t("common.optional")}</span>
-            </span>
-            <RichTextEditor
-              value={defaultInstructions}
-              onChange={setDefaultInstructions}
-              ariaLabel={t("lib.defaultInstructions")}
-              placeholder={t("lib.defaultInstructionsPlaceholder")}
-              minRows={4}
-            />
-          </div>
-
-          {error && (
-            <p
-              role="alert"
-              className="rounded-lg bg-danger-tint px-3.5 py-2.5 text-sm text-danger"
-            >
-              {error}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-6 flex items-center justify-between gap-3">
-          {existing ? (
-            <button
-              type="button"
-              onClick={remove}
-              disabled={pending}
-              className="rounded-xl px-3 py-2.5 text-sm font-medium text-danger transition hover:bg-danger-tint disabled:opacity-60"
-            >
-              {t("common.delete")}
-            </button>
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground"
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={save}
-              disabled={pending}
-              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {pending ? t("common.saving") : t("common.save")}
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

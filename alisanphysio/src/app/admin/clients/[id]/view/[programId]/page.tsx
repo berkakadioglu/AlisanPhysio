@@ -17,10 +17,12 @@ export const metadata: Metadata = {
 
 export default async function ClientViewProgrammeDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; programId: string }>;
+  searchParams: Promise<{ day?: string | string[] }>;
 }) {
-  const { id, programId } = await params;
+  const [{ id, programId }, { day: dayParam }] = await Promise.all([params, searchParams]);
   if (!isProgramId(id) || !isProgramId(programId)) notFound();
 
   const { supabase } = await requireStaff();
@@ -74,6 +76,7 @@ export default async function ClientViewProgrammeDetailPage({
       reviewed={reviewed}
       reviewable={reviewable}
       base={clientViewBase(id)}
+      dayParam={dayParam}
       readOnly
     />
   );

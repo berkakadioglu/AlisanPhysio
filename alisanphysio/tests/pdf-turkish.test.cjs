@@ -140,8 +140,8 @@ test("file names: catalogue programmes and saved days carry their title and the 
   });
   // A title with no letters or digits falls back too.
   assert.deepEqual(build.pdfFileName({ kind: "catalog", lang: "en", title: " – & " }), {
-    unicode: "Train with Alisan - Programme (EN).pdf",
-    ascii: "Train with Alisan - Programme (EN).pdf",
+    unicode: "Train with Alisan - Program (EN).pdf",
+    ascii: "Train with Alisan - Program (EN).pdf",
   });
   // Characters a file system refuses are dropped; the title is capped at 80 code points.
   assert.equal(
@@ -325,7 +325,7 @@ test("editor export with no title: the fallback is in the export language, not t
   const cases = [
     [{ lang: "tr" }, "Train with Alisan - Program (TR).pdf"],
     [{ lang: "tr", kind: "template" }, "Train with Alisan - Kayıtlı gün (TR).pdf"],
-    [{ lang: "en" }, "Train with Alisan - Programme (EN).pdf"],
+    [{ lang: "en" }, "Train with Alisan - Program (EN).pdf"],
     [{ lang: "en", kind: "template" }, "Train with Alisan - Saved day (EN).pdf"],
     // An untitled client month is still named after the client and the month.
     [{ lang: "tr", monthStart: "2026-11-01", clientName: "Deniz Kaya" }, "Train with Alisan - Deniz - Kasım 2026.pdf"],

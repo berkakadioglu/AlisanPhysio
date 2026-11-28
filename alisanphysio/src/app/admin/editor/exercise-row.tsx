@@ -18,7 +18,6 @@ import {
   BookPlus,
   Check,
   ChevronDown,
-  ExternalLink,
   GripVertical,
   Link2,
   Play,
@@ -47,7 +46,6 @@ import {
   doseParts,
   doseText,
   foldSearch,
-  libraryEntryHref,
   parseDose,
   presetLabel,
   pressedPreset,
@@ -59,13 +57,9 @@ import {
 import SetsPicker from "./sets-picker";
 import { swapExercise, type SwapChoice } from "./swap";
 import { revealGroupOf, revealInViewport, useRevealOnFocus } from "./reveal";
+import { scopeKeyOf, videoFieldCopy, type RowScope } from "./video-field";
 
-/**
- * Which editor a row is in. It only changes wording: a per-row video is "for
- * this client" in a client's programme, "this programme" in a catalogue
- * programme and "this saved day" in a saved day.
- */
-export type RowScope = "client" | "programme" | "savedDay";
+export type { RowScope };
 
 /** How many programmes and saved days show an entry's library video. */
 export type LibraryUsage = { programmes: number; savedDays: number };
@@ -127,7 +121,7 @@ const choiceBase =
 const choiceButton = `${choiceBase} border-border bg-surface text-foreground hover:border-brand/40 hover:text-brand`;
 const choicePrimary = `${choiceBase} border-transparent bg-brand-solid text-brand-solid-fg hover:bg-brand-solid-hover`;
 
-/** Small text-link buttons ("Use library video", "Open in library"). */
+/** Small text-link buttons ("Use library video", "Edit in library"). */
 const linkButton =
   "inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
 
@@ -236,8 +230,10 @@ export interface HandleProps {
  * presets and an "Each side" toggle that write into it), the coaching cues
  * with their library direction (Save to library / Use library text), and the
  * video: a pasted link goes to the library when it has none, or waits for
- * "Replace in library" / "Only this …" when it has one. Esc collapses the row,
- * Cmd/Ctrl+Enter opens the next one.
+ * "Replace in library" / "Only this …" when it has one ("Change video").
+ * "Edit in library" opens the library's own edit dialog over the editor (the
+ * list renders it, outside this row). Esc collapses the row, Cmd/Ctrl+Enter
+ * opens the next one.
  */
 export default function ExerciseRow({
   exercise,
@@ -267,6 +263,8 @@ export default function ExerciseRow({
   onAutoFocused,
   onAddToLibrary,
   addingToLibrary = false,
+  onEditLibrary,
+  libraryEditNonce = 0,
 }: {
   exercise: ExerciseDraft;
   index: number;
@@ -303,6 +301,10 @@ export default function ExerciseRow({
   /** Save this unlinked row to the library as a new entry and link it. */
   onAddToLibrary?: () => void;
   addingToLibrary?: boolean;
+  /** "Edit in library": open the library dialog for the linked entry; `returnFocus` runs when it closes. */
+  onEditLibrary?: (entry: LibraryExercise, returnFocus: () => void) => void;
+  /** Changes each time the linked entry is saved from that dialog: drops this row's library Undo notes. */
+  libraryEditNonce?: number;
 }) {
   const { t, lang } = useI18n();
   const uid = useId();
@@ -354,6 +356,21 @@ export default function ExerciseRow({
   const noteActionRef = useRef<HTMLButtonElement>(null);
   /** The field had focus when its link went to the library: focus moves to the confirmation. */
   const focusNoteRef = useRef(false);
+  const editLibraryRef = useRef<HTMLButtonElement>(null);
+
+  // The entry was just saved from the library dialog: an open choice or an
+  // Undo here would act on values that are no longer the library's (Undo
+  // would overwrite the dialog's save), so they go.
+  const [seenLibraryEdit, setSeenLibraryEdit] = useState(libraryEditNonce);
+  if (seenLibraryEdit !== libraryEditNonce) {
+    setSeenLibraryEdit(libraryEditNonce);
+    setSwap(null);
+    setVideoNote(null);
+    setVideoDraft("");
+    setVideoError(null);
+    setTextNote(null);
+    setTextError(null);
+  }
 
   const name = exercise.name.trim();
   const displayName = name || t("ed.row.untitled");
@@ -372,7 +389,8 @@ export default function ExerciseRow({
   const overrideInvalid = override.trim() !== "" && !parseYouTubeId(override) && !externalUrl;
   const overrideHint = overrideInvalid || externalUrl !== null;
   const forClient = scope === "client";
-  const scopeKey = scope === "client" ? "Client" : scope === "savedDay" ? "SavedDay" : "Programme";
+  const scopeKey = scopeKeyOf(scope);
+  const videoCopy = videoFieldCopy({ libraryHasVideo, scope, busy: videoBusy, hasNote: videoNote !== null });
   const atTop = index === 0;
   const atBottom = index === count - 1;
 
@@ -567,6 +585,23 @@ export default function ExerciseRow({
   function collapse() {
     onToggle();
     toggleRef.current?.focus();
+  }
+
+  /**
+   * The library dialog closed: focus goes back to "Edit in library", or, when
+   * the save took that button away (the library video was removed), to the
+   * video field, else the row's own toggle.
+   */
+  function focusAfterLibraryEdit() {
+    const button = editLibraryRef.current;
+    const field = document.getElementById(overrideId);
+    const target =
+      button?.isConnected && !button.disabled
+        ? button
+        : field instanceof HTMLInputElement && !field.disabled
+          ? field
+          : toggleRef.current;
+    target?.focus();
   }
 
   function onPanelKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -1018,17 +1053,21 @@ export default function ExerciseRow({
                   ) : source === "library" && linked ? (
                     <>
                       <span className="min-w-0 text-muted-foreground">{t("ed.video.fromLibrary")}</span>
-                      {/* A new tab, so unsaved editor changes are never lost. */}
-                      <a
-                        href={libraryEntryHref(linked)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`${linkButton} min-w-0`}
-                      >
-                        <span className="truncate">{t("ed.video.openLibrary")}</span>
-                        <ExternalLink className="h-3 w-3 flex-none" aria-hidden />
-                        <span className="sr-only">{t("ed.video.newTab")}</span>
-                      </a>
+                      {/* The library's dialog, over the editor: unsaved editor changes stay.
+                          Not while this row's own library write is in flight (the
+                          dialog would open on, and could save back, the old values). */}
+                      {onEditLibrary && (
+                        <button
+                          ref={editLibraryRef}
+                          type="button"
+                          aria-haspopup="dialog"
+                          disabled={videoBusy || textBusy}
+                          onClick={() => onEditLibrary(linked, focusAfterLibraryEdit)}
+                          className={`${linkButton} min-w-0 disabled:cursor-wait disabled:opacity-60`}
+                        >
+                          <span className="truncate">{t("ed.video.editLibrary")}</span>
+                        </button>
+                      )}
                     </>
                   ) : externalUrl ? (
                     <>
@@ -1051,9 +1090,7 @@ export default function ExerciseRow({
                   {!confirming && (
                   <>
                   <label htmlFor={overrideId} className={fieldLabel}>
-                    {libraryHasVideo
-                      ? t(forClient ? "ed.video.overrideLabel" : "ed.video.overrideLabelGeneric")
-                      : t("ed.video.addLabel")}
+                    {t(videoCopy.label)}
                   </label>
                   <input
                     id={overrideId}
@@ -1099,11 +1136,7 @@ export default function ExerciseRow({
                   ) : (
                     !confirming && (
                     <p id={overrideHintId} className="px-0.5 text-xs leading-relaxed text-muted-foreground">
-                      {videoBusy
-                        ? t("ed.video.saving")
-                        : !libraryHasVideo && !videoNote
-                          ? t("ed.video.addHint")
-                          : t("ed.video.pasteHint")}
+                      {t(videoCopy.hint)}
                     </p>
                     )
                   )}

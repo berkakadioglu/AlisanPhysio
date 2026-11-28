@@ -41,6 +41,8 @@ import {
 } from "./editor/day-ops";
 import { formatSavedTime, useLeaveGuard, useSaveShortcut } from "./editor/use-dirty";
 import EditorHeader, { type SaveStatus } from "./editor/editor-header";
+import ShareButton from "./share-dialog";
+import { SHARE_UNAVAILABLE, type ShareState } from "@/lib/share-state";
 import NotesPanel from "./editor/notes-panel";
 import DayRail, { dayTabId } from "./editor/day-rail";
 import DayHeader from "./editor/day-header";
@@ -74,6 +76,8 @@ export type ProgramEditorProps = {
    * save of a new programme lands back on the day the coach was on).
    */
   initialDayIndex?: number;
+  /** The programme's private link (client and catalogue programmes; see Share). */
+  share?: ShareState;
 };
 
 const SAVED_DAYS_HREF = "/admin/programs?tab=saved-days";
@@ -103,6 +107,7 @@ export default function ProgramEditor({
   savedDaysFailed = false,
   usedMonths = [],
   initialDayIndex = 0,
+  share = SHARE_UNAVAILABLE,
 }: ProgramEditorProps) {
   const router = useRouter();
   const toast = useToast();
@@ -572,6 +577,22 @@ export default function ProgramEditor({
       locked={firstSaveLock}
       menuLabel={t("ed.moreActions")}
       menuItems={menuItems}
+      share={
+        isTemplate ? null : (
+          <ShareButton
+            target={{
+              programId: currentId ?? null,
+              kind: mode === "catalog" ? "catalog" : "client",
+              title: title.trim() || initial.title,
+              monthStart: mode === "client" ? monthStartDate || null : null,
+              clientName: mode === "client" ? clientName : null,
+              defaultLang: contentLang ?? lang,
+            }}
+            initial={share}
+            dirty={dirty}
+          />
+        )
+      }
     />
   );
 

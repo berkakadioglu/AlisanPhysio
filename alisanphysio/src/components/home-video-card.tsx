@@ -60,6 +60,8 @@ export default function HomeVideoCard({
           title={videoTitle}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
+          // YouTube needs a Referer to play (Error 153 without one): the origin is enough.
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
     );

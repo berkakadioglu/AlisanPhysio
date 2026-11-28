@@ -10,6 +10,8 @@ const en = {
     pageTitle: "Free call",
     title: "Book your free call",
     intro: "30 minutes with Alişan, online. No payment, no commitment, no account needed.",
+    // Under the title in the home page's booking card ({min} = the slot length).
+    meta: "{min} min · online",
     zone: "Your time zone:",
     change: "change",
     zoneLabel: "Time zone",
@@ -68,6 +70,7 @@ const tr: typeof en = {
     pageTitle: "Ücretsiz görüşme",
     title: "Ücretsiz görüşmeni al",
     intro: "Alişan'la 30 dakika, online. Ödeme yok, taahhüt yok, hesap gerekmez.",
+    meta: "{min} dk · online",
     zone: "Saat dilimin:",
     change: "değiştir",
     zoneLabel: "Saat dilimi",

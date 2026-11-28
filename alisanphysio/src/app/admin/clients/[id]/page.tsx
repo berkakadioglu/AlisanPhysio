@@ -11,6 +11,8 @@ import { getLang } from "@/lib/i18n-server";
 import AdminHeader from "@/app/admin/admin-header";
 import MembershipBadge from "@/components/membership-badge";
 import ProgramExportButton from "@/components/program-export-button";
+import ShareButton from "@/app/admin/share-dialog";
+import { SHARE_UNAVAILABLE, loadShareStates } from "@/lib/share-state";
 import ProgramCard from "@/app/dashboard/program-card";
 import ResetPasswordButton from "./reset-password-button";
 import NutritionToggle from "./nutrition-toggle";
@@ -94,6 +96,7 @@ export default async function AdminClientDetailPage({
     .returns<ProgramReview[]>();
 
   const rows = programs ?? [];
+  const shares = await loadShareStates(supabase, rows.map((p) => p.id));
   const buckets: Record<Bucket, ProgramWithCount[]> = {
     past: [],
     current: [],
@@ -218,12 +221,26 @@ export default async function AdminClientDetailPage({
                         href={`/admin/clients/${id}/programs/${program.id}/edit`}
                       />
                       <div className="flex items-center justify-between gap-2 px-1">
-                        <ProgramExportButton
-                          mode="program"
-                          id={program.id}
-                          compact
-                          align="left"
-                        />
+                        <div className="flex items-center gap-1">
+                          <ProgramExportButton
+                            mode="program"
+                            id={program.id}
+                            compact
+                            align="left"
+                          />
+                          <ShareButton
+                            compact
+                            target={{
+                              programId: program.id,
+                              kind: "client",
+                              title: program.title,
+                              monthStart: program.month_start_date,
+                              clientName: client.full_name ?? null,
+                              defaultLang: clientLang,
+                            }}
+                            initial={shares.get(program.id) ?? SHARE_UNAVAILABLE}
+                          />
+                        </div>
                         <Link
                           href={`/admin/clients/${id}/view/${program.id}`}
                           className="text-xs font-medium text-muted-foreground transition hover:text-brand"

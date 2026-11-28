@@ -89,6 +89,15 @@ export function youtubeEmbedUrl(id: string): string {
   return `https://www.youtube-nocookie.com/embed/${id}`;
 }
 
+/**
+ * The player URL once the viewer tapped play: autoplay (the tap was the
+ * gesture), no related videos from other channels, and `playsinline=1` so an
+ * iPhone plays it IN the page instead of jumping to fullscreen.
+ */
+export function youtubePlayerUrl(id: string): string {
+  return `${youtubeEmbedUrl(id)}?autoplay=1&playsinline=1&rel=0`;
+}
+
 /** Thumbnail used for the click-to-load facade. */
 export function youtubeThumb(id: string): string {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;

@@ -14,9 +14,9 @@ type Query = { q?: string | string[]; edit?: string | string[] };
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 /**
- * Deep links (e.g. "Open in library" in the programme editor):
- * `?edit=<library id>` opens that entry's edit dialog, `?q=<text>` pre-fills
- * the search.
+ * Deep links (libraryEntryHref in editor/dose.ts): `?edit=<library id>`
+ * opens that entry's edit dialog, `?q=<text>` pre-fills the search. The
+ * programme editor's "Edit in library" opens the same dialog in place.
  */
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<Query> }) {
   const [{ supabase }, query] = await Promise.all([requireStaff(), searchParams]);

@@ -18,4 +18,6 @@ export const PUBLIC_PATHS = [
   "/privacy",
   "/login",
   "/membership-inactive",
+  // Private programme links (/p/<token>) and their PDFs: no login by design.
+  "/p",
 ] as const;

@@ -1,7 +1,8 @@
 import { effectiveVideoId, youtubeThumb } from "@/lib/youtube";
 import { deliverPdf } from "./delivery";
 import type { Lang } from "@/lib/i18n";
-import type { PdfFileName } from "./file-name";
+import type { PdfFileName, PdfVariant } from "./file-name";
+import { renderPhonePdf } from "./phone-pdf";
 import {
   renderProgramPdf,
   type PdfDay,
@@ -288,17 +289,24 @@ export async function exportProgramPdf(
   doc: ProgramDoc,
   lang: Lang,
   options: ThumbnailOptions = {},
+  variant: PdfVariant = "a4",
 ): Promise<Buffer> {
+  const render = variant === "phone" ? renderPhonePdf : renderProgramPdf;
   const withImages = await attachThumbnails(doc, options);
   try {
-    return await renderProgramPdf(withImages, lang);
+    return await render(withImages, lang);
   } catch (err) {
     const hadImages = withImages.days.some((d) => d.exercises.some((e) => e.thumb));
     const aboutImage = err instanceof Error && /jpe?g|png|image/i.test(err.message);
     if (!hadImages || !aboutImage) throw err;
     console.error("[pdf-export] a thumbnail broke the render; retrying without thumbnails", err);
-    return renderProgramPdf(withThumbs(withImages, () => null), lang);
+    return render(withThumbs(withImages, () => null), lang);
   }
+}
+
+/** `?variant=phone` → the phone PDF; anything else is the A4 document. */
+export function pdfVariantOf(value: string | null | undefined): PdfVariant {
+  return value === "phone" ? "phone" : "a4";
 }
 
 // File names live in a client-safe module (the export button uses them too).

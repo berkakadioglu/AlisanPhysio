@@ -17,10 +17,12 @@ export const metadata: Metadata = {
 
 export default async function ProgramDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ programId: string }>;
+  searchParams: Promise<{ day?: string | string[] }>;
 }) {
-  const { programId } = await params;
+  const [{ programId }, { day: dayParam }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
   const lang = await getLang();
 
@@ -80,6 +82,7 @@ export default async function ProgramDetailPage({
       reviewed={reviewed}
       reviewable={reviewable}
       base={DASHBOARD_BASE}
+      dayParam={dayParam}
       readOnly={false}
     />
   );
