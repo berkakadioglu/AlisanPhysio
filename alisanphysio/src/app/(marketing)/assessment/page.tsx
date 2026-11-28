@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowDown, ShieldCheck } from "lucide-react";
 import { normalizeAssessmentPlan } from "@/lib/assessment";
 import { getLang } from "@/lib/i18n-server";
+import { isPrepParam } from "@/lib/prep";
 import { MARKETING, marketingText } from "@/lib/marketing-content";
 import AssessmentForm from "./assessment-form";
 
@@ -18,15 +19,18 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AssessmentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string | string[] }>;
+  searchParams: Promise<{ plan?: string | string[]; prep?: string | string[] }>;
 }) {
   const [lang, query] = await Promise.all([getLang(), searchParams]);
   const copy = MARKETING.assessment;
+  // Right after booking a free call: a compact header, so the form (and
+  // "Confirm your details") is the first thing on screen, also on a phone.
+  const prep = isPrepParam(query.prep);
 
   return (
     <main id="main-content" className="twa-assessment-page">
       <section
-        className="twa-assessment-hero"
+        className={`twa-assessment-hero${prep ? " twa-assessment-hero--prep" : ""}`}
         aria-labelledby="assessment-heading"
       >
         <div className="twa-container twa-assessment-hero__inner">
@@ -40,17 +44,19 @@ export default async function AssessmentPage({
             <h1 id="assessment-heading" data-twa-reveal>
               {marketingText(lang, copy.title)}
             </h1>
-            <p data-twa-reveal>{marketingText(lang, copy.intro)}</p>
+            {!prep && <p data-twa-reveal>{marketingText(lang, copy.intro)}</p>}
           </div>
-          <div className="twa-assessment-hero__mark" data-twa-reveal>
-            <ShieldCheck aria-hidden />
-            <ArrowDown aria-hidden />
-          </div>
+          {!prep && (
+            <div className="twa-assessment-hero__mark" data-twa-reveal>
+              <ShieldCheck aria-hidden />
+              <ArrowDown aria-hidden />
+            </div>
+          )}
         </div>
       </section>
 
       <section
-        className="twa-assessment-form-section"
+        className={`twa-assessment-form-section${prep ? " twa-assessment-form-section--prep" : ""}`}
         aria-label={marketingText(lang, copy.formLabel)}
       >
         <div className="twa-container">
@@ -58,6 +64,7 @@ export default async function AssessmentPage({
             <AssessmentForm
               lang={lang}
               initialPlan={normalizeAssessmentPlan(query.plan)}
+              prepRequested={prep}
             />
           </div>
         </div>

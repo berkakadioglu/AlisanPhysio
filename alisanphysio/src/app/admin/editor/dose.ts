@@ -39,6 +39,159 @@ export function doseText(parts: DoseParts): string {
   return `${parts.sets ?? ""}${parts.rest}`.trim();
 }
 
+// ---------------------------------------------------------------------------
+// Reading and writing the Reps / time text (the presets, "Each side" and a
+// later workout mode share one parser). Storage keeps whatever was typed; the
+// presets write plain hyphens ("8-12 reps each side"); labels and the dose
+// pill may show an en dash (displayDose).
+
+/** What a Reps / time text means. `reps` / `time` / `hold` are ranges with a plain hyphen ("8-12"). */
+export type ParsedDose =
+  | { kind: "reps"; reps: string; low: number; high: number; side: boolean }
+  | {
+      kind: "reps_hold";
+      reps: string;
+      low: number;
+      high: number;
+      hold: string;
+      holdUnit: "sec" | "min";
+      side: boolean;
+    }
+  | { kind: "time"; time: string; unit: "sec" | "min"; low: number; high: number; side: boolean }
+  | { kind: "free"; text: string; side: boolean };
+
+/** One tap in the preset rows. `value` is the key the parser matches ("8-12", "20-30 sec"). */
+export interface DosePreset {
+  kind: "reps" | "time";
+  value: string;
+  /** The number or range, plain hyphen. */
+  amount: string;
+  unit: "reps" | "sec" | "min";
+}
+
+export const DOSE_PRESETS: readonly DosePreset[] = [
+  { kind: "reps", value: "6", amount: "6", unit: "reps" },
+  { kind: "reps", value: "6-8", amount: "6-8", unit: "reps" },
+  { kind: "reps", value: "8-12", amount: "8-12", unit: "reps" },
+  { kind: "reps", value: "12-15", amount: "12-15", unit: "reps" },
+  { kind: "time", value: "20-30 sec", amount: "20-30", unit: "sec" },
+  { kind: "time", value: "30-45 sec", amount: "30-45", unit: "sec" },
+  { kind: "time", value: "2-3 min", amount: "2-3", unit: "min" },
+  { kind: "time", value: "3 min", amount: "3", unit: "min" },
+];
+
+// "each side", "/side", "per side", and the Turkish "her iki taraf" (ed.chip.eachSide).
+const SIDE_PHRASE =
+  "(?:(?<!\\p{L})each\\s+side(?!\\p{L})|\\/\\s*side(?!\\p{L})|(?<!\\p{L})per\\s+side(?!\\p{L})|(?<!\\p{L})her\\s+iki\\s+taraf(?:a|ta|tan)?(?!\\p{L})|\\/\\s*taraf(?!\\p{L}))";
+const SIDE_ANY = new RegExp(SIDE_PHRASE, "iu");
+const SIDE_ALL = new RegExp(`\\s*${SIDE_PHRASE}`, "giu");
+
+const NUM = "(\\d+(?:\\.\\d+)?)";
+const RANGE = `${NUM}(?:\\s*-\\s*${NUM})?`;
+const REPS_WORD = "(?:reps?t?|tekrar)";
+const SEC_WORD = "(?:s|secs?|seconds?|sn|saniye)";
+const MIN_WORD = "(?:mins?|minutes?|dk|dakika)";
+const UNIT = `(${SEC_WORD}|${MIN_WORD})`;
+const HOLD_WORD = "(?:hold|bekleme)";
+
+const REPS_RE = new RegExp(`^${RANGE}\\s*${REPS_WORD}?$`, "u");
+const TIME_RE = new RegExp(`^${RANGE}\\s*${UNIT}$`, "u");
+// "8 reps, 3 sec hold" / "8 reps with a 3 sec hold"
+const HOLD_AFTER_RE = new RegExp(
+  `^${RANGE}\\s*${REPS_WORD}?\\s*[,+·]?\\s*(?:with\\s+(?:an?\\s+)?)?${RANGE}\\s*${UNIT}\\s*${HOLD_WORD}$`,
+  "u",
+);
+// "8 reps hold for 3 sec" / "8 reps, hold 3-5 sec"
+const HOLD_FOR_RE = new RegExp(
+  `^${RANGE}\\s*${REPS_WORD}?\\s*[,+·]?\\s*${HOLD_WORD}\\s*(?:for\\s+)?${RANGE}\\s*${UNIT}$`,
+  "u",
+);
+const SEC_ONLY = new RegExp(`^${SEC_WORD}$`, "u");
+
+function range(lowText: string, highText: string | undefined) {
+  const low = Number(lowText);
+  const high = highText === undefined ? low : Number(highText);
+  return { text: highText === undefined ? lowText : `${lowText}-${highText}`, low, high };
+}
+
+const unitOf = (word: string): "sec" | "min" => (SEC_ONLY.test(word) ? "sec" : "min");
+
+/**
+ * Read a Reps / time text. Case-insensitive; en / em dashes count as a
+ * hyphen; "rep", "reps" and the typo "repst" are optional; sec / secs /
+ * seconds / "secs." are seconds, min / mins / minutes are minutes (and the
+ * Turkish tekrar / sn / dk); "each side" and "/side" set `side`. Anything it
+ * cannot read is `free` (the text without the side phrase).
+ */
+export function parseDose(text: string | null | undefined): ParsedDose {
+  const raw = text ?? "";
+  const side = SIDE_ANY.test(raw);
+  const s = raw
+    .toLowerCase()
+    .replace(/[–—−]/g, "-")
+    .replace(SIDE_ALL, "")
+    // A full stop that is not a decimal point ("20-30. secs", "secs.").
+    .replace(/\.(?!\d)/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/[\s,;·]+$/u, "")
+    .trim();
+
+  let m = REPS_RE.exec(s);
+  if (m) {
+    const r = range(m[1], m[2]);
+    return { kind: "reps", reps: r.text, low: r.low, high: r.high, side };
+  }
+  m = TIME_RE.exec(s);
+  if (m) {
+    const r = range(m[1], m[2]);
+    return { kind: "time", time: r.text, unit: unitOf(m[3]), low: r.low, high: r.high, side };
+  }
+  m = HOLD_AFTER_RE.exec(s) ?? HOLD_FOR_RE.exec(s);
+  if (m) {
+    const r = range(m[1], m[2]);
+    const h = range(m[3], m[4]);
+    return { kind: "reps_hold", reps: r.text, low: r.low, high: r.high, hold: h.text, holdUnit: unitOf(m[5]), side };
+  }
+  const free = raw.replace(SIDE_ALL, "").replace(/\s+/g, " ").trim();
+  return { kind: "free", text: free, side };
+}
+
+/** The preset a text lights (only a plain reps or time value that is a preset), or null. */
+export function pressedPreset(text: string | null | undefined): DosePreset | null {
+  const d = parseDose(text);
+  const value = d.kind === "reps" ? d.reps : d.kind === "time" ? `${d.time} ${d.unit}` : null;
+  if (value === null) return null;
+  return DOSE_PRESETS.find((p) => p.kind === d.kind && p.value === value) ?? null;
+}
+
+const unitWord = (unit: DosePreset["unit"], lang: Lang) => t(lang, `ed.dose.${unit}`);
+const sideWord = (lang: Lang) => t(lang, "ed.chip.eachSide");
+
+/** What a preset writes into the field: "8-12 reps", "20-30 sec", plus the side suffix when it is on. */
+export function writeDose(preset: DosePreset, { side, lang }: { side: boolean; lang: Lang }): string {
+  const text = `${preset.amount} ${unitWord(preset.unit, lang)}`;
+  return side ? `${text} ${sideWord(lang)}` : text;
+}
+
+/** The preset button's label: "8–12" for reps, "20–30 sec" / "2–3 dk" for time. */
+export function presetLabel(preset: DosePreset, lang: Lang): string {
+  const amount = displayDose(preset.amount);
+  return preset.kind === "time" ? `${amount} ${unitWord(preset.unit, lang)}` : amount;
+}
+
+/** "Each side": removes the side phrase when there is one, otherwise appends it; the rest stays as typed. */
+export function toggleSide(text: string | null | undefined, lang: Lang): string {
+  const current = text ?? "";
+  if (SIDE_ANY.test(current)) return current.replace(SIDE_ALL, "").replace(/ {2,}/g, " ").trim();
+  const base = current.replace(/\s+$/u, "");
+  return base ? `${base} ${sideWord(lang)}` : sideWord(lang);
+}
+
+/** An en dash between numbers for display ("8-12" → "8–12"); the stored text is never changed. */
+export function displayDose(text: string): string {
+  return text.replace(/(\d)\s*-\s*(?=\d)/g, "$1–");
+}
+
 /**
  * Append a quick-chip text to the reps field with exactly one separating
  * space ("3–5" + "sec hold" → "3–5 sec hold"). Trailing whitespace is dropped

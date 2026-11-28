@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, Mail } from "lucide-react";
+import { ArrowLeft, CalendarCheck, CalendarClock, Mail } from "lucide-react";
 import { assessmentPlanLabel, type AssessmentRequest } from "@/lib/assessment";
 import { requireAdmin } from "@/lib/admin-auth";
 import { bmiCategory, computeBmi } from "@/lib/bmi";
 import { BRAND_NAME } from "@/lib/constants";
+import { fmsCopy } from "@/lib/fms-copy";
+import type { FmsBooking } from "@/lib/fms";
+import { programTimeZone } from "@/lib/month";
+import { PREP_WINDOW_BEFORE_MS, findPrepBooking } from "@/lib/prep";
+import { formatZonedDateTime } from "@/lib/scheduling";
 import { getLang } from "@/lib/i18n-server";
 import { t, type Lang } from "@/lib/i18n";
 import { MARKETING, marketingText } from "@/lib/marketing-content";
@@ -60,7 +65,7 @@ export default async function AdminRequestDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [{ supabase }, lang, { id }] = await Promise.all([
+  const [{ supabase, profile }, lang, { id }] = await Promise.all([
     requireAdmin(),
     getLang(),
     params,
@@ -75,6 +80,19 @@ export default async function AdminRequestDetailPage({
     .maybeSingle<AssessmentRequest>();
 
   if (!data) notFound();
+
+  // The free call these answers prepare for (same email; the request was made
+  // between 1 day before the booking and the call: lib/prep.ts). No schema link.
+  type BookingRef = Pick<FmsBooking, "id" | "email" | "created_at" | "starts_at">;
+  const { data: bookingRows, error: bookingError } = await supabase
+    .from("fms_bookings")
+    .select("id, email, created_at, starts_at")
+    .ilike("email", data.email.trim().replace(/[\\%_]/g, "\\$&"))
+    .gte("starts_at", data.created_at)
+    .lte("created_at", new Date(Date.parse(data.created_at) + PREP_WINDOW_BEFORE_MS).toISOString())
+    .returns<BookingRef[]>();
+  if (bookingError) console.error("request free call", bookingError);
+  const freeCall = findPrepBooking(data, bookingRows ?? []);
 
   const empty = t(lang, "requests.notProvided");
   const clean = (value: string | number | null) =>
@@ -128,6 +146,18 @@ export default async function AdminRequestDetailPage({
                 {formatDate(data.created_at, lang)}
               </span>
             </div>
+            {freeCall && (
+              <Link
+                href={`/admin/fms#booking-${freeCall.id}`}
+                className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-brand/30 bg-brand-tint px-3.5 text-sm font-semibold text-brand transition hover:border-brand/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+              >
+                <CalendarCheck className="h-4 w-4 flex-none" aria-hidden />
+                {fmsCopy(lang).freeCallChip.replace(
+                  "{when}",
+                  formatZonedDateTime(freeCall.starts_at, programTimeZone(profile.timezone), lang).label,
+                )}
+              </Link>
+            )}
           </div>
           <RequestStatusBadge status={data.status} lang={lang} />
         </header>

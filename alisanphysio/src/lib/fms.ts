@@ -77,6 +77,68 @@ export function validFmsSubmission(input: FmsSubmission, now = Date.now()): bool
     && Number.isFinite(input.started_at) && input.started_at > 0 && now - input.started_at >= 2500;
 }
 
+// ---------------------------------------------------------------------------
+// Public booking labels: English reads 12-hour times ("1:30 PM"), Turkish
+// 24-hour ("13:30"), always in the visitor's zone and without the year. The
+// dashboard keeps scheduling.formatZonedDateTime (24-hour, with the zone).
+
+const NBSP = " ";
+
+/** "1:30 PM" (EN) / "13:30" (TR). The space before AM/PM never breaks. */
+export function bookingTimeLabel(instant: string | number | Date, timeZone: string, lang: Lang): string {
+  const date = new Date(instant);
+  if (lang === "tr") {
+    return new Intl.DateTimeFormat("tr", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  }
+  // Engines differ: a plain, a no-break or a narrow no-break space before AM/PM.
+  return new Intl.DateTimeFormat("en", { timeZone, hour: "numeric", minute: "2-digit", hour12: true })
+    .format(date)
+    .replace(/[\s ]+(?=[AP]M)/i, NBSP);
+}
+
+/** "Tue, Dec 1" / "1 Ara Sal"; long: "Tuesday, December 1" / "1 Aralık Salı". */
+export function bookingDateLabel(
+  instant: string | number | Date,
+  timeZone: string,
+  lang: Lang,
+  style: "short" | "long" = "short",
+): string {
+  return new Intl.DateTimeFormat(lang, { timeZone, weekday: style, month: style, day: "numeric" }).format(new Date(instant));
+}
+
+/** "Tue, Dec 1 · 1:30 PM"; long (inside a sentence): "Tuesday, December 1, 1:30 PM". */
+export function bookingWhen(
+  instant: string | number | Date,
+  timeZone: string,
+  lang: Lang,
+  style: "short" | "long" = "short",
+): string {
+  const date = bookingDateLabel(instant, timeZone, lang, style);
+  const time = bookingTimeLabel(instant, timeZone, lang);
+  return style === "long" ? `${date}, ${time}` : `${date} · ${time}`;
+}
+
+const CALENDAR_TEXT = {
+  en: { title: "Free call with Alişan", details: "Alişan will email you a Google Meet link before the call." },
+  tr: { title: "Alişan ile ücretsiz görüşme", details: "Alişan görüşmeden önce Google Meet bağlantısını sana e-postayla gönderecek." },
+} as const;
+
+/**
+ * "Add to Google Calendar": Google's event template link with UTC start/end
+ * (the calendar shows it in the visitor's own zone). Text is %20-encoded and
+ * the "/" between the two dates stays literal, as Google documents it.
+ */
+export function googleCalendarUrl(booking: FmsConfirmation, lang: Lang): string {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const start = new Date(booking.starts_at);
+  const end = new Date(start.getTime() + booking.duration_min * 60_000);
+  const text = CALENDAR_TEXT[lang === "tr" ? "tr" : "en"];
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE"
+    + `&text=${encodeURIComponent(text.title)}`
+    + `&dates=${stamp(start)}/${stamp(end)}`
+    + `&details=${encodeURIComponent(text.details)}`;
+}
+
 /** UTC VEVENT: calendar clients convert the instant to their own timezone. */
 export function fmsCalendar(booking: FmsConfirmation, lang: Lang, now = new Date()): string {
   const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");

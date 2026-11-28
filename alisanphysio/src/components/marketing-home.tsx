@@ -1,9 +1,14 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { CSSProperties } from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, CheckCircle2, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
-import { MARKETING, marketingTemplate, marketingText, priceLabel } from "@/lib/marketing-content";
+import {
+  MARKETING,
+  marketingTemplate,
+  marketingText,
+  priceLabel,
+  visibleFaqItems,
+} from "@/lib/marketing-content";
 import FreeCallBooking from "@/components/free-call-booking";
 import HomeStickyBar from "@/components/home-sticky-bar";
 import HomeVideoCard from "@/components/home-video-card";
@@ -21,22 +26,30 @@ function Kicker({ index, label }: { index: number; label: string }) {
 }
 
 /**
- * The home page as a short funnel: offer (hero) → price and booking (plans
- * band, #book) → how it works → the coach → questions → one closing call to
- * action. Copy lives in lib/marketing-content.ts.
+ * The home page as a short funnel: offer (hero, 01) → the coach (02) → the
+ * plan and the free-call booking (03, #book) → questions (04) → one closing
+ * call to action (tablet and desktop; phones have the sticky bar). Copy and
+ * content live in lib/marketing-content.ts. Content Alişan has not delivered
+ * yet (intro video, portrait, his approach in his own words, unanswered
+ * questions) is empty there, and its markup does not render at all.
  */
 export default function MarketingHome({ lang }: { lang: Lang }) {
   const t = <T extends Readonly<Record<Lang, unknown>>>(value: T) => marketingText(lang, value);
-  const { hero, plans, how, coach, faq, closing, stickyBar } = MARKETING;
+  const { hero, plans, coach, faq, closing, stickyBar } = MARKETING;
   const plan = MARKETING.pricing.plans[0];
   const price = priceLabel(t(plan.price));
   const headlineLines = t(hero.headline);
   const primaryCta = t(hero.primaryCta);
+  const hasVideo = hero.videoId !== "" || hero.previewLoop !== "";
+  const hasPortrait = coach.portrait !== "";
+  const approach = t(coach.approach).trim();
+  const questions = visibleFaqItems(faq.items);
+  const name = MARKETING.brand.trainerName;
 
   return (
     <main id="main-content" className="twa-main twa-home">
       <section id="hero" className="twa-hero" aria-labelledby="hero-heading">
-        <div className="twa-container twa-hero__layout">
+        <div className={`twa-container twa-hero__layout${hasVideo ? "" : " twa-hero__layout--solo"}`}>
           <div className="twa-hero__rail" data-twa-reveal>
             <span className="twa-section-index">01</span>
             <span>{t(hero.scrollLabel)}</span>
@@ -68,27 +81,44 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
           </div>
           <div className="twa-hero__intro twa-delay-3" data-twa-reveal>
             <p>{t(hero.subhead)}</p>
-            <div className="twa-button-row">
+            <div className="twa-button-row twa-hero__cta">
               <a href="#book" className="twa-button twa-button--primary">
                 {primaryCta}
                 <ArrowDown aria-hidden />
               </a>
-              <a href="#plans" className="twa-button twa-button--secondary">
-                {marketingTemplate(t(hero.secondaryCta), { price })}
-              </a>
+              <p className="twa-hero__price">{marketingTemplate(t(hero.priceLine), { price })}</p>
             </div>
+            <a href="#coach" className="twa-coach-chip" aria-label={t(hero.coachChip.label)}>
+              {hasPortrait ? (
+                <span className="twa-coach-chip__avatar twa-coach-chip__avatar--photo">
+                  <Image src={coach.portrait} alt="" fill sizes="3.25rem" />
+                </span>
+              ) : (
+                <span className="twa-coach-chip__avatar" aria-hidden="true">{coach.initials}</span>
+              )}
+              <span className="twa-coach-chip__text">
+                <strong>{name}</strong>
+                <span>
+                  {t(hero.coachChip.role)}
+                  <span className="twa-coach-chip__languages"> · {t(hero.coachChip.languages)}</span>
+                </span>
+              </span>
+              <ArrowDown className="twa-coach-chip__arrow" aria-hidden />
+            </a>
           </div>
-          <div className="twa-hero__video" data-twa-reveal>
-            <HomeVideoCard
-              videoId={hero.videoId}
-              previewLoop={hero.previewLoop}
-              poster={hero.poster}
-              posterAlt={t(hero.posterAlt)}
-              caption={t(hero.caption)}
-              playLabel={t(hero.playLabel)}
-              videoTitle={t(hero.videoTitle)}
-            />
-          </div>
+          {hasVideo && (
+            <div className="twa-hero__video" data-twa-reveal>
+              <HomeVideoCard
+                videoId={hero.videoId}
+                previewLoop={hero.previewLoop}
+                poster={hero.poster}
+                posterAlt={t(hero.posterAlt)}
+                caption={t(hero.caption)}
+                playLabel={t(hero.playLabel)}
+                videoTitle={t(hero.videoTitle)}
+              />
+            </div>
+          )}
         </div>
         <div className="twa-credibility-strip" aria-label={t(hero.credibilityLabel)}>
           <div className="twa-container twa-credibility-strip__track">
@@ -99,99 +129,77 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
         </div>
       </section>
 
-      <section id="plans" className="twa-plans" aria-labelledby="plans-heading">
-        <div className="twa-container twa-plans__grid">
-          <div className="twa-plans__offer">
-            <Kicker index={2} label={t(plans.eyebrow)} />
-            <h2 id="plans-heading" data-twa-reveal>
-              {t(plans.title)}
-            </h2>
-            <div className="twa-plans__cards">
-              <article className="twa-plan-card twa-plan-card--intro" data-twa-reveal>
-                <h3>{t(plans.intro.name)}</h3>
-                <p className="twa-plan-card__price">
-                  <strong>{t(plans.intro.price)}</strong>
-                </p>
-                <p className="twa-plan-card__detail">{t(plans.intro.detail)}</p>
-              </article>
-              <article className="twa-plan-card twa-plan-card--monthly" data-twa-reveal>
-                <h3>{t(plans.monthly.name)}</h3>
-                <p className="twa-plan-card__price">
-                  <strong>{price}</strong>
-                  <span>{t(plans.monthly.period)}</span>
-                </p>
-                <p className="twa-plan-card__label">{t(plans.monthly.featuresLabel)}</p>
-                <ul>
-                  {MARKETING.pricing.sharedFeatures.map((feature) => (
-                    <li key={feature.en}>
-                      <Check aria-hidden />
-                      <span>{t(feature)}</span>
+      <section id="coach" className="twa-coach" aria-labelledby="coach-heading">
+        <div className={`twa-container twa-coach__grid${hasPortrait ? " twa-coach__grid--photo" : ""}`}>
+          <div className="twa-coach__kicker">
+            <Kicker index={2} label={t(coach.eyebrow)} />
+          </div>
+          {hasPortrait && (
+            <figure className="twa-coach__photo" data-twa-reveal>
+              <Image
+                src={coach.portrait}
+                alt={t(coach.portraitAlt)}
+                fill
+                sizes="(max-width: 1023px) 12rem, 30vw"
+              />
+            </figure>
+          )}
+          <div className="twa-coach__id" data-twa-reveal>
+            <h2 id="coach-heading">{name}</h2>
+            <p className="twa-coach__role">
+              <strong>{t(coach.role)}</strong>
+              <span>{t(coach.languages)}</span>
+            </p>
+          </div>
+          <div className="twa-coach__body">
+            {approach && (
+              <p className="twa-coach__approach" data-twa-reveal>
+                {approach}
+              </p>
+            )}
+            <ul className="twa-coach-stats" aria-label={t(coach.statsLabel)} data-twa-reveal>
+              {coach.stats.map((stat) => (
+                <li key={stat.value.en}>
+                  {"count" in stat ? (
+                    <strong data-twa-count={stat.count} data-twa-count-suffix={stat.suffix}>
+                      {t(stat.value)}
+                    </strong>
+                  ) : (
+                    <strong>{t(stat.value)}</strong>
+                  )}
+                  <span>{t(stat.label)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="twa-coach__facts" data-twa-reveal>
+              <div>
+                <h3 className="twa-coach__label">{t(coach.timelineLabel)}</h3>
+                <ol className="twa-timeline">
+                  {coach.timeline.map((row) => (
+                    <li key={row.years + row.title.en}>
+                      <span className="twa-timeline__years">{row.years}</span>
+                      <span>
+                        {t(row.title)}
+                        <span className="twa-timeline__place"> · {t(row.place)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <div>
+                <h3 className="twa-coach__label">{t(coach.certificationsLabel)}</h3>
+                <ul className="twa-certs">
+                  {coach.certifications.map((cert) => (
+                    <li key={cert.name.en}>
+                      <strong>{t(cert.name)}</strong>
+                      {[t(cert.detail), t(cert.issuer)]
+                        .filter((part) => part !== "")
+                        .map((part) => ` · ${part}`)
+                        .join("")}
                     </li>
                   ))}
                 </ul>
-              </article>
-            </div>
-          </div>
-          <div id="book" className="twa-plans__book">
-            <FreeCallBooking lang={lang} />
-          </div>
-        </div>
-      </section>
-
-      <section id="how" className="twa-how" aria-labelledby="how-heading">
-        <div className="twa-container">
-          <Kicker index={3} label={t(how.eyebrow)} />
-          <h2 id="how-heading" className="twa-how__title" data-twa-reveal>
-            {t(how.title)}
-          </h2>
-          <ol className="twa-steps">
-            {how.steps.map((step, index) => (
-              <li key={step.title.en} className="twa-step" data-twa-reveal>
-                <span className="twa-step__number" aria-hidden>
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <h3>{t(step.title)}</h3>
-                <p>{t(step.body)}</p>
-                {"link" in step && (
-                  <Link href={step.link.href} className="twa-step__link">
-                    {t(step.link.label)}
-                    <ArrowUpRight aria-hidden />
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section id="coach" className="twa-coach" aria-labelledby="coach-heading">
-        <div className="twa-container twa-coach__grid">
-          <figure className="twa-coach__photo" data-twa-reveal>
-            <Image
-              src={coach.portrait}
-              alt={t(coach.portraitAlt)}
-              width={900}
-              height={1200}
-              sizes="(max-width: 899px) 100vw, 40vw"
-            />
-          </figure>
-          <div className="twa-coach__copy">
-            <Kicker index={4} label={t(coach.eyebrow)} />
-            <h2 id="coach-heading" data-twa-reveal>
-              {MARKETING.brand.trainerName}
-            </h2>
-            <p className="twa-coach__bio" data-twa-reveal>
-              {t(coach.bio)}
-            </p>
-            <div className="twa-about__stats twa-coach__stats">
-              {coach.stats.map((stat) => (
-                <div key={stat.count}>
-                  <strong data-twa-count={stat.count} data-twa-count-suffix={stat.suffix}>
-                    {t(stat.value)}
-                  </strong>
-                  <span>{t(stat.label)}</span>
-                </div>
-              ))}
+              </div>
             </div>
             <details className="twa-coach__more">
               <summary>
@@ -202,19 +210,55 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
                 {coach.background.map((paragraph) => (
                   <p key={paragraph.en}>{t(paragraph)}</p>
                 ))}
-                <div className="twa-about__credentials">
-                  <p>{t(coach.credentialsLabel)}</p>
-                  <ul>
-                    {coach.credentials.map((credential) => (
-                      <li key={credential.en}>
-                        <CheckCircle2 aria-hidden />
-                        <span>{t(credential)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               </div>
             </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="plans" className="twa-plans" aria-labelledby="plans-heading">
+        <div className="twa-container twa-plans__grid">
+          <div className="twa-plans__offer">
+            <Kicker index={3} label={t(plans.eyebrow)} />
+            <h2 id="plans-heading" data-twa-reveal>
+              {t(plans.title).map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </h2>
+            <article className="twa-plan-card twa-plan-card--monthly" data-twa-reveal>
+              <div className="twa-plan-card__head">
+                <h3>{t(plans.monthly.name)}</h3>
+                <p className="twa-plan-card__price">
+                  <strong>{price}</strong>
+                  <span>{t(plans.monthly.period)}</span>
+                </p>
+              </div>
+              <ul>
+                {MARKETING.pricing.sharedFeatures.map((feature) => (
+                  <li key={feature.en}>
+                    <Check aria-hidden />
+                    <span>{t(feature)}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          </div>
+          <div id="book" className="twa-plans__book">
+            <FreeCallBooking lang={lang} />
+            <p className="twa-plans__book-note">{t(plans.bookNote)}</p>
+          </div>
+          {/* After the booking card in the DOM, so on phones it follows the widget;
+              from 1024px it sits under the plan card in the left column. */}
+          <div className="twa-plans__after" data-twa-reveal>
+            <h3>{t(plans.afterLabel)}</h3>
+            <ol>
+              {plans.afterSteps.map((step, index) => (
+                <li key={step.en}>
+                  <span aria-hidden>{String(index + 1).padStart(2, "0")}</span>
+                  <span>{t(step)}</span>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
@@ -222,16 +266,15 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
       <section id="faq" className="twa-faq" aria-labelledby="faq-heading">
         <div className="twa-container twa-faq__grid">
           <div className="twa-faq__heading">
-            <Kicker index={5} label={t(faq.eyebrow)} />
+            <Kicker index={4} label={t(faq.eyebrow)} />
             <h2 id="faq-heading" data-twa-reveal>
               {t(faq.title)}
             </h2>
           </div>
           <div className="twa-faq-list" data-twa-reveal>
-            {faq.items.map((item, index) => (
+            {questions.map((item) => (
               <details key={item.question.en}>
                 <summary>
-                  <span aria-hidden>{String(index + 1).padStart(2, "0")}</span>
                   <strong>{t(item.question)}</strong>
                   <i aria-hidden />
                 </summary>
@@ -242,6 +285,7 @@ export default function MarketingHome({ lang }: { lang: Lang }) {
         </div>
       </section>
 
+      {/* Tablet and desktop only: on phones the sticky bar does this job. */}
       <section className="twa-closing" aria-labelledby="closing-heading">
         <div className="twa-container twa-closing__inner">
           <h2 id="closing-heading" data-twa-reveal>

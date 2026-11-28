@@ -105,6 +105,8 @@ const ROUTES = {
   "/fms": () => [app("(marketing)/fms/layout.tsx"), app("(marketing)/fms/page.tsx"), {}],
   "/assessment": () => [app("(marketing)/assessment/layout.tsx"), app("(marketing)/assessment/page.tsx"), { searchParams: Promise.resolve({}) }],
   "/demo": () => [app("(marketing)/demo/layout.tsx"), app("(marketing)/demo/page.tsx"), {}],
+  "/privacy": () => [app("(marketing)/privacy/layout.tsx"), app("(marketing)/privacy/page.tsx"), {}],
+  "/assessment?prep=1": () => [app("(marketing)/assessment/layout.tsx"), app("(marketing)/assessment/page.tsx"), { searchParams: Promise.resolve({ prep: "1" }) }],
 };
 
 async function renderRoute(pathname, lang) {
@@ -224,28 +226,152 @@ test("server HTML never hides content: reveal styles apply only once the runtime
   assert.deepEqual(hiding, []);
 });
 
-test("the home page is the funnel: sections, booking in place, no pricing page or assessment CTA", async () => {
+/** The first element with this id, with everything up to its closing tag (same-tag depth counted). */
+function sectionById(html, id) {
+  const open = html.match(new RegExp(`<([a-z]+)[^>]*\\bid="${id}"[^>]*>`));
+  if (!open) return null;
+  const tag = open[1];
+  const start = open.index;
+  const re = new RegExp(`<${tag}\\b|</${tag}>`, "g");
+  re.lastIndex = start + open[0].length;
+  let depth = 1;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    depth += m[0].startsWith("</") ? -1 : 1;
+    if (depth === 0) return html.slice(start, m.index + m[0].length);
+  }
+  return html.slice(start);
+}
+
+const { MARKETING } = require(path.join(SRC, "lib/marketing-content.ts"));
+const BRAND = require(path.join(SRC, "lib/brand.ts"));
+
+/** Render with some content temporarily filled in, then put everything back. */
+async function withContent(fill, run) {
+  const saved = [];
+  const set = (object, key, value) => {
+    saved.push([object, key, object[key]]);
+    object[key] = value;
+  };
+  fill(set);
+  try {
+    return await run();
+  } finally {
+    for (const [object, key, value] of saved.reverse()) object[key] = value;
+  }
+}
+
+test("the home page order: hero, coach, plan & free call, questions, closing; booking in place", async () => {
   for (const lang of ["en", "tr"]) {
     const html = await renderRoute("/", lang);
-    for (const id of ["hero", "plans", "book", "how", "coach", "faq"]) {
-      assert.match(html, new RegExp(`id="${id}"`), `${lang}: #${id} missing`);
+    const at = (id) => html.indexOf(`id="${id}"`);
+    for (const id of ["hero", "coach", "plans", "book", "faq"]) {
+      assert.ok(at(id) > 0, `${lang}: #${id} missing`);
     }
+    assert.ok(at("hero") < at("coach") && at("coach") < at("plans") && at("plans") < at("faq"), `${lang}: section order`);
+    assert.ok(html.indexOf("twa-closing") > at("faq"), `${lang}: closing band after the questions`);
+    assert.doesNotMatch(html, /id="how"|twa-steps|twa-step\b/, `${lang}: "How it works" is back`);
+    assert.doesNotMatch(html, /twa-plan-card--intro/, `${lang}: the Intro call card is back`);
     assert.doesNotMatch(html, /href="\/pricing/, `${lang}: a link still points at /pricing`);
     assert.doesNotMatch(html, /href="\/assessment/, `${lang}: a public CTA still points at /assessment`);
+    assert.doesNotMatch(html, /href="\/demo/, `${lang}: the home page still links to /demo`);
     for (const gone of ["twa-ticker", "twa-benefit", "twa-next", "twa-loading-veil"]) {
       assert.doesNotMatch(html, new RegExp(gone), `${lang}: ${gone} is back`);
     }
-    // The section rail has the five home sections.
+    // The section rail: 01–04.
     const rail = html.match(/<nav class="twa-section-rail"[\s\S]*?<\/nav>/);
     assert.ok(rail, `${lang}: section rail missing`);
-    assert.deepEqual([...rail[0].matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]), ["hero", "plans", "how", "coach", "faq"]);
-    // Header: plans, how it works, demo, and the booking button.
-    assert.match(html, /href="\/#plans"/);
-    assert.match(html, /href="\/#how"/);
-    assert.match(html, /href="\/#book"/);
+    assert.deepEqual([...rail[0].matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]), ["hero", "coach", "plans", "faq"]);
+    assert.deepEqual([...rail[0].matchAll(/>(\d\d)</g)].map((m) => m[1]), ["01", "02", "03", "04"]);
+    // Header: your coach, plan, questions and the booking button.
+    const header = html.match(/<header[\s\S]*?<\/header>/)[0];
+    assert.deepEqual(
+      [...header.match(/<nav class="twa-navbar__links"[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]),
+      ["/#coach", "/#plans", "/#faq"],
+    );
+    assert.match(header, /href="\/#book"/);
+    // "After you book" sits in the plan band; the FAQ has no 01–04 numbering.
+    assert.match(sectionById(html, "plans"), /twa-plans__after/);
+    assert.doesNotMatch(sectionById(html, "faq"), /<summary><span[^>]*>0\d<\/span>/);
   }
   const en = await renderRoute("/", "en");
-  assert.match(en, /Plans from CAD 120/);
+  assert.match(en, /CAD 120 \/ month · one plan/);
+  assert.doesNotMatch(en, /Plans from/);
+  const tr = await renderRoute("/", "tr");
+  assert.match(tr, /Aylık CAD 120 · tek plan/);
+});
+
+test("content that is still empty does not render: video, portrait, approach, pending questions, social links", async () => {
+  for (const lang of ["en", "tr"]) {
+    const html = await renderRoute("/", lang);
+    assert.doesNotMatch(html, /twa-video-card/, `${lang}: an empty video card rendered`);
+    assert.match(html, /twa-hero__layout--solo/, `${lang}: the hero is not single-column without a video`);
+    assert.doesNotMatch(html, /Meet Alişan|Alişan&#x27;la tanış|Alişan'la tanış/, `${lang}: the poster caption rendered`);
+    const coach = sectionById(html, "coach");
+    assert.doesNotMatch(coach, /<img|<figure/, `${lang}: an empty portrait rendered`);
+    assert.doesNotMatch(coach, /twa-coach__approach/, `${lang}: an empty approach rendered`);
+    // The hero chip shows the initials on a disc, never a silhouette.
+    assert.match(html, /<span class="twa-coach-chip__avatar"[^>]*>AA<\/span>/);
+    assert.doesNotMatch(html, /alisan-portrait\.svg|silhouette/);
+    // Pending questions stay hidden.
+    const faq = sectionById(html, "faq");
+    assert.equal((faq.match(/<details/g) ?? []).length, 4, `${lang}: FAQ count`);
+    assert.doesNotMatch(faq, /How do I pay|Can I cancel|Nasıl ödeme|İptal edebilir/);
+    // No social link without a URL (and never a dead <span> chip).
+    const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
+    assert.doesNotMatch(footer, /Instagram|YouTube|WhatsApp/, `${lang}: an empty social link rendered`);
+    assert.match(footer, /href="\/privacy"/);
+  }
+});
+
+test("content renders once it exists: video card, portrait, approach, answered questions, social links", async () => {
+  await withContent((set) => {
+    set(MARKETING.hero, "videoId", "dQw4w9WgXcQ");
+    set(MARKETING.coach, "portrait", "/media/test-portrait.jpg");
+    set(MARKETING.coach, "approach", { en: "I coach strength like a physio.", tr: "Kuvveti bir fizyoterapist gibi çalıştırırım." });
+    set(MARKETING.faq.items[4], "pending", false);
+    set(MARKETING.faq.items[4], "answer", { en: "By card.", tr: "Kartla." });
+    set(BRAND.SOCIAL_LINKS, "instagram", "https://instagram.com/example");
+  }, async () => {
+    const html = await renderRoute("/", "en");
+    assert.match(html, /class="twa-video-card"/);
+    assert.doesNotMatch(html, /twa-hero__layout--solo/);
+    const coach = sectionById(html, "coach");
+    assert.match(coach, /<img[^>]+src="\/media\/test-portrait\.jpg"/);
+    assert.match(coach, /twa-coach__grid--photo/);
+    assert.match(coach, /class="twa-coach__approach"[^>]*>I coach strength like a physio\./);
+    assert.match(html, /<span class="twa-coach-chip__avatar[^"]*"[^>]*><img/);
+    assert.equal((sectionById(html, "faq").match(/<details/g) ?? []).length, 5);
+    assert.match(html, /<a[^>]+href="https:\/\/instagram\.com\/example"[^>]*>Instagram<\/a>/);
+    assert.doesNotMatch(html, />YouTube</);
+  });
+  // Everything is back afterwards.
+  assert.equal(MARKETING.hero.videoId, "");
+  assert.equal(BRAND.SOCIAL_LINKS.instagram, "");
+});
+
+test("/demo is noindex and out of the sitemap; /privacy is in it", async () => {
+  const demo = require(path.join(SRC, "app/(marketing)/demo/page.tsx"));
+  const meta = await demo.generateMetadata();
+  assert.deepEqual(meta.robots, { index: false, follow: false });
+  const urls = require(path.join(SRC, "app/sitemap.ts")).default().map((entry) => entry.url);
+  assert.equal(urls.some((u) => u.endsWith("/demo")), false);
+  assert.ok(urls.some((u) => u.endsWith("/privacy")));
+  const privacy = require(path.join(SRC, "app/(marketing)/privacy/page.tsx"));
+  request.lang = "en";
+  assert.equal((await privacy.generateMetadata()).title, "Privacy | Train with Alisan");
+  request.lang = "tr";
+  assert.equal((await privacy.generateMetadata()).title, "Gizlilik | Train with Alisan");
+  // The demo page itself still renders for anyone with the URL.
+  assert.match(await renderRoute("/demo", "en"), /twa-container/);
+});
+
+test("/privacy covers what, why, where, who, how long and deletion, in both languages", async () => {
+  for (const lang of ["en", "tr"]) {
+    const html = await renderRoute("/privacy", lang);
+    assert.equal((html.match(/<h2/g) ?? []).length, 6, `${lang}: six sections`);
+    assert.match(html, /Supabase/);
+    assert.doesNotMatch(html, /\{contact\}|TODO|placeholder/i);
+  }
 });
 
 test("source never reintroduces marketing- DOM names (CSS, selectors, dataset keys)", () => {
@@ -266,4 +392,21 @@ test("source never reintroduces marketing- DOM names (CSS, selectors, dataset ke
     });
   }
   assert.deepEqual(hits, []);
+});
+
+test("prep mode (/assessment?prep=1) renders a compact header, so the contact step is on screen", async () => {
+  const { MARKETING } = require("../src/lib/marketing-content.ts");
+  for (const lang of ["en", "tr"]) {
+    const prep = await renderRoute("/assessment?prep=1", lang);
+    assert.match(prep, /class="twa-assessment-hero twa-assessment-hero--prep"/);
+    assert.match(prep, /class="twa-assessment-form-section twa-assessment-form-section--prep"/);
+    assert.doesNotMatch(prep, /twa-assessment-hero__mark/, `${lang}: no decorative mark in prep mode`);
+    const intro = MARKETING.assessment.intro[lang].replace(/'/g, "&#x27;");
+    assert.ok(!prep.includes(intro), `${lang}: no intro paragraph in prep mode`);
+    assert.match(prep, /<h1 id="assessment-heading"/, `${lang}: the page keeps its h1`);
+    const plain = await renderRoute("/assessment", lang);
+    assert.doesNotMatch(plain, /twa-assessment-hero--prep/);
+    assert.match(plain, /twa-assessment-hero__mark/);
+    assert.ok(plain.includes(intro), `${lang}: the intro stays without prep`);
+  }
 });

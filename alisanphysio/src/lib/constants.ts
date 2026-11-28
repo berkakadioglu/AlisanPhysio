@@ -15,6 +15,7 @@ export const PUBLIC_PATHS = [
   "/demo",
   "/assessment",
   "/fms",
+  "/privacy",
   "/login",
   "/membership-inactive",
 ] as const;

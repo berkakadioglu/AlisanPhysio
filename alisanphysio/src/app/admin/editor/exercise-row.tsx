@@ -1,54 +1,118 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
+  type ClipboardEvent,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import {
   ArrowDown,
   ArrowUp,
   BookPlus,
+  Check,
   ChevronDown,
   ExternalLink,
   GripVertical,
   Link2,
   Play,
-  RefreshCw,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
 import type { ExerciseCategory, LibraryExercise } from "@/lib/types";
-import { t as translate, type Lang } from "@/lib/i18n";
-import { hasLibraryDiff, libraryDiff } from "@/lib/library-sync";
+import { programmesCount, savedDaysCount, type Lang } from "@/lib/i18n";
+import { textSyncState } from "@/lib/library-sync";
 import { richTextExcerpt } from "@/lib/rich-text";
-import { effectiveVideoId, externalVideoUrl, parseYouTubeId, youtubeThumb } from "@/lib/youtube";
+import {
+  effectiveVideoId,
+  externalVideoUrl,
+  normalizeYouTubeUrl,
+  parseYouTubeId,
+  youtubeThumb,
+} from "@/lib/youtube";
 import { useI18n } from "@/app/i18n-provider";
 import YouTubeEmbed from "@/components/youtube-embed";
 import RichTextEditor from "@/components/rich-text-editor";
 import LibraryCombobox from "../library-combobox";
 import type { ExerciseDraft } from "./drafts";
-import { appendChip, doseParts, doseText, libraryEntryHref, singleLine, videoSource } from "./dose";
+import {
+  DOSE_PRESETS,
+  displayDose,
+  doseParts,
+  doseText,
+  foldSearch,
+  libraryEntryHref,
+  parseDose,
+  presetLabel,
+  pressedPreset,
+  singleLine,
+  toggleSide,
+  videoSource,
+  writeDose,
+} from "./dose";
 import SetsPicker from "./sets-picker";
 import { swapExercise, type SwapChoice } from "./swap";
+import { revealGroupOf, revealInViewport, useRevealOnFocus } from "./reveal";
 
-/** Who a per-exercise video override is for (only changes the wording):
- *  "client" in a client's programme, "generic" in catalogue programmes and
- *  saved days, which have no client yet. */
-export type VideoAudience = "client" | "generic";
+/**
+ * Which editor a row is in. It only changes wording: a per-row video is "for
+ * this client" in a client's programme, "this programme" in a catalogue
+ * programme and "this saved day" in a saved day.
+ */
+export type RowScope = "client" | "programme" | "savedDay";
 
-/** Quick chips under Reps/time; their text is read in the programme's language. */
-const CHIPS = ["eachSide", "eachLeg", "secHold", "toFailure", "amrap"] as const;
+/** How many programmes and saved days show an entry's library video. */
+export type LibraryUsage = { programmes: number; savedDays: number };
 
-/** One-tap doses for the most common prescriptions. */
-const QUICK_FILL = [
-  { sets: 3, reps: "8" },
-  { sets: 3, reps: "12" },
-] as const;
+/** What "Save to library" (coaching text) did, as Undo needs it. */
+export interface TextSaveResult {
+  previous: string | null;
+  next: string;
+  rows: { id: string; instructions: string | null }[];
+  total: number;
+  updated: number;
+  kept: number;
+}
+
+/** Library writes a row can make right away (the list owns the server calls and the library overlay). */
+export interface LibraryOps {
+  /** Set the entry's video; resolves the URL it had before. */
+  setVideo: (
+    entry: LibraryExercise,
+    url: string,
+  ) => Promise<{ ok: true; previous: string | null } | { ok: false; error: string }>;
+  /** Put an entry's previous video back (null = none). */
+  restoreVideo: (entry: LibraryExercise, previous: string | null) => Promise<boolean>;
+  usage: (entry: LibraryExercise) => Promise<LibraryUsage | null>;
+  saveText: (entry: LibraryExercise, text: string) => Promise<({ ok: true } & TextSaveResult) | { ok: false; error: string }>;
+  undoText: (entry: LibraryExercise, saved: TextSaveResult) => Promise<boolean>;
+}
+
+/** The inline line under the video field after a paste. */
+type VideoNote =
+  /** The library has a video: the new link waits for "Replace in library" / "Only this …". */
+  | { kind: "pending"; url: string; usage: LibraryUsage | null }
+  /** The link went to the library (first video, or replaced). */
+  | {
+      kind: "library";
+      url: string;
+      replaced: boolean;
+      previousLibrary: string | null;
+      previousOverride: string | null;
+      usage: LibraryUsage | null;
+    }
+  /** The link is this row's own video. `fromLibrary`: it was moved here from the library. */
+  | { kind: "here"; url: string; fromLibrary: boolean; previousLibrary: string | null; previousOverride: string | null };
+
+type TextNote =
+  | { kind: "saved"; result: TextSaveResult }
+  | { kind: "replaced"; previous: string | null };
 
 /** The hatched "no video" surface (tokens only, so it re-themes). */
 export const HATCH =
@@ -57,23 +121,29 @@ export const HATCH =
 const inputClass =
   "w-full rounded-lg border border-border bg-surface px-3 text-base text-foreground shadow-sm outline-none transition placeholder:text-subtle-foreground focus:border-brand/40 focus:ring-2 focus:ring-brand/15 sm:text-sm";
 
-/** The keep / use buttons of the inline choice after swapping the exercise. */
-const swapBase =
-  "inline-flex min-h-11 items-center rounded-full border px-3.5 font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
-const swapButton = `${swapBase} border-border bg-surface text-foreground hover:border-brand/40 hover:text-brand`;
-const swapPrimary = `${swapBase} border-transparent bg-brand-solid text-brand-solid-fg hover:bg-brand-solid-hover`;
+/** The keep / use buttons of the inline choices (swap, text sync, video). */
+const choiceBase =
+  "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-wait disabled:opacity-60";
+const choiceButton = `${choiceBase} border-border bg-surface text-foreground hover:border-brand/40 hover:text-brand`;
+const choicePrimary = `${choiceBase} border-transparent bg-brand-solid text-brand-solid-fg hover:bg-brand-solid-hover`;
 
-/** The small text-link buttons under the name ("Update library exercise", "Add to library"). */
+/** Small text-link buttons ("Use library video", "Open in library"). */
 const linkButton =
-  "inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
+  "inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
+
+/** One-tap preset and toggle buttons in the prescription. */
+const presetButton =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold tabular-nums text-foreground shadow-sm transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-pressed:border-transparent aria-pressed:bg-brand-solid aria-pressed:text-brand-solid-fg aria-pressed:hover:bg-brand-solid-hover";
 
 const sectionLabel =
   "text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground";
 
+const fieldLabel = "block text-xs font-medium text-muted-foreground";
+
 // aria-disabled (not `disabled`) on the move buttons: a button that becomes
 // unavailable under focus (moved to the top / bottom) must keep focus.
 const footerBtn =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground sm:min-h-9";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground";
 
 /** Whether the browser sizes a textarea to its content in CSS alone. */
 function supportsFieldSizing() {
@@ -85,20 +155,24 @@ function supportsFieldSizing() {
  * ("8 reps hold for 3 sec each side · 3–5 sec hold") is fully readable when
  * the row is open. Enter never inserts a line break and pasted breaks become
  * spaces. It grows with its content (CSS field-sizing, or a measured height
- * where that isn't supported).
+ * where that isn't supported). It is always the free-form field: the presets
+ * only write into it.
  */
 function RepsField({
   id,
   value,
   placeholder,
   onChange,
+  fieldRef,
 }: {
   id: string;
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
+  /** Receives the textarea (the row focuses it after Cmd/Ctrl+Enter). */
+  fieldRef?: (el: HTMLTextAreaElement | null) => void;
 }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
+  const ref = useRef<HTMLTextAreaElement | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -124,13 +198,17 @@ function RepsField({
 
   return (
     <textarea
-      ref={ref}
+      ref={(el) => {
+        ref.current = el;
+        fieldRef?.(el);
+      }}
       id={id}
       rows={1}
       value={value}
       onChange={(e) => onChange(singleLine(e.target.value))}
       onKeyDown={(e) => {
-        if (e.key === "Enter") e.preventDefault();
+        // Plain Enter never adds a line; Cmd/Ctrl+Enter is the row's "next exercise".
+        if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) e.preventDefault();
       }}
       autoComplete="off"
       enterKeyHint="done"
@@ -150,14 +228,16 @@ export interface HandleProps {
 }
 
 /**
- * One exercise in the selected day. Collapsed it is a single line — drag
+ * One exercise in the selected day. Collapsed it is a single line: drag
  * handle, index, video thumbnail (hatched when there's none), name + cue
- * excerpt, dose pill, chevron — with the interactive parts as siblings (no
- * nested buttons). Expanded it shows the exercise picker (picking another
- * exercise offers to keep or replace edited cues / an own video), the
- * prescription (quick fill, one-tap sets 1–5 plus "6+", reps/time + quick
- * chips, WYSIWYG cues) on the left and the inline video with its source and
- * the per-exercise override on the right.
+ * excerpt, dose pill, chevron, with the interactive parts as siblings (no
+ * nested buttons). Expanded it shows the exercise picker, the prescription
+ * (sets 1–5 + "6+", the free-form reps / time field with rep and time
+ * presets and an "Each side" toggle that write into it), the coaching cues
+ * with their library direction (Save to library / Use library text), and the
+ * video: a pasted link goes to the library when it has none, or waits for
+ * "Replace in library" / "Only this …" when it has one. Esc collapses the row,
+ * Cmd/Ctrl+Enter opens the next one.
  */
 export default function ExerciseRow({
   exercise,
@@ -169,7 +249,7 @@ export default function ExerciseRow({
   library,
   categories,
   contentLang,
-  audience = "generic",
+  scope = "programme",
   reorderHintId,
   dragging,
   sorting,
@@ -181,7 +261,10 @@ export default function ExerciseRow({
   onPlay,
   onMove,
   onRemove,
-  onUpdateLibrary,
+  onNext,
+  libraryOps,
+  autoFocusField = null,
+  onAutoFocused,
   onAddToLibrary,
   addingToLibrary = false,
 }: {
@@ -196,9 +279,9 @@ export default function ExerciseRow({
   linked: LibraryExercise | undefined;
   library: LibraryExercise[];
   categories: ExerciseCategory[];
+  /** The programme's language: what the presets and "Each side" write. */
   contentLang: Lang;
-  /** Wording of the video override ("…for this client" vs "…for this exercise"). */
-  audience?: VideoAudience;
+  scope?: RowScope;
   reorderHintId: string;
   dragging: boolean;
   /** A drag is in progress in this list (the other rows slide out of the way). */
@@ -211,8 +294,12 @@ export default function ExerciseRow({
   onPlay: () => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
-  /** Review and push this row's cues / video to its linked library entry. */
-  onUpdateLibrary?: () => void;
+  /** Cmd/Ctrl+Enter: collapse this row and open the next exercise. */
+  onNext: () => void;
+  libraryOps: LibraryOps;
+  /** Focus this field once the row is open (set by Cmd/Ctrl+Enter on the previous row). */
+  autoFocusField?: "name" | "reps" | null;
+  onAutoFocused?: () => void;
   /** Save this unlinked row to the library as a new entry and link it. */
   onAddToLibrary?: () => void;
   addingToLibrary?: boolean;
@@ -227,17 +314,52 @@ export default function ExerciseRow({
   const overrideId = `${uid}-video`;
   const overrideHintId = `${uid}-video-hint`;
   const addHintId = `${uid}-add-hint`;
-  const quickFillId = `${uid}-quick`;
   const swapId = `${uid}-swap`;
+  const textLineId = `${uid}-text-line`;
+  const videoLineId = `${uid}-video-line`;
   /** After picking a different exercise: the edited text / own video to keep or replace. */
   const [swap, setSwap] = useState<SwapChoice | null>(null);
+  const [videoDraft, setVideoDraft] = useState("");
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoNote, setVideoNote] = useState<VideoNote | null>(null);
+  const [textNote, setTextNote] = useState<TextNote | null>(null);
+  const [textBusy, setTextBusy] = useState(false);
+  const [textError, setTextError] = useState<string | null>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const repsRef = useRef<HTMLTextAreaElement | null>(null);
+  const videoGroupRef = useRef<HTMLElement>(null);
+  const textGroupRef = useRef<HTMLDivElement>(null);
+  // The row this component was created for: a later reuse (never expected) drops stale notes.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const open = playNonce !== undefined;
+  useRevealOnFocus(panelRef, open);
+
+  // Right after a link goes to the library, its confirmation is the only video
+  // choice on screen (the field hides). Collapsing the row dismisses it.
+  const confirming = videoNote?.kind === "library";
+  const [panelOpen, setPanelOpen] = useState(open);
+  if (panelOpen !== open) {
+    setPanelOpen(open);
+    if (!open && confirming) setVideoNote(null);
+  }
+  const noteActionRef = useRef<HTMLButtonElement>(null);
+  /** The field had focus when its link went to the library: focus moves to the confirmation. */
+  const focusNoteRef = useRef(false);
+
   const name = exercise.name.trim();
   const displayName = name || t("ed.row.untitled");
   const excerpt = richTextExcerpt(exercise.instructions, 160);
   const dose = doseParts(exercise.sets, exercise.reps, lang);
-  const doseFull = doseText(dose);
+  const doseFull = displayDose(doseText(dose));
 
   const libraryUrl = linked?.youtube_url ?? null;
   const videoId = effectiveVideoId(exercise.media_url, libraryUrl);
@@ -249,11 +371,43 @@ export default function ExerciseRow({
   const externalUrl = externalVideoUrl(exercise.media_url, libraryUrl);
   const overrideInvalid = override.trim() !== "" && !parseYouTubeId(override) && !externalUrl;
   const overrideHint = overrideInvalid || externalUrl !== null;
-  const forClient = audience === "client";
+  const forClient = scope === "client";
+  const scopeKey = scope === "client" ? "Client" : scope === "savedDay" ? "SavedDay" : "Programme";
   const atTop = index === 0;
   const atBottom = index === count - 1;
-  // What this row would change in its library entry (null when unlinked).
-  const diff = linked ? libraryDiff(exercise, linked) : null;
+
+  // The prescription as the presets read it (the text itself is never rewritten).
+  const parsed = parseDose(exercise.reps);
+  const pressed = pressedPreset(exercise.reps);
+  // An unlinked row whose name is already in the library: offer to link it instead of adding a duplicate.
+  const nameMatch =
+    !exercise.library_id && name ? library.find((item) => foldSearch(item.name) === foldSearch(name)) : undefined;
+  const textState = linked ? textSyncState(exercise, linked) : "same";
+
+  // Cmd/Ctrl+Enter on the previous row opened this one: put the caret where typing continues.
+  useEffect(() => {
+    if (!open || !autoFocusField) return;
+    const target = autoFocusField === "reps" ? repsRef.current : document.getElementById(nameId);
+    target?.focus();
+    onAutoFocused?.();
+  }, [open, autoFocusField, nameId, onAutoFocused]);
+
+  // The field hides behind the confirmation: keep keyboard focus in the row.
+  useEffect(() => {
+    if (videoNote?.kind !== "library" || !focusNoteRef.current) return;
+    focusNoteRef.current = false;
+    noteActionRef.current?.focus();
+  }, [videoNote]);
+
+  // A new inline choice or note: keep it on screen while its field has focus (iPad keyboard).
+  useEffect(() => {
+    const group = videoGroupRef.current;
+    if (group && group.contains(document.activeElement)) revealInViewport(group, document.activeElement);
+  }, [videoNote, videoError, videoBusy]);
+  useEffect(() => {
+    const group = textGroupRef.current;
+    if (group && group.contains(document.activeElement)) revealInViewport(revealGroupOf(group), document.activeElement);
+  }, [textNote, textState, textBusy]);
 
   function pick(item: LibraryExercise) {
     // Untouched cues and the old exercise's own video follow the new exercise;
@@ -261,6 +415,8 @@ export default function ExerciseRow({
     const { patch, choice } = swapExercise(exercise, linked, item);
     onPatch({ name: item.name, library_id: item.id, saveToLibrary: false, ...patch });
     setSwap(choice);
+    setVideoNote(null);
+    setTextNote(null);
   }
 
   /** Settle one part of the swap choice; the box closes when nothing is left. */
@@ -272,6 +428,223 @@ export default function ExerciseRow({
       return next.text === null && !next.video ? null : next;
     });
   }
+
+  // ---- prescription ----
+  const presetsOf = (kind: "reps" | "time") => DOSE_PRESETS.filter((p) => p.kind === kind);
+  const applyPreset = (preset: (typeof DOSE_PRESETS)[number]) =>
+    onPatch({ reps: writeDose(preset, { side: parsed.side, lang: contentLang }) });
+
+  // ---- video (linked rows) ----
+  async function loadUsage(entry: LibraryExercise, url: string) {
+    const usage = await libraryOps.usage(entry);
+    if (!mountedRef.current || !usage) return;
+    setVideoNote((note) => (note && note.url === url && note.kind !== "here" ? { ...note, usage } : note));
+  }
+
+  async function toLibrary(url: string, replaced: boolean, previousOverride: string | null) {
+    if (!linked) return;
+    // Before the field is disabled (a disabled field loses focus).
+    const active = document.activeElement;
+    focusNoteRef.current = active instanceof HTMLElement && Boolean(videoGroupRef.current?.contains(active));
+    setVideoBusy(true);
+    setVideoError(null);
+    const res = await libraryOps.setVideo(linked, url);
+    if (!mountedRef.current) return;
+    setVideoBusy(false);
+    if (!res.ok) {
+      setVideoError(res.error);
+      return;
+    }
+    // The library now plays it here too; the row keeps no copy of its own.
+    if (exercise.media_url) onPatch({ media_url: null });
+    setVideoDraft("");
+    setVideoNote({ kind: "library", url, replaced, previousLibrary: res.previous, previousOverride, usage: null });
+    void loadUsage(linked, url);
+  }
+
+  function commitVideo(raw: string) {
+    const text = raw.trim();
+    if (!text || !linked || videoBusy) return;
+    const id = parseYouTubeId(text);
+    if (!id) {
+      setVideoError(t("ed.video.invalidLink"));
+      return;
+    }
+    setVideoError(null);
+    const url = normalizeYouTubeUrl(text) ?? text;
+    if (!libraryHasVideo) {
+      void toLibrary(url, false, exercise.media_url);
+      return;
+    }
+    if (id === parseYouTubeId(libraryUrl)) {
+      // The library's own video: nothing to choose, the row just uses it.
+      if (exercise.media_url) onPatch({ media_url: null });
+      setVideoDraft("");
+      setVideoNote(null);
+      return;
+    }
+    // Nothing is saved until "Replace in library" or "Only this …" is chosen.
+    setVideoNote({ kind: "pending", url, usage: null });
+    void loadUsage(linked, url);
+  }
+
+  async function moveHere(note: Extract<VideoNote, { kind: "library" }>) {
+    if (!linked) return;
+    setVideoBusy(true);
+    const ok = await libraryOps.restoreVideo(linked, note.previousLibrary);
+    if (!mountedRef.current) return;
+    setVideoBusy(false);
+    if (!ok) {
+      setVideoError(t("ed.video.libraryError"));
+      return;
+    }
+    onPatch({ media_url: note.url });
+    setVideoNote({
+      kind: "here",
+      url: note.url,
+      fromLibrary: true,
+      previousLibrary: note.previousLibrary,
+      previousOverride: note.previousOverride,
+    });
+  }
+
+  async function undoVideo(note: Exclude<VideoNote, { kind: "pending" }>) {
+    if (note.kind === "library" && linked) {
+      setVideoBusy(true);
+      const ok = await libraryOps.restoreVideo(linked, note.previousLibrary);
+      if (!mountedRef.current) return;
+      setVideoBusy(false);
+      if (!ok) {
+        setVideoError(t("ed.video.libraryError"));
+        return;
+      }
+    }
+    onPatch({ media_url: note.previousOverride });
+    setVideoNote(null);
+    setVideoError(null);
+  }
+
+  function onVideoPaste(e: ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text").trim();
+    if (!text) return;
+    e.preventDefault();
+    setVideoDraft(text);
+    commitVideo(text);
+  }
+
+  // ---- coaching text ----
+  async function saveText() {
+    if (!linked || textBusy) return;
+    setTextBusy(true);
+    setTextError(null);
+    const res = await libraryOps.saveText(linked, exercise.instructions ?? "");
+    if (!mountedRef.current) return;
+    setTextBusy(false);
+    if (!res.ok) {
+      setTextError(res.error);
+      return;
+    }
+    const { ok: _ok, ...result } = res;
+    void _ok;
+    setTextNote({ kind: "saved", result });
+  }
+
+  async function undoText(note: TextNote) {
+    if (note.kind === "replaced") {
+      onPatch({ instructions: note.previous });
+      setTextNote(null);
+      return;
+    }
+    if (!linked) return;
+    setTextBusy(true);
+    const ok = await libraryOps.undoText(linked, note.result);
+    if (!mountedRef.current) return;
+    setTextBusy(false);
+    if (ok) setTextNote(null);
+  }
+
+  // ---- keyboard ----
+  function collapse() {
+    onToggle();
+    toggleRef.current?.focus();
+  }
+
+  function onPanelKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    e.preventDefault();
+    collapse();
+  }
+
+  function onPanelKeyDownCapture(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onNext();
+  }
+
+  const textLine = (() => {
+    if (!linked) return null;
+    if (textBusy) return { message: t("ed.text.saving"), actions: null as ReactNode };
+    if (textNote?.kind === "saved") {
+      const r = textNote.result;
+      return {
+        message: r.total === 0 ? t("ed.text.savedNone") : t("ed.text.saved", { updated: r.updated, total: r.total, kept: r.kept }),
+        actions: (
+          <button type="button" onClick={() => void undoText(textNote)} className={choiceButton}>
+            {t("ed.undo")}
+          </button>
+        ),
+      };
+    }
+    if (textNote?.kind === "replaced") {
+      return {
+        message: t("ed.text.replaced"),
+        actions: (
+          <button type="button" onClick={() => void undoText(textNote)} className={choiceButton}>
+            {t("ed.undo")}
+          </button>
+        ),
+      };
+    }
+    if (textState === "edited") {
+      return {
+        message: t("ed.text.differsEdited"),
+        actions: (
+          <button type="button" onClick={() => void saveText()} className={choicePrimary}>
+            {t("ed.text.save")}
+          </button>
+        ),
+      };
+    }
+    if (textState === "loaded") {
+      return {
+        message: t("ed.text.differsLoaded"),
+        actions: (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setTextNote({ kind: "replaced", previous: exercise.instructions });
+                onPatch({ instructions: linked.default_instructions ?? "" });
+              }}
+              className={choiceButton}
+            >
+              {t("ed.text.useLibrary")}
+            </button>
+            <button type="button" onClick={() => void saveText()} className={choicePrimary}>
+              {t("ed.text.saveMine")}
+            </button>
+          </>
+        ),
+      };
+    }
+    return null;
+  })();
+
+  const usageText = (usage: LibraryUsage) => ({
+    programmes: programmesCount(lang, usage.programmes),
+    savedDays: savedDaysCount(lang, usage.savedDays),
+  });
 
   return (
     <li
@@ -343,6 +716,7 @@ export default function ExerciseRow({
         )}
 
         <button
+          ref={toggleRef}
           type="button"
           onClick={onToggle}
           aria-expanded={open}
@@ -375,7 +749,7 @@ export default function ExerciseRow({
               className="block max-w-[42%] flex-none truncate rounded-full bg-brand-tint px-2.5 py-1 text-xs tabular-nums text-brand"
             >
               {dose.sets && <b className="font-bold">{dose.sets}</b>}
-              {dose.rest}
+              {displayDose(dose.rest)}
             </span>
           )}
           <ChevronDown
@@ -389,15 +763,17 @@ export default function ExerciseRow({
 
       {/* ---- expanded editor ---- */}
       <div
+        ref={panelRef}
         id={panelId}
         hidden={!open}
+        onKeyDown={onPanelKeyDown}
+        onKeyDownCapture={onPanelKeyDownCapture}
         className="border-t border-border bg-background group-last/row:rounded-b-xl"
       >
         {open && (
           <div className="grid gap-x-6 gap-y-5 p-3 @md:p-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] @4xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-            {/* LEFT — exercise + prescription + cues */}
-            {/* Named container: stepper + reps sit side by side only when THIS
-                column is wide enough (not the whole list). */}
+            {/* LEFT: exercise + prescription + cues. Named container: labels sit
+                beside their fields only when THIS column is wide enough. */}
             <div className="@container/rx min-w-0 space-y-5">
               <div className="space-y-1.5">
                 <label htmlFor={nameId} className={sectionLabel}>
@@ -427,13 +803,13 @@ export default function ExerciseRow({
                     {swap.text !== null && (
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="min-w-0 text-muted-foreground">{t("ed.swap.textPrompt")}</span>
-                        <button type="button" onClick={() => settle("text")} className={swapButton}>
+                        <button type="button" onClick={() => settle("text")} className={choiceButton}>
                           {t("ed.swap.keepText")}
                         </button>
                         <button
                           type="button"
                           onClick={() => settle("text", { instructions: swap.text ?? "" })}
-                          className={swapPrimary}
+                          className={choicePrimary}
                         >
                           {t("ed.swap.useText", { name: swap.name })}
                         </button>
@@ -442,13 +818,13 @@ export default function ExerciseRow({
                     {swap.video && (
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="min-w-0 text-muted-foreground">{t("ed.swap.videoPrompt")}</span>
-                        <button type="button" onClick={() => settle("video")} className={swapButton}>
+                        <button type="button" onClick={() => settle("video")} className={choiceButton}>
                           {t("ed.swap.keepVideo")}
                         </button>
                         <button
                           type="button"
                           onClick={() => settle("video", { media_url: null })}
-                          className={swapPrimary}
+                          className={choicePrimary}
                         >
                           {t(libraryHasVideo ? "ed.swap.useLibraryVideo" : "ed.swap.removeVideo")}
                         </button>
@@ -462,115 +838,151 @@ export default function ExerciseRow({
                     {t("ed.row.duplicateShort")}
                   </p>
                 )}
-                {linked && diff && hasLibraryDiff(diff) && (
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-xs">
-                    <span className="text-muted-foreground">
-                      {t(diff.cues && diff.video ? "lib.sync.diffBoth" : diff.cues ? "lib.sync.diffCues" : "lib.sync.diffVideo")}
-                    </span>
-                    <button type="button" onClick={onUpdateLibrary} className={linkButton}>
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                      {t("lib.sync.update")}
-                    </button>
-                  </div>
-                )}
                 {!exercise.library_id && name !== "" && (
-                  <div className="px-0.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={onAddToLibrary}
-                      disabled={addingToLibrary}
-                      title={t("lib.sync.addHint")}
-                      aria-describedby={addHintId}
-                      className={`${linkButton} disabled:cursor-wait disabled:no-underline disabled:opacity-60`}
-                    >
-                      <BookPlus className="h-3.5 w-3.5" aria-hidden />
-                      {t(addingToLibrary ? "lib.sync.adding" : "lib.sync.add")}
-                    </button>
-                    {/* Outside the button, so it is the description, not part of the name. */}
-                    <span id={addHintId} className="sr-only">
-                      {t("lib.sync.addHint")}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {nameMatch ? (
+                      <button type="button" onClick={() => pick(nameMatch)} className={choiceButton}>
+                        <Link2 className="mr-1.5 h-4 w-4" aria-hidden />
+                        {t("ed.row.linkTo", { name: nameMatch.name })}
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={onAddToLibrary}
+                          disabled={addingToLibrary}
+                          aria-describedby={addHintId}
+                          className={choiceButton}
+                        >
+                          <BookPlus className="mr-1.5 h-4 w-4" aria-hidden />
+                          {t(addingToLibrary ? "lib.sync.adding" : "lib.sync.add")}
+                        </button>
+                        <span id={addHintId} className="min-w-0 flex-1 text-xs text-muted-foreground">
+                          {t("lib.sync.addHint")}
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
 
               <fieldset className="min-w-0 space-y-3">
                 <legend className={`${sectionLabel} mb-1.5`}>{t("ed.row.prescription")}</legend>
-                <div role="group" aria-labelledby={quickFillId} className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <span id={quickFillId} className="mr-1 text-xs font-medium text-muted-foreground">
-                    {t("ed.row.quickFill")}
+                <div className="grid items-center gap-x-3 gap-y-1 @md/rx:grid-cols-[5.5rem_minmax(0,1fr)]">
+                  <span id={setsLabelId} className={fieldLabel}>
+                    {t("ed.row.sets")}
                   </span>
-                  {QUICK_FILL.map(({ sets, reps }) => (
-                    <button
-                      key={`${sets}x${reps}`}
-                      type="button"
-                      aria-pressed={exercise.sets === sets && (exercise.reps ?? "").trim() === reps}
-                      onClick={() => onPatch({ sets, reps })}
-                      className="inline-flex min-h-11 min-w-[4.5rem] items-center justify-center rounded-full border border-border bg-surface px-3.5 text-sm font-semibold tabular-nums text-foreground shadow-sm transition hover:border-brand/40 hover:bg-brand-tint hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-pressed:border-transparent aria-pressed:bg-brand-solid aria-pressed:text-brand-solid-fg aria-pressed:hover:bg-brand-solid-hover"
-                    >
-                      {sets} × {reps}
-                    </button>
-                  ))}
+                  <SetsPicker
+                    value={exercise.sets}
+                    onChange={(sets) => onPatch({ sets })}
+                    labelledBy={setsLabelId}
+                    moreLabel={t("ed.row.setsMore")}
+                  />
                 </div>
-                <div className="grid items-start gap-3 @xl/rx:grid-cols-[auto_minmax(0,1fr)]">
-                  <div className="space-y-1">
-                    <span id={setsLabelId} className="block text-xs font-medium text-muted-foreground">
-                      {t("ed.row.sets")}
-                    </span>
-                    <SetsPicker
-                      value={exercise.sets}
-                      onChange={(sets) => onPatch({ sets })}
-                      labelledBy={setsLabelId}
-                      moreLabel={t("ed.row.setsMore")}
-                    />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <label htmlFor={repsId} className="block text-xs font-medium text-muted-foreground">
-                      {t("ed.row.reps")}
-                    </label>
+                <div
+                  data-row-reveal
+                  className="grid items-start gap-x-3 gap-y-1 @md/rx:grid-cols-[5.5rem_minmax(0,1fr)]"
+                >
+                  <label htmlFor={repsId} className={`${fieldLabel} @md/rx:pt-3`}>
+                    {t("ed.row.reps")}
+                  </label>
+                  <div className="min-w-0 space-y-2">
                     <RepsField
                       id={repsId}
+                      fieldRef={(el) => {
+                        repsRef.current = el;
+                      }}
                       value={exercise.reps ?? ""}
                       onChange={(reps) => onPatch({ reps })}
                       placeholder={t("ed.row.repsPlaceholder")}
                     />
-                  </div>
-                </div>
-                <div role="group" aria-label={t("ed.row.quickAdd")} className="flex flex-wrap gap-1.5">
-                  {CHIPS.map((chip) => {
-                    const text = translate(contentLang, `ed.chip.${chip}`);
-                    return (
-                      <button
-                        key={chip}
-                        type="button"
-                        onClick={() => onPatch({ reps: appendChip(exercise.reps, text) })}
-                        aria-label={t("ed.row.chipAria", { text })}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-surface px-3 text-xs font-medium text-muted-foreground transition hover:border-brand/40 hover:bg-brand-tint hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:min-h-8"
+                    {(["reps", "time"] as const).map((kind) => (
+                      <div
+                        key={kind}
+                        role="group"
+                        aria-label={t(kind === "reps" ? "ed.row.repPresets" : "ed.row.timePresets")}
+                        className="flex flex-wrap gap-1.5"
                       >
-                        <span aria-hidden className="text-subtle-foreground">+</span>
-                        {text}
-                      </button>
-                    );
-                  })}
+                        {presetsOf(kind).map((preset) => (
+                          <button
+                            key={preset.value}
+                            type="button"
+                            aria-pressed={pressed === preset}
+                            onClick={() => applyPreset(preset)}
+                            className={presetButton}
+                          >
+                            {presetLabel(preset, contentLang)}
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      aria-pressed={parsed.side}
+                      onClick={() => onPatch({ reps: toggleSide(exercise.reps, contentLang) })}
+                      className="inline-flex min-h-11 items-center gap-2.5 rounded-lg border border-border bg-surface pl-2.5 pr-3.5 text-sm font-semibold text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-pressed:border-brand/60 aria-pressed:bg-brand-tint aria-pressed:text-brand"
+                    >
+                      <span
+                        aria-hidden
+                        className={`flex h-5 w-5 flex-none items-center justify-center rounded-md border ${
+                          parsed.side ? "border-brand bg-brand text-surface" : "border-border bg-surface"
+                        }`}
+                      >
+                        {parsed.side && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                      </span>
+                      {t("ed.row.eachSide")}
+                    </button>
+                  </div>
                 </div>
               </fieldset>
 
-              <div className="space-y-1.5">
+              <div ref={textGroupRef} data-row-reveal className="space-y-1.5">
                 <p id={cuesLabelId} className={sectionLabel}>
                   {t("ed.row.cues")}
                 </p>
                 <RichTextEditor
                   value={exercise.instructions ?? ""}
-                  onChange={(markdown) => onPatch({ instructions: markdown })}
+                  onChange={(markdown) => {
+                    setTextNote(null);
+                    setTextError(null);
+                    onPatch({ instructions: markdown });
+                  }}
                   ariaLabel={t("ed.row.cues")}
                   placeholder={t("ed.row.cuesPlaceholder")}
                   minRows={4}
                 />
+                {textLine && (
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-1">
+                    <p
+                      id={textLineId}
+                      role={textBusy ? "status" : undefined}
+                      aria-live="polite"
+                      className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground"
+                    >
+                      {textLine.message}
+                    </p>
+                    {textLine.actions && (
+                      <span role="group" aria-labelledby={textLineId} className="flex flex-none flex-wrap gap-2">
+                        {textLine.actions}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {textError && (
+                  <p role="alert" className="rounded-lg bg-danger-tint px-3 py-2 text-xs text-danger">
+                    {textError}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* RIGHT — video */}
-            <section aria-labelledby={`${uid}-video-heading`} className="min-w-0 space-y-2.5">
+            {/* RIGHT: video */}
+            <section
+              ref={videoGroupRef}
+              data-row-reveal
+              aria-labelledby={`${uid}-video-heading`}
+              className="min-w-0 space-y-2.5"
+            >
               <h4 id={`${uid}-video-heading`} className={sectionLabel}>
                 {t("ed.video.heading")}
               </h4>
@@ -592,86 +1004,256 @@ export default function ExerciseRow({
                 </div>
               )}
 
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                {source === "override" ? (
-                  <>
-                    <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">
-                      {t(forClient ? "ed.video.override" : "ed.video.overrideGeneric")}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onPatch({ media_url: null })}
-                      className="inline-flex min-h-9 items-center rounded-md px-1.5 font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                    >
-                      {libraryHasVideo ? t("ed.video.useLibrary") : t("ed.video.remove")}
-                    </button>
-                  </>
-                ) : source === "library" && linked ? (
-                  <>
-                    <span className="min-w-0 text-muted-foreground">{t("ed.video.fromLibrary")}</span>
-                    {/* A new tab, so unsaved editor changes are never lost. */}
-                    <a
-                      href={libraryEntryHref(linked)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-9 min-w-0 items-center gap-1 rounded-md px-1.5 font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                    >
-                      <span className="truncate">{t("ed.video.openLibrary")}</span>
-                      <ExternalLink className="h-3 w-3 flex-none" aria-hidden />
-                      <span className="sr-only">{t("ed.video.newTab")}</span>
-                    </a>
-                  </>
-                ) : externalUrl ? (
-                  <>
-                    <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">
-                      {t("ed.video.external")}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onPatch({ media_url: null })}
-                      className="inline-flex min-h-9 items-center rounded-md px-1.5 font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                    >
-                      {t("ed.video.remove")}
-                    </button>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">{t("ed.video.none")}</span>
-                )}
-              </div>
+              {(source !== "none" || externalUrl || !linked) && (
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                  {source === "override" ? (
+                    <>
+                      <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">
+                        {t(forClient ? "ed.video.override" : "ed.video.overrideGeneric")}
+                      </span>
+                      <button type="button" onClick={() => onPatch({ media_url: null })} className={linkButton}>
+                        {libraryHasVideo ? t("ed.video.useLibrary") : t("ed.video.remove")}
+                      </button>
+                    </>
+                  ) : source === "library" && linked ? (
+                    <>
+                      <span className="min-w-0 text-muted-foreground">{t("ed.video.fromLibrary")}</span>
+                      {/* A new tab, so unsaved editor changes are never lost. */}
+                      <a
+                        href={libraryEntryHref(linked)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`${linkButton} min-w-0`}
+                      >
+                        <span className="truncate">{t("ed.video.openLibrary")}</span>
+                        <ExternalLink className="h-3 w-3 flex-none" aria-hidden />
+                        <span className="sr-only">{t("ed.video.newTab")}</span>
+                      </a>
+                    </>
+                  ) : externalUrl ? (
+                    <>
+                      <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">
+                        {t("ed.video.external")}
+                      </span>
+                      <button type="button" onClick={() => onPatch({ media_url: null })} className={linkButton}>
+                        {t("ed.video.remove")}
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">{t("ed.video.none")}</span>
+                  )}
+                </div>
+              )}
 
-              <div className="space-y-1">
-                <label htmlFor={overrideId} className="block text-xs font-medium text-muted-foreground">
-                  {t(forClient ? "ed.video.overrideLabel" : "ed.video.overrideLabelGeneric")}
-                </label>
-                <input
-                  id={overrideId}
-                  type="text"
-                  inputMode="url"
-                  value={override}
-                  onChange={(e) => onPatch({ media_url: e.target.value.trim() ? e.target.value : null })}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder={t("ed.video.overridePlaceholder")}
-                  aria-invalid={overrideInvalid || undefined}
-                  aria-describedby={overrideHint ? overrideHintId : undefined}
-                  className={`h-11 ${inputClass}`}
-                />
-                {overrideInvalid && (
-                  <p id={overrideHintId} className="flex items-start gap-1.5 px-0.5 text-xs font-medium text-warning">
-                    <TriangleAlert className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
-                    {t("ed.video.invalid")}
-                  </p>
-                )}
-                {externalUrl && (
-                  <p id={overrideHintId} className="flex items-start gap-1.5 px-0.5 text-xs text-muted-foreground">
-                    <Link2 className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
-                    {t("ed.video.externalHint")}
-                  </p>
-                )}
-              </div>
+              {linked ? (
+                // Linked: a pasted link is committed on paste or Enter, never per keystroke.
+                <div className="space-y-1.5">
+                  {!confirming && (
+                  <>
+                  <label htmlFor={overrideId} className={fieldLabel}>
+                    {libraryHasVideo
+                      ? t(forClient ? "ed.video.overrideLabel" : "ed.video.overrideLabelGeneric")
+                      : t("ed.video.addLabel")}
+                  </label>
+                  <input
+                    id={overrideId}
+                    type="text"
+                    inputMode="url"
+                    enterKeyHint="done"
+                    value={videoDraft}
+                    onChange={(e) => {
+                      setVideoDraft(e.target.value);
+                      setVideoError(null);
+                    }}
+                    onPaste={onVideoPaste}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+                        e.preventDefault();
+                        commitVideo(videoDraft);
+                      } else if (e.key === "Escape" && (videoNote?.kind === "pending" || videoDraft)) {
+                        e.preventDefault();
+                        setVideoDraft("");
+                        setVideoError(null);
+                        if (videoNote?.kind === "pending") setVideoNote(null);
+                      }
+                    }}
+                    disabled={videoBusy}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={t("ed.video.overridePlaceholder")}
+                    aria-invalid={videoError ? true : undefined}
+                    aria-describedby={`${overrideHintId} ${videoLineId}`}
+                    className={`h-11 ${inputClass} disabled:opacity-60`}
+                  />
+                  </>
+                  )}
+                  {videoError ? (
+                    <p
+                      id={overrideHintId}
+                      role="alert"
+                      className="flex items-start gap-1.5 px-0.5 text-xs font-medium text-danger"
+                    >
+                      <TriangleAlert className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
+                      {videoError}
+                    </p>
+                  ) : (
+                    !confirming && (
+                    <p id={overrideHintId} className="px-0.5 text-xs leading-relaxed text-muted-foreground">
+                      {videoBusy
+                        ? t("ed.video.saving")
+                        : !libraryHasVideo && !videoNote
+                          ? t("ed.video.addHint")
+                          : t("ed.video.pasteHint")}
+                    </p>
+                    )
+                  )}
+                  <div id={videoLineId} aria-live="polite">
+                    {videoNote?.kind === "pending" && (
+                      <div className="space-y-2 rounded-lg border border-brand/25 bg-brand-tint px-3 py-2.5">
+                        <p className="text-xs font-semibold leading-relaxed text-foreground">
+                          {t("ed.video.pendingPrompt")}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={videoBusy}
+                            onClick={() => void toLibrary(videoNote.url, true, exercise.media_url)}
+                            className={choicePrimary}
+                          >
+                            {videoNote.usage
+                              ? t("ed.video.replaceInLibrary", { n: videoNote.usage.programmes + videoNote.usage.savedDays })
+                              : t("ed.video.replaceInLibraryPlain")}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={videoBusy}
+                            onClick={() => {
+                              const previousOverride = exercise.media_url;
+                              onPatch({ media_url: videoNote.url });
+                              setVideoDraft("");
+                              setVideoNote({
+                                kind: "here",
+                                url: videoNote.url,
+                                fromLibrary: false,
+                                previousLibrary: libraryUrl,
+                                previousOverride,
+                              });
+                            }}
+                            className={choiceButton}
+                          >
+                            {t(`ed.video.only${scopeKey}`)}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVideoNote(null);
+                              setVideoDraft("");
+                            }}
+                            className={`${linkButton} text-sm`}
+                          >
+                            {t("common.cancel")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {videoNote?.kind === "library" && (
+                      <div className="space-y-1">
+                        <p className="text-xs font-semibold leading-relaxed text-foreground">
+                          {videoNote.usage
+                            ? t(videoNote.replaced ? "ed.video.replaced" : "ed.video.inLibrary", usageText(videoNote.usage))
+                            : t(videoNote.replaced ? "ed.video.replacedCounting" : "ed.video.inLibraryCounting")}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {!videoNote.replaced && (
+                            <button
+                              ref={noteActionRef}
+                              type="button"
+                              disabled={videoBusy}
+                              onClick={() => void moveHere(videoNote)}
+                              className={choiceButton}
+                            >
+                              {t(`ed.video.only${scopeKey}Instead`)}
+                            </button>
+                          )}
+                          <button
+                            ref={videoNote.replaced ? noteActionRef : undefined}
+                            type="button"
+                            disabled={videoBusy}
+                            onClick={() => void undoVideo(videoNote)}
+                            className={choiceButton}
+                          >
+                            {t("ed.undo")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {videoNote?.kind === "here" && (
+                      <div className="space-y-1">
+                        {videoNote.fromLibrary && (
+                          <p className="text-xs font-semibold leading-relaxed text-foreground">
+                            {t(`ed.video.only${scopeKey}Done`)}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {videoNote.fromLibrary && (
+                            <button
+                              type="button"
+                              disabled={videoBusy}
+                              onClick={() => void toLibrary(videoNote.url, false, videoNote.previousOverride)}
+                              className={choiceButton}
+                            >
+                              {t("ed.video.toLibraryInstead")}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={videoBusy}
+                            onClick={() => void undoVideo(videoNote)}
+                            className={choiceButton}
+                          >
+                            {t("ed.undo")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                // Unlinked (typed) rows keep their own video link, as before.
+                <div className="space-y-1">
+                  <label htmlFor={overrideId} className={fieldLabel}>
+                    {t(forClient ? "ed.video.overrideLabel" : "ed.video.overrideLabelGeneric")}
+                  </label>
+                  <input
+                    id={overrideId}
+                    type="text"
+                    inputMode="url"
+                    value={override}
+                    onChange={(e) => onPatch({ media_url: e.target.value.trim() ? e.target.value : null })}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={t("ed.video.overridePlaceholder")}
+                    aria-invalid={overrideInvalid || undefined}
+                    aria-describedby={overrideHint ? overrideHintId : undefined}
+                    className={`h-11 ${inputClass}`}
+                  />
+                  {overrideInvalid && (
+                    <p id={overrideHintId} className="flex items-start gap-1.5 px-0.5 text-xs font-medium text-warning">
+                      <TriangleAlert className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
+                      {t("ed.video.invalid")}
+                    </p>
+                  )}
+                  {externalUrl && (
+                    <p id={overrideHintId} className="flex items-start gap-1.5 px-0.5 text-xs text-muted-foreground">
+                      <Link2 className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
+                      {t("ed.video.externalHint")}
+                    </p>
+                  )}
+                </div>
+              )}
             </section>
 
-            {/* Footer — order + remove */}
+            {/* Footer: order + remove */}
             <div className="flex flex-wrap items-center gap-1 border-t border-border pt-3 @2xl:col-span-2">
               <button
                 type="button"
@@ -695,6 +1277,7 @@ export default function ExerciseRow({
                 <ArrowDown className="h-4 w-4" aria-hidden />
                 {t("ed.row.moveDown")}
               </button>
+              <span className="hidden px-2 text-xs text-subtle-foreground @2xl:inline">{t("ed.row.keysHint")}</span>
               <button
                 type="button"
                 onClick={onRemove}

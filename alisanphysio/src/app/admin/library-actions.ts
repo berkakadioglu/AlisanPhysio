@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
-import { countShownLibraryVideo, type LibrarySyncValues } from "@/lib/library-sync";
+import { countShownLibraryVideo, planSavedDayPropagation, type LibrarySyncValues } from "@/lib/library-sync";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { normalizeYouTubeUrl, parseYouTubeId } from "@/lib/youtube";
 import { t, type Lang } from "@/lib/i18n";
@@ -385,6 +385,173 @@ export async function restoreLibraryExercise(input: {
 
   revalidatePath("/admin/library");
   return { ok: true, name: data.name };
+}
+
+type DayTextRow = { id: string; template_id: string; instructions: string | null };
+
+/** Live saved-day rows of one library entry (before 0021 every saved day is live). */
+async function liveSavedDayTextRows(
+  supabase: Awaited<ReturnType<typeof requireStaff>>["supabase"],
+  libraryId: string,
+): Promise<{ rows: DayTextRow[]; error: QueryError }> {
+  const live = await everyRow<DayTextRow>((from, to) =>
+    supabase
+      .from("day_template_exercises")
+      .select("id, template_id, instructions, day_templates!inner(deleted_at)")
+      .eq("library_id", libraryId)
+      .is("day_templates.deleted_at", null)
+      .order("id")
+      .range(from, to)
+      .returns<DayTextRow[]>(),
+  );
+  if (!live.error || !missingSavedDayColumn(live.error)) return live;
+  return everyRow<DayTextRow>((from, to) =>
+    supabase
+      .from("day_template_exercises")
+      .select("id, template_id, instructions")
+      .eq("library_id", libraryId)
+      .order("id")
+      .range(from, to)
+      .returns<DayTextRow[]>(),
+  );
+}
+
+/**
+ * "Save to library" for a row's coaching text: writes the entry's
+ * default_instructions, then updates — in ONE statement, by id — the live
+ * saved-day rows of that entry that still hold the OLD library text
+ * (whitespace-normalized). Saved days with their own version keep it; client
+ * programmes are never touched. Returns what Undo needs.
+ */
+export async function saveLibraryText(input: { id: string; text: string }): Promise<
+  Result<{
+    previous: string | null;
+    next: string;
+    rows: { id: string; instructions: string | null }[];
+    total: number;
+    updated: number;
+    kept: number;
+  }>
+> {
+  const { supabase } = await requireStaff();
+  const lang = await getLang();
+  if (!isProgramId(input.id)) return { ok: false, error: t(lang, "lib.sync.gone") };
+  const text = textOrNull(input.text);
+  if (!text || isRichTextEmpty(text)) return { ok: false, error: t(lang, "lib.sync.updateError") };
+
+  const { data: entry, error: readError } = await supabase
+    .from("exercise_library")
+    .select("id, default_instructions")
+    .eq("id", input.id)
+    .maybeSingle<{ id: string; default_instructions: string | null }>();
+  if (readError) {
+    console.error("saveLibraryText", readError);
+    return { ok: false, error: t(lang, "lib.sync.updateError") };
+  }
+  if (!entry) return { ok: false, error: t(lang, "lib.sync.gone") };
+
+  const days = await liveSavedDayTextRows(supabase, input.id);
+  if (days.error) {
+    console.error("saveLibraryText", days.error);
+    return { ok: false, error: t(lang, "lib.sync.updateError") };
+  }
+  const plan = planSavedDayPropagation(entry.default_instructions, days.rows);
+
+  const { data: written, error: writeError } = await supabase
+    .from("exercise_library")
+    .update({ default_instructions: text })
+    .eq("id", input.id)
+    .select("id")
+    .maybeSingle<{ id: string }>();
+  if (writeError) {
+    console.error("saveLibraryText", writeError);
+    return { ok: false, error: t(lang, "lib.sync.updateError") };
+  }
+  if (!written) return { ok: false, error: t(lang, "lib.sync.gone") };
+
+  if (plan.updateIds.length > 0) {
+    const { error: rowsError } = await supabase
+      .from("day_template_exercises")
+      .update({ instructions: text })
+      .in("id", plan.updateIds)
+      .eq("library_id", input.id)
+      .select("id")
+      .returns<{ id: string }[]>();
+    if (rowsError) {
+      console.error("saveLibraryText", rowsError);
+      // Put the library back, so the two never disagree.
+      await supabase.from("exercise_library").update({ default_instructions: entry.default_instructions }).eq("id", input.id);
+      return { ok: false, error: t(lang, "lib.sync.updateError") };
+    }
+  }
+
+  revalidatePath("/admin/library");
+  revalidatePath("/admin/programs");
+  return {
+    ok: true,
+    previous: entry.default_instructions,
+    next: text,
+    rows: plan.previous,
+    total: plan.total,
+    updated: plan.updated,
+    kept: plan.kept,
+  };
+}
+
+/**
+ * Undo of "Save to library": the entry's previous text, and exactly the
+ * saved-day rows that save changed (by id), each back to its own previous
+ * text — only where the row still holds the text the save wrote.
+ */
+export async function undoLibraryText(input: {
+  id: string;
+  previous: string | null;
+  text: string;
+  rows: { id: string; instructions: string | null }[];
+}): Promise<Result> {
+  const { supabase } = await requireStaff();
+  const lang = await getLang();
+  const rows = Array.isArray(input.rows) ? input.rows : [];
+  const valid =
+    isProgramId(input.id) &&
+    typeof input.text === "string" &&
+    (input.previous === null || typeof input.previous === "string") &&
+    rows.every((r) => r && isProgramId(r.id) && (r.instructions === null || typeof r.instructions === "string"));
+  if (!valid) return { ok: false, error: t(lang, "lib.sync.undoError") };
+
+  const { data, error } = await supabase
+    .from("exercise_library")
+    .update({ default_instructions: textOrNull(input.previous) })
+    .eq("id", input.id)
+    .select("id")
+    .maybeSingle<{ id: string }>();
+  if (error) {
+    console.error("undoLibraryText", error);
+    return { ok: false, error: t(lang, "lib.sync.undoError") };
+  }
+  if (!data) return { ok: false, error: t(lang, "lib.sync.gone") };
+
+  // One statement per distinct previous text (usually exactly one).
+  const groups = new Map<string | null, string[]>();
+  for (const row of rows) groups.set(row.instructions, [...(groups.get(row.instructions) ?? []), row.id]);
+  for (const [previous, ids] of groups) {
+    const { error: rowsError } = await supabase
+      .from("day_template_exercises")
+      .update({ instructions: previous })
+      .in("id", ids)
+      .eq("library_id", input.id)
+      .eq("instructions", input.text)
+      .select("id")
+      .returns<{ id: string }[]>();
+    if (rowsError) {
+      console.error("undoLibraryText", rowsError);
+      return { ok: false, error: t(lang, "lib.sync.undoError") };
+    }
+  }
+
+  revalidatePath("/admin/library");
+  revalidatePath("/admin/programs");
+  return { ok: true };
 }
 
 /**

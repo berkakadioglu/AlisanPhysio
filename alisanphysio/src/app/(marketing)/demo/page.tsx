@@ -9,6 +9,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: DEMO_DATA.metadata.title[lang],
     description: DEMO_DATA.metadata.description[lang],
     alternates: { canonical: "/demo" },
+    // Reachable by URL (Alişan can share it) but no longer listed or indexed.
+    robots: { index: false, follow: false },
   };
 }
 

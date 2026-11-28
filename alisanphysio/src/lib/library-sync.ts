@@ -1,4 +1,5 @@
-import { isRichTextEmpty } from "@/lib/rich-text";
+import { isRichTextEmpty, parseLines, serializeLines } from "@/lib/rich-text";
+import { cleanEditorLines } from "@/lib/rich-text-dom";
 import { parseYouTubeId } from "@/lib/youtube";
 
 /**
@@ -39,6 +40,65 @@ export function libraryDiff(
 /** Whether the row has anything the library would take from it. */
 export function hasLibraryDiff(diff: LibraryDiff): boolean {
   return diff.cues || diff.video;
+}
+
+/** Cues as the editor stores them: line endings, trailing blank lines and empty bullets don't count. */
+const canonicalCues = (s: string | null | undefined) => serializeLines(cleanEditorLines(parseLines(s)));
+
+/**
+ * The direction a row's coaching text can go, compared with its library entry:
+ *   - "same": nothing to offer (same text, or an empty row, which never wipes the library);
+ *   - "edited": changed in THIS editor session (or a row added here) → one "Save to library";
+ *   - "loaded": it already differed when the editor loaded (copied from last
+ *     month, a saved day…) → "Use library text" / "Save mine to library", so
+ *     there is no one-tap path that pushes text the coach did not edit here.
+ * `baseInstructions` is the row's text when it entered the editor (undefined
+ * for rows added in this session).
+ */
+export type TextSyncState = "same" | "edited" | "loaded";
+
+export function textSyncState(
+  row: { instructions: string | null; baseInstructions?: string | null },
+  entry: { default_instructions: string | null },
+): TextSyncState {
+  if (isRichTextEmpty(row.instructions)) return "same";
+  const mine = canonicalCues(row.instructions);
+  if (mine === canonicalCues(entry.default_instructions)) return "same";
+  if (row.baseInstructions === undefined) return "edited";
+  return mine === canonicalCues(row.baseInstructions) ? "loaded" : "edited";
+}
+
+/** Whitespace-normalized text: what "still the library's old text" means for a saved day. */
+export function normalizedText(s: string | null | undefined): string {
+  return (s ?? "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * "Save to library" reaches saved days whose row still holds the OLD library
+ * text; a saved day with its own version keeps it, and client programmes are
+ * never touched. Counts are per saved day.
+ */
+export function planSavedDayPropagation(
+  oldText: string | null | undefined,
+  rows: readonly { id: string; template_id: string; instructions: string | null }[],
+): {
+  updateIds: string[];
+  previous: { id: string; instructions: string | null }[];
+  total: number;
+  updated: number;
+  kept: number;
+} {
+  const target = normalizedText(oldText);
+  const matching = rows.filter((r) => normalizedText(r.instructions) === target);
+  const total = new Set(rows.map((r) => r.template_id)).size;
+  const updated = new Set(matching.map((r) => r.template_id)).size;
+  return {
+    updateIds: matching.map((r) => r.id),
+    previous: matching.map((r) => ({ id: r.id, instructions: r.instructions })),
+    total,
+    updated,
+    kept: total - updated,
+  };
 }
 
 /**

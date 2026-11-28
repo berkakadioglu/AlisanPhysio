@@ -12,7 +12,6 @@ import AdminHeader from "@/app/admin/admin-header";
 import MembershipBadge from "@/components/membership-badge";
 import ProgramExportButton from "@/components/program-export-button";
 import ProgramCard from "@/app/dashboard/program-card";
-import NewProgramMenu from "./new-program-menu";
 import ResetPasswordButton from "./reset-password-button";
 import NutritionToggle from "./nutrition-toggle";
 import ManageClientButton from "./manage-client-button";
@@ -103,14 +102,6 @@ export default async function AdminClientDetailPage({
   for (const p of rows) buckets[bucketForMonthStart(p.month_start_date, new Date(), client.timezone)].push(p);
   buckets.upcoming.reverse();
 
-  // Summaries (most recent first) for the "copy from previous" picker.
-  const programSummaries = rows.map((p) => ({
-    id: p.id,
-    title: p.title,
-    monthStartDate: p.month_start_date,
-    dayTitles: dayTitlesOf(p),
-    exerciseCount: p.exercises[0]?.count ?? 0,
-  }));
   const displayName = client.full_name?.trim() || email || "Unnamed client";
 
   return (
@@ -185,7 +176,15 @@ export default async function AdminClientDetailPage({
             />
             <ResetPasswordButton clientId={id} />
             <SendNotificationButton userId={id} userName={displayName} />
-            <NewProgramMenu clientId={id} programs={programSummaries} allowCatalogue={client.role === "client"} />
+            <Link
+              href={`/admin/clients/${id}/programs/new`}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+            >
+              <span aria-hidden className="text-base leading-none">
+                +
+              </span>{" "}
+              {t(lang, "admin.newProgram")}
+            </Link>
           </div>
         </div>
 

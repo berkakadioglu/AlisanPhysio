@@ -250,14 +250,20 @@ export default function ProgramEditor({
     setSelectedKey(next.selectedKey);
   }
 
-  /** A saved day always lands as a NEW last day; Undo removes exactly it. */
-  function onInsertSavedDay(day: EditorDay, savedDay: TemplateWithExercises) {
+  /** Saved days always land as NEW last days, in pick order; Undo removes exactly them. */
+  function onInsertSavedDays(inserted: { day: EditorDay; savedDay: TemplateWithExercises }[]) {
+    if (inserted.length === 0) return;
     const previousKey = selectedDay.key;
-    const draft = toDayDraft(day);
-    const dayNumber = days.length + 1;
-    setDays((ds) => appendDay(ds, draft).days);
-    setSelectedKey(draft.key);
-    toast(t("ed.toast.inserted", { name: savedDay.title, n: dayNumber }), {
+    const drafts = inserted.map(({ day }) => toDayDraft(day));
+    const from = days.length + 1;
+    setDays((ds) => drafts.reduce((acc, draft) => appendDay(acc, draft).days, ds));
+    setSelectedKey(drafts[0].key);
+    const message =
+      drafts.length === 1
+        ? t("ed.toast.inserted", { name: inserted[0].savedDay.title, n: from })
+        : t("ed.toast.insertedMany", { count: drafts.length, from, to: from + drafts.length - 1 });
+    const keys = new Set(drafts.map((d) => d.key));
+    toast(message, {
       action: {
         label: t("ed.undo"),
         onClick: () => {
@@ -268,7 +274,10 @@ export default function ProgramEditor({
             return;
           }
           if (lockedRef.current) return saveInProgressError();
-          setDays((ds) => removeDay(ds, draft.key).days);
+          setDays((ds) => {
+            const kept = ds.filter((d) => !keys.has(d.key));
+            return kept.length > 0 ? kept : ds;
+          });
           setSelectedKey(previousKey);
         },
       },
@@ -580,7 +589,7 @@ export default function ProgramEditor({
       categories={categories}
       contentLang={contentLang ?? lang}
       resetKey={day.key}
-      audience={mode === "client" ? "client" : "generic"}
+      scope={mode === "client" ? "client" : mode === "catalog" ? "programme" : "savedDay"}
     />
   );
 
@@ -720,7 +729,7 @@ export default function ProgramEditor({
           savedDays={savedDays}
           loadFailed={savedDaysFailed}
           nextDayNumber={days.length + 1}
-          onInsert={onInsertSavedDay}
+          onInsert={onInsertSavedDays}
         />
       )}
     </div>

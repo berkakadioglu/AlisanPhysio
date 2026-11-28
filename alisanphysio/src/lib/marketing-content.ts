@@ -31,6 +31,21 @@ export function priceLabel(price: { amount: number; currency: string }): string 
   return `${price.currency} ${price.amount}`;
 }
 
+/** Whether a localized value has text in both languages. */
+export function hasText(value: Localized<string>): boolean {
+  return value.en.trim() !== "" && value.tr.trim() !== "";
+}
+
+/**
+ * The questions the home page shows: not pending, and answered in both
+ * languages (an answer Alişan has not written yet never renders as a blank).
+ */
+export function visibleFaqItems<T extends { answer: Localized<string>; pending: boolean }>(
+  items: readonly T[],
+): T[] {
+  return items.filter((item) => !item.pending && hasText(item.answer));
+}
+
 /**
  * Single source of truth for the public marketing experience.
  *
@@ -60,14 +75,14 @@ export const MARKETING = {
     menuLabel: { en: "Open navigation menu", tr: "Navigasyon menüsünü aç" },
     closeMenuLabel: { en: "Close navigation menu", tr: "Navigasyon menüsünü kapat" },
     links: [
-      { href: "/#plans", label: { en: "Plans", tr: "Planlar" } },
-      { href: "/#how", label: { en: "How it works", tr: "Nasıl işliyor" } },
-      { href: "/demo", label: { en: "Demo", tr: "Demo" } },
+      { href: "/#coach", label: { en: "Your coach", tr: "Koçun" } },
+      { href: "/#plans", label: { en: "Plan", tr: "Plan" } },
+      { href: "/#faq", label: { en: "Questions", tr: "Sorular" } },
     ],
     book: {
       href: "/#book",
       label: { en: "Book a free call", tr: "Ücretsiz görüşme" },
-      short: { en: "Book a call", tr: "Randevu al" },
+      short: { en: "Book a call", tr: "Görüşme al" },
     },
     portal: {
       anonymous: { en: "Log in", tr: "Giriş" },
@@ -98,8 +113,15 @@ export const MARKETING = {
       tr: "Cebinde sana özel bir plan, her ay yenilenir. Ücretsiz 30 dakikalık görüşmeyle başla.",
     },
     primaryCta: { en: "Book a free 30-min call", tr: "Ücretsiz 30 dk görüşme al" },
-    // {price} is read from the pricing config ("CAD 120").
-    secondaryCta: { en: "Plans from {price}", tr: "Planlar · aylık {price}" },
+    // A plain line under the button; {price} is read from the pricing config ("CAD 120").
+    priceLine: { en: "{price} / month · one plan", tr: "Aylık {price} · tek plan" },
+    // The small coach chip under the call to action (links to #coach).
+    coachChip: {
+      role: { en: "Physiotherapist · Personal trainer", tr: "Fizyoterapist · Kişisel antrenör" },
+      // Added after the role from tablet width up.
+      languages: { en: "EN / TR", tr: "TR / EN" },
+      label: { en: "Meet your coach, Alişan Alpdoğan", tr: "Koçun Alişan Alpdoğan ile tanış" },
+    },
     scrollLabel: { en: "Scroll", tr: "Kaydır" },
     credibilityLabel: {
       en: "Credentials and experience",
@@ -107,114 +129,150 @@ export const MARKETING = {
     },
     credibilityItems: [
       { en: "İSTİNYE UNIVERSITY", tr: "İSTİNYE ÜNİVERSİTESİ" },
-      { en: "SENECA COLLEGE", tr: "SENECA COLLEGE" },
+      { en: "SENECA", tr: "SENECA" },
       { en: "CORRECTIVE EXERCISE SPECIALIST", tr: "DÜZELTİCİ EGZERSİZ UZMANI" },
       { en: "MEDICAL EXERCISE TRAINER", tr: "MEDİKAL EGZERSİZ EĞİTMENİ" },
+      { en: "PILATES INSTRUCTOR", tr: "PİLATES EĞİTMENİ" },
       { en: "50+ CLIENTS", tr: "50+ DANIŞAN" },
-      { en: "2 COUNTRIES", tr: "2 ÜLKE" },
     ],
   },
   plans: {
-    eyebrow: { en: "Plans", tr: "Planlar" },
-    title: { en: "One plan. One free call to start.", tr: "Tek plan. Başlamak için ücretsiz bir görüşme." },
-    intro: {
-      name: { en: "Intro call", tr: "Tanışma görüşmesi" },
-      price: { en: "Free", tr: "Ücretsiz" },
-      detail: { en: "30 min · online · no payment, no commitment", tr: "30 dk · online · ödeme yok, taahhüt yok" },
+    eyebrow: { en: "Plan & free call", tr: "Plan ve ücretsiz görüşme" },
+    // One line per entry (the second wraps onto its own line).
+    title: {
+      en: ["One plan.", "Your first call is free."],
+      tr: ["Tek plan.", "İlk görüşmen ücretsiz."],
     },
     monthly: {
       name: { en: "Monthly coaching", tr: "Aylık koçluk" },
       period: { en: "/ month", tr: "/ ay" },
-      featuresLabel: { en: "Every month", tr: "Her ay" },
     },
-  },
-  how: {
-    eyebrow: { en: "How it works", tr: "Nasıl işliyor" },
-    title: { en: "Three steps. No guesswork.", tr: "Üç adım. Tahmin yok." },
-    steps: [
+    // Pinned to the bottom of the booking card from 1024px (it fills the card's spare height).
+    bookNote: {
+      en: "After you confirm, add the call to Google Calendar in one tap. Alişan prepares from your answers.",
+      tr: "Onayladıktan sonra görüşmeyi tek dokunuşla Google Takvim'e ekle. Alişan cevaplarına göre hazırlanır.",
+    },
+    // What happens after booking (the three steps that were "How it works").
+    afterLabel: { en: "After you book", tr: "Görüşmeyi aldıktan sonra" },
+    afterSteps: [
       {
-        title: { en: "Free 30-minute call", tr: "Ücretsiz 30 dakikalık görüşme" },
-        body: {
-          en: "Your goal, your history, how you move. No payment, no commitment.",
-          tr: "Hedefin, geçmişin, nasıl hareket ettiğin. Ödeme yok, taahhüt yok.",
-        },
+        en: "A 30-minute call about your goal, your history and how you move.",
+        tr: "Hedefin, geçmişin ve nasıl hareket ettiğin üzerine 30 dakikalık bir görüşme.",
       },
       {
-        title: { en: "Your plan, on your phone", tr: "Planın telefonunda" },
-        body: {
-          en: "Training with videos, nutrition and progress in one app, updated every month.",
-          tr: "Videolu antrenman, beslenme ve ilerleme tek uygulamada, her ay güncellenir.",
-        },
-        link: { href: "/demo", label: { en: "See the app", tr: "Uygulamayı gör" } },
+        en: "Your plan in the app, with a video for every exercise.",
+        tr: "Planın uygulamada, her egzersiz için bir videoyla.",
       },
       {
-        title: { en: "Check in every month", tr: "Her ay kontrol" },
-        body: {
-          en: "Review what worked, adjust what didn't, keep getting stronger.",
-          tr: "İşe yarayanı gör, yaramayanı değiştir, güçlenmeye devam et.",
-        },
+        en: "A check-in every month to adjust what didn't work.",
+        tr: "İşe yaramayanı değiştirmek için her ay bir kontrol.",
       },
     ],
   },
   coach: {
     eyebrow: { en: "Your coach", tr: "Koçun" },
-    portrait: "/media/alisan-portrait.svg",
+    // A real photo, 4:5 (e.g. "/media/alisan-portrait.jpg"). While empty, no
+    // portrait renders anywhere: the copy takes the full width and the hero
+    // chip shows the initials.
+    portrait: "",
     portraitAlt: {
-      en: "Portrait artwork representing Alişan Alpdoğan",
-      tr: "Alişan Alpdoğan'ı temsil eden portre görseli",
+      en: "Alişan Alpdoğan, physiotherapist and personal trainer",
+      tr: "Fizyoterapist ve kişisel antrenör Alişan Alpdoğan",
     },
-    bio: {
-      en: "Physiotherapist and personal trainer. Trained in Istanbul and Toronto, coaching clients in Türkiye and Canada, in Turkish and English.",
-      tr: "Fizyoterapist ve kişisel antrenör. İstanbul ve Toronto'da eğitim aldı; Türkiye ve Kanada'daki danışanlarla Türkçe ve İngilizce çalışıyor.",
-    },
+    initials: "AA",
+    role: { en: "Physiotherapist · Personal trainer", tr: "Fizyoterapist · Kişisel antrenör" },
+    languages: { en: "Coaching in English and Turkish", tr: "İngilizce ve Türkçe koçluk" },
+    // One or two sentences in Alişan's own words. Renders only when set.
+    approach: { en: "", tr: "" },
+    statsLabel: { en: "At a glance", tr: "Kısaca" },
+    // `count` animates the number (motion script) when the cell scrolls in.
     stats: [
-      { count: 5, suffix: "+", value: { en: "5+", tr: "5+" }, label: { en: "years in practice", tr: "yıllık mesleki deneyim" } },
-      { count: 50, suffix: "+", value: { en: "50+", tr: "50+" }, label: { en: "clients", tr: "danışan" } },
-      { count: 2, suffix: "", value: { en: "2", tr: "2" }, label: { en: "countries", tr: "ülke" } },
-      { count: 9, suffix: "", value: { en: "9", tr: "9" }, label: { en: "professional certifications", tr: "profesyonel sertifika" } },
+      {
+        value: { en: "BSc", tr: "Lisans" },
+        label: { en: "Physiotherapy & Rehabilitation, 2021", tr: "Fizyoterapi ve Rehabilitasyon, 2021" },
+      },
+      {
+        count: 50,
+        suffix: "+",
+        value: { en: "50+", tr: "50+" },
+        label: { en: "clients coached", tr: "danışanla çalıştı" },
+      },
+      {
+        value: { en: "EN · TR", tr: "TR · EN" },
+        label: { en: "two languages, two countries", tr: "iki dil, iki ülke" },
+      },
     ],
-    moreLabel: { en: "Full background and certifications", tr: "Tüm geçmiş ve sertifikalar" },
+    timelineLabel: { en: "Experience & education", tr: "Deneyim ve eğitim" },
+    timeline: [
+      {
+        years: "2024–2026",
+        title: { en: "Personal trainer, Vive Fitness and Pure Fitness", tr: "Kişisel antrenör, Vive Fitness ve Pure Fitness" },
+        place: { en: "Toronto", tr: "Toronto" },
+      },
+      {
+        years: "2024–2025",
+        title: { en: "Fitness & Health Promotion, Seneca", tr: "Fitness & Health Promotion, Seneca" },
+        place: { en: "Toronto", tr: "Toronto" },
+      },
+      {
+        years: "2022–2023",
+        title: { en: "Founder, Alenex Therapy", tr: "Kurucu, Alenex Therapy" },
+        place: { en: "Türkiye", tr: "Türkiye" },
+      },
+      {
+        years: "2017–2021",
+        title: {
+          en: "BSc Physiotherapy & Rehabilitation, İstinye University",
+          tr: "Fizyoterapi ve Rehabilitasyon Lisansı, İstinye Üniversitesi",
+        },
+        place: { en: "Istanbul", tr: "İstanbul" },
+      },
+    ],
+    certificationsLabel: { en: "Certifications", tr: "Sertifikalar" },
+    // name (bold) · detail · issuer; empty parts are left out.
+    certifications: [
+      {
+        name: { en: "Corrective Exercise Specialist", tr: "Düzeltici Egzersiz Uzmanı" },
+        detail: { en: "", tr: "" },
+        issuer: { en: "Fitness Movement Institute", tr: "Fitness Movement Institute" },
+      },
+      {
+        name: { en: "Medical Exercise Trainer", tr: "Medikal Egzersiz Eğitmeni" },
+        detail: { en: "", tr: "" },
+        issuer: { en: "Fitness Movement Institute", tr: "Fitness Movement Institute" },
+      },
+      {
+        name: { en: "Pilates Instructor", tr: "Pilates Eğitmeni" },
+        detail: { en: "Reformer, Cadillac, Mat, Chair", tr: "Reformer, Cadillac, Mat, Chair" },
+        issuer: { en: "Urban Health Pilates Academy", tr: "Urban Health Pilates Academy" },
+      },
+      {
+        name: { en: "Standard First Aid & CPR/AED", tr: "Standart İlk Yardım ve CPR/AED" },
+        detail: { en: "", tr: "" },
+        issuer: { en: "", tr: "" },
+      },
+    ],
+    moreLabel: { en: "Full CV", tr: "Tüm özgeçmiş" },
     background: [
       {
         en: "Alişan Alpdoğan is a physiotherapist and personal trainer who works with clients in Türkiye and Canada, in Turkish and English. He brings his physiotherapy background and personal training experience together in an individual approach.",
         tr: "Alişan Alpdoğan, Türkiye ve Kanada'daki danışanlarla Türkçe ve İngilizce çalışan bir fizyoterapist ve kişisel antrenördür. Fizyoterapi altyapısını kişisel antrenman deneyimiyle kişiye özel bir yaklaşımda bir araya getirir.",
       },
       {
-        en: "He earned a BSc in Physiotherapy & Rehabilitation from İstinye University in Istanbul (2017–2021), then completed the one-year Fitness Health & Promotion Diploma at Seneca College in Toronto (2024–2025).",
-        tr: "İstanbul'daki İstinye Üniversitesi'nde Fizyoterapi ve Rehabilitasyon lisans eğitimini tamamladı (2017–2021). Ardından Toronto'daki Seneca College'da bir yıllık Fitness Health & Promotion kolej diplomasını tamamladı (2024–2025).",
+        en: "He earned a BSc in Physiotherapy & Rehabilitation from İstinye University in Istanbul (2017–2021), then completed the Fitness & Health Promotion program at Seneca in Toronto (2024–2025).",
+        tr: "İstanbul'daki İstinye Üniversitesi'nde Fizyoterapi ve Rehabilitasyon lisans eğitimini tamamladı (2017–2021). Ardından Toronto'daki Seneca'da Fitness & Health Promotion programını tamamladı (2024–2025).",
       },
       {
         en: "From 2022 to 2023, he founded Alenex Therapy in Türkiye and worked with more than 50 clients. From 2024 to 2026, he worked as a Personal Trainer and Assistant to Physiotherapy at Vive Fitness in Toronto and as a Personal Trainer at Pure Fitness.",
         tr: "2022–2023 yıllarında Türkiye'de Alenex Therapy'yi kurdu ve 50'den fazla danışanla çalıştı. 2024–2026 arasında Toronto'daki Vive Fitness'ta Kişisel Antrenör ve Fizyoterapi Asistanı, Pure Fitness'ta ise Kişisel Antrenör olarak görev yaptı.",
       },
     ],
-    credentialsLabel: { en: "Education & certifications", tr: "Eğitim ve sertifikalar" },
-    credentials: [
-      {
-        en: "BSc Physiotherapy & Rehabilitation, İstinye University, Istanbul (2017–2021)",
-        tr: "Fizyoterapi ve Rehabilitasyon Lisansı, İstinye Üniversitesi, İstanbul (2017–2021)",
-      },
-      {
-        en: "Fitness Health & Promotion Diploma, Seneca College, Toronto (2024–2025)",
-        tr: "Fitness Health & Promotion Kolej Diploması, Seneca College, Toronto (2024–2025)",
-      },
-      {
-        en: "Corrective Exercise Specialist · Medical Exercise Trainer, Fitness Movement Institute",
-        tr: "Düzeltici Egzersiz Uzmanı · Medikal Egzersiz Eğitmeni, Fitness Movement Institute",
-      },
-      {
-        en: "Reformer, Cadillac, Mat and Chair Pilates Instructor, Urban Health Pilates Academy",
-        tr: "Reformer, Cadillac, Mat ve Chair Pilates Eğitmeni, Urban Health Pilates Academy",
-      },
-      {
-        en: "Standard First Aid & CPR/AED",
-        tr: "Standart İlk Yardım ve CPR/AED",
-      },
-    ],
   },
   faq: {
     eyebrow: { en: "Questions", tr: "Sorular" },
     title: { en: "Straight answers.", tr: "Net cevaplar." },
+    // `pending`: the answer still has to come from Alişan; pending items (and
+    // any item without answers in both languages) do not render.
     items: [
       {
         question: { en: "Is it fully online?", tr: "Tamamen online mı?" },
@@ -222,6 +280,7 @@ export const MARKETING = {
           en: "Yes. Your plan, videos and check-ins live in the app, and you message Alişan directly.",
           tr: "Evet. Planın, videoların ve kontrollerin uygulamada; Alişan'a doğrudan yazıyorsun.",
         },
+        pending: false,
       },
       {
         question: { en: "Do I need a gym?", tr: "Spor salonu şart mı?" },
@@ -229,6 +288,7 @@ export const MARKETING = {
           en: "No. Your plan is built around the equipment you can actually use.",
           tr: "Hayır. Plan, gerçekten kullanabildiğin ekipmana göre hazırlanır.",
         },
+        pending: false,
       },
       {
         question: { en: "Can it work around an old injury or pain?", tr: "Eski bir sakatlık ya da ağrıyla olur mu?" },
@@ -236,6 +296,7 @@ export const MARKETING = {
           en: "Yes. Your history is part of the plan from day one. Online coaching does not replace an in-person medical assessment when one is needed.",
           tr: "Olur. Geçmişin ilk günden planın parçası. Gerektiğinde online koçluk yüz yüze tıbbi değerlendirmenin yerini tutmaz.",
         },
+        pending: false,
       },
       {
         question: { en: "What happens after the call?", tr: "Görüşmeden sonra ne oluyor?" },
@@ -243,6 +304,17 @@ export const MARKETING = {
           en: "If it feels right, Alişan sets up your account and your first month's plan. He replies on weekdays within 24 hours.",
           tr: "Uygun görürsen Alişan hesabını ve ilk ayın planını hazırlar. Hafta içi 24 saat içinde dönüş yapar.",
         },
+        pending: false,
+      },
+      {
+        question: { en: "How do I pay?", tr: "Nasıl ödeme yaparım?" },
+        answer: { en: "", tr: "" },
+        pending: true,
+      },
+      {
+        question: { en: "Can I cancel?", tr: "İptal edebilir miyim?" },
+        answer: { en: "", tr: "" },
+        pending: true,
       },
     ],
   },
@@ -251,8 +323,8 @@ export const MARKETING = {
   },
   stickyBar: {
     label: { en: "Book a free call", tr: "Ücretsiz görüşme al" },
-    text: { en: "Free 30-min call · No payment, no commitment", tr: "Ücretsiz 30 dk görüşme · Ödeme yok, taahhüt yok" },
-    cta: { en: "Book", tr: "Randevu al" },
+    text: { en: "Free 30-min call", tr: "Ücretsiz 30 dk görüşme" },
+    cta: { en: "Book", tr: "Görüşme al" },
   },
   demo: {
     metadata: {
@@ -669,9 +741,8 @@ export const MARKETING = {
     railLabel: { en: "Page sections", tr: "Sayfa bölümleri" },
     sectionLinks: [
       { id: "hero", label: { en: "Intro", tr: "Giriş" } },
-      { id: "plans", label: { en: "Plans", tr: "Planlar" } },
-      { id: "how", label: { en: "How it works", tr: "Nasıl işliyor" } },
       { id: "coach", label: { en: "Your coach", tr: "Koçun" } },
+      { id: "plans", label: { en: "Plan & free call", tr: "Plan ve ücretsiz görüşme" } },
       { id: "faq", label: { en: "Questions", tr: "Sorular" } },
     ],
   },
@@ -688,11 +759,11 @@ export const MARKETING = {
       },
     ],
     sharedFeatures: [
-      { en: "Fully personalised monthly training programme", tr: "Tamamen kişiye özel aylık antrenman programı" },
-      { en: "Professional nutrition and supplement plan", tr: "Profesyonel beslenme ve takviye planı" },
-      { en: "Direct weekday access, replies within 24 hours", tr: "Hafta içi doğrudan erişim, 24 saat içinde yanıt" },
-      { en: "Full access to the client app", tr: "Danışan uygulamasına tam erişim" },
-      { en: "Monthly progress review and programme update", tr: "Aylık ilerleme değerlendirmesi ve program güncellemesi" },
+      { en: "Personalized program, updated monthly", tr: "Sana özel program, her ay güncellenir" },
+      { en: "Exercise videos in the app", tr: "Uygulamada egzersiz videoları" },
+      { en: "Nutrition guidance", tr: "Beslenme rehberliği" },
+      { en: "Weekday messages, replies within 24 h", tr: "Hafta içi mesaj, 24 saat içinde yanıt" },
+      { en: "Monthly review", tr: "Aylık değerlendirme" },
     ],
   },
   assessment: {
@@ -725,6 +796,16 @@ export const MARKETING = {
     },
     honeypotLabel: { en: "Website", tr: "Web sitesi" },
     optional: { en: "Optional", tr: "İsteğe bağlı" },
+    // /assessment?prep=1 right after a free call was booked (lib/prep.ts):
+    // name and email come from the booking; {when} is the call, in the visitor's zone.
+    prep: {
+      contactTitle: { en: "Confirm your details", tr: "Bilgilerini kontrol et" },
+      successTitle: {
+        en: "Thanks. Alişan will read this before your call on {when}.",
+        tr: "Teşekkürler. Alişan bunu {when} görüşmenden önce okuyacak.",
+      },
+    },
+    privacyLink: { en: "How your data is handled", tr: "Verilerin nasıl kullanılıyor" },
     steps: [
       {
         short: { en: "Contact", tr: "İletişim" },
@@ -752,7 +833,7 @@ export const MARKETING = {
       },
       {
         short: { en: "Health", tr: "Sağlık" },
-        title: { en: "What should the programme respect?", tr: "Program neleri dikkate almalı?" },
+        title: { en: "What should the program respect?", tr: "Program neleri dikkate almalı?" },
         intro: {
           en: "Share only what feels relevant to planning safe, appropriate training.",
           tr: "Güvenli ve uygun bir antrenman planı için yalnızca ilgili gördüğün bilgileri paylaş.",
@@ -811,7 +892,7 @@ export const MARKETING = {
       ],
     },
     healthPrivacy: {
-      en: "This information is used only to prepare an appropriate programme and is seen only by Alişan.",
+      en: "This information is used only to prepare an appropriate program and is seen only by Alişan.",
       tr: "Bu bilgiler yalnızca uygun bir program hazırlamak için kullanılır ve sadece Alişan tarafından görülür.",
     },
     review: {
@@ -856,29 +937,83 @@ export const MARKETING = {
       homeLink: { en: "Back to the main page", tr: "Ana sayfaya dön" },
     },
   },
-  footer: {
-    blurb: {
-      en: "Personal training and physiotherapy insight for stronger, more capable movement.",
-      tr: "Daha güçlü ve yetkin hareket için kişisel antrenman ve fizyoterapi bakışı.",
+  privacy: {
+    // The page name: the title is "Privacy | Train with Alisan" (pageTitle).
+    page: { en: "Privacy", tr: "Gizlilik" },
+    description: {
+      en: "What the free-call booking and the assessment collect, why, where it is stored, who sees it, how long it is kept and how to ask for deletion.",
+      tr: "Ücretsiz görüşme ve değerlendirme formunun hangi bilgileri neden topladığı, nerede saklandığı, kimin gördüğü, ne kadar tutulduğu ve nasıl sildirebileceğin.",
     },
+    eyebrow: { en: "Privacy", tr: "Gizlilik" },
+    title: { en: "Your data, in plain words.", tr: "Verilerin, sade bir dille." },
+    intro: {
+      en: "This page covers the free-call booking and the assessment form on this site.",
+      tr: "Bu sayfa, bu sitedeki ücretsiz görüşme randevusunu ve değerlendirme formunu kapsar.",
+    },
+    sections: [
+      {
+        heading: { en: "What we collect", tr: "Ne topluyoruz" },
+        body: {
+          en: "The free-call booking asks for your name, your email and your time zone. The assessment asks for your name and email, any contact details you choose to add, and your answers about your goal, your training and any pain or health notes you share.",
+          tr: "Ücretsiz görüşme için adın, e-postan ve saat dilimin istenir. Değerlendirme formu adını ve e-postanı, eklemek istediğin diğer iletişim bilgilerini ve hedefin, antrenmanın, varsa ağrın ya da sağlığınla ilgili verdiğin cevapları ister.",
+        },
+      },
+      {
+        heading: { en: "Why", tr: "Neden" },
+        body: {
+          en: "Only to schedule your call and to prepare for it, so the call gets straight to the point. Nothing is sold or shared for advertising.",
+          tr: "Yalnızca görüşmeni planlamak ve ona hazırlanmak için, böylece görüşme doğrudan konuya girer. Hiçbir bilgi satılmaz ya da reklam için paylaşılmaz.",
+        },
+      },
+      {
+        heading: { en: "Where it is stored", tr: "Nerede saklanıyor" },
+        body: {
+          en: "In this site's database at Supabase, a hosted database service. It travels there over an encrypted connection.",
+          tr: "Bu sitenin Supabase'teki veritabanında. Supabase, barındırılan bir veritabanı hizmetidir. Bilgilerin oraya şifreli bir bağlantıyla gider.",
+        },
+      },
+      {
+        heading: { en: "Who sees it", tr: "Kim görüyor" },
+        body: {
+          en: "Alişan. The developer who maintains this site can access the database for technical support, and the services that host the site (Supabase, Vercel) store it for him. Nobody else.",
+          tr: "Alişan. Bu siteyi yöneten geliştirici teknik destek için veritabanına erişebilir; siteyi barındıran hizmetler (Supabase, Vercel) bilgileri Alişan adına saklar. Başka kimse görmez.",
+        },
+      },
+      {
+        heading: { en: "How long it is kept", tr: "Ne kadar tutuluyor" },
+        body: {
+          en: "As long as it is needed for your call and, if you start coaching, for your coaching. You can ask for it to be deleted at any time.",
+          tr: "Görüşmen için ve koçluğa başlarsan koçluğun için gerektiği sürece. İstediğin zaman silinmesini isteyebilirsin.",
+        },
+      },
+      {
+        heading: { en: "How to ask for deletion", tr: "Silinmesini nasıl istersin" },
+        // {contact} is PRIVACY_CONTACT (brand.ts); `bodyNoContact` is used while it is empty.
+        body: {
+          en: "Email {contact} and your booking and your answers are deleted.",
+          tr: "{contact} adresine e-posta gönder; randevun ve cevapların silinir.",
+        },
+        bodyNoContact: {
+          en: "Tell Alişan during your call and your booking and your answers are deleted.",
+          tr: "Görüşmende Alişan'a söyle; randevun ve cevapların silinir.",
+        },
+      },
+    ],
+  },
+  footer: {
     navLabel: { en: "Footer navigation", tr: "Alt bilgi navigasyonu" },
     links: [
-      { href: "/", label: { en: "Main page", tr: "Ana sayfa" } },
-      { href: "/#plans", label: { en: "Plans", tr: "Planlar" } },
-      { href: "/#how", label: { en: "How it works", tr: "Nasıl işliyor" } },
-      { href: "/demo", label: { en: "Demo", tr: "Demo" } },
-      { href: "/#book", label: { en: "Book a free call", tr: "Ücretsiz görüşme al" }, prominent: true },
+      { href: "/#plans", label: { en: "Plan", tr: "Plan" } },
+      { href: "/#book", label: { en: "Free call", tr: "Ücretsiz görüşme" } },
+      { href: "/login", label: { en: "Log in", tr: "Giriş" } },
+      { href: "/privacy", label: { en: "Privacy", tr: "Gizlilik" } },
     ],
-    socialTitle: { en: "Connect", tr: "Bağlantı" },
-    socialState: { en: "Channels coming soon", tr: "Kanallar yakında" },
-    socialNames: [
-      { en: "Instagram", tr: "Instagram" },
-      { en: "YouTube", tr: "YouTube" },
-      { en: "WhatsApp", tr: "WhatsApp" },
-    ],
+    socialLabel: { en: "Social media", tr: "Sosyal medya" },
+    // Shown only for the SOCIAL_LINKS (brand.ts) that have a URL.
+    socialNames: { instagram: "Instagram", youtube: "YouTube", whatsapp: "WhatsApp" },
     copyright: {
-      en: "© {year} {brand}. All rights reserved.",
-      tr: "© {year} {brand}. Tüm hakları saklıdır.",
+      en: "© {year} {brand}",
+      tr: "© {year} {brand}",
     },
     serviceNote: {
       en: "Working with clients in Türkiye and Canada, in Turkish and English.",

@@ -7,7 +7,7 @@ import { useI18n } from "@/app/i18n-provider";
 import { foldSearch } from "./editor/dose";
 
 const inputClass =
-  "w-full rounded-lg border border-border bg-surface px-3 py-2 pr-16 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15";
+  "min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 pr-16 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15";
 
 interface Group {
   key: string;

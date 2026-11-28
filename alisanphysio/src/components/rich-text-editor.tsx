@@ -421,7 +421,7 @@ export default function RichTextEditor({
               disabled={textMode}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => run(command)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-pill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-brand-tint aria-pressed:text-brand sm:h-8 sm:w-8"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-pill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-brand-tint aria-pressed:text-brand"
             >
               <Icon className="h-4 w-4" aria-hidden />
             </button>
@@ -432,7 +432,7 @@ export default function RichTextEditor({
           onMouseDown={(event) => event.preventDefault()}
           onClick={toggleMode}
           title={textMode ? t("rt.formattedViewHint") : t("rt.textViewHint")}
-          className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:min-h-8"
+          className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         >
           {textMode ? <Type className="h-3.5 w-3.5" aria-hidden /> : <Code className="h-3.5 w-3.5" aria-hidden />}
           {textMode ? t("rt.formattedView") : t("rt.textView")}

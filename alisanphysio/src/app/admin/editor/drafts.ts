@@ -10,6 +10,12 @@ export interface ExerciseDraft extends EditorExercise {
   key: string;
   /** Custom (unlinked) exercise the coach wants added to the library on save. */
   saveToLibrary: boolean;
+  /**
+   * The coaching text this row had when it entered the editor (loaded, copied
+   * or inserted), so the row knows whether a difference from the library was
+   * typed in THIS session. Never saved and not part of the dirty check.
+   */
+  baseInstructions?: string | null;
 }
 
 export interface DayDraft {
@@ -34,6 +40,7 @@ export function toExerciseDraft(e: EditorExercise): ExerciseDraft {
     media_url: e.media_url,
     library_id: e.library_id,
     saveToLibrary: false,
+    baseInstructions: e.instructions,
   };
 }
 

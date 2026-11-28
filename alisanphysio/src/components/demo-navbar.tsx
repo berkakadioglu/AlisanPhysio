@@ -142,11 +142,7 @@ export default function DemoNavbar({ lang }: { lang: Lang }) {
                       href={link.href}
                       prefetch={false}
                       onClick={() => setOpen(false)}
-                      className={`flex items-center rounded-xl px-3.5 py-3 text-base font-medium transition ${
-                        link.href === "/demo"
-                          ? "bg-brand-tint text-brand"
-                          : "text-foreground hover:bg-pill"
-                      }`}
+                      className="flex items-center rounded-xl px-3.5 py-3 text-base font-medium text-foreground transition hover:bg-pill"
                     >
                       {link.label}
                     </Link>

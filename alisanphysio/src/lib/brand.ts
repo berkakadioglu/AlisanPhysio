@@ -15,13 +15,33 @@ export const BRAND = {
  */
 export const SITE_URL = "https://www.trainwithalisan.com";
 
-/** Public pages that search engines may index (sitemap + canonical links). */
+/**
+ * Public pages that search engines may index (sitemap + canonical links).
+ * /demo is not here: it stays reachable by URL but is noindex.
+ */
 export const INDEXABLE_PATHS = [
   "/",
   "/assessment",
   "/fms",
-  "/demo",
+  "/privacy",
 ] as const;
+
+/**
+ * Social profiles shown as links in the public footer. A link with an empty
+ * URL is not rendered at all (no "coming soon" chips).
+ */
+export const SOCIAL_LINKS: { instagram: string; youtube: string; whatsapp: string } = {
+  instagram: "",
+  youtube: "",
+  whatsapp: "",
+};
+
+/**
+ * Where visitors send privacy and deletion requests (an email address). Empty
+ * until Alişan picks one: the privacy page then explains how to ask without
+ * naming an address.
+ */
+export const PRIVACY_CONTACT: string = "";
 
 /** Areas that must never be indexed (robots.txt Disallow + noindex meta). */
 export const NOINDEX_PATHS = ["/admin", "/dashboard", "/login"] as const;

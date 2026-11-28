@@ -1,12 +1,18 @@
 import StudioCredit from "@/components/studio-credit";
 import Link from "next/link";
 import type { Lang } from "@/lib/i18n";
+import { SOCIAL_LINKS } from "@/lib/brand";
 import {
   MARKETING,
   marketingTemplate,
   marketingText,
 } from "@/lib/marketing-content";
 
+/**
+ * The compact public footer: wordmark, four links, the social profiles that
+ * have a URL (SOCIAL_LINKS in lib/brand.ts; an empty one is not rendered),
+ * then one small line with the copyright, the studio credit and the service note.
+ */
 export default function MarketingFooter({
   lang,
   prefetch = true,
@@ -15,43 +21,39 @@ export default function MarketingFooter({
   prefetch?: boolean;
 }) {
   const copy = MARKETING.footer;
+  const social = (Object.keys(copy.socialNames) as (keyof typeof copy.socialNames)[])
+    .map((key) => ({ key, name: copy.socialNames[key], href: SOCIAL_LINKS[key].trim() }))
+    .filter((link) => link.href !== "");
 
   return (
     <footer className="twa-footer">
       <div className="twa-container twa-footer__grid">
-        <div>
-          <Link href="/" prefetch={prefetch} className="twa-wordmark">
-            {MARKETING.brand.name}
-          </Link>
-          <p className="twa-footer__blurb">
-            {marketingText(lang, copy.blurb)}
-          </p>
-        </div>
+        <Link href="/" prefetch={prefetch} className="twa-wordmark">
+          {MARKETING.brand.name}
+        </Link>
 
         <nav
           className="twa-footer__links"
           aria-label={marketingText(lang, copy.navLabel)}
         >
           {copy.links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              prefetch={prefetch}
-              className={"prominent" in link && link.prominent ? "is-prominent" : undefined}
-            >
+            <Link key={link.href} href={link.href} prefetch={prefetch}>
               {marketingText(lang, link.label)}
             </Link>
           ))}
         </nav>
 
-        <div className="twa-footer__social">
-          <p>{marketingText(lang, copy.socialTitle)}</p>
-          <div aria-label={marketingText(lang, copy.socialState)}>
-            {copy.socialNames.map((name) => (
-              <span key={marketingText(lang, name)}>{marketingText(lang, name)}</span>
+        {social.length > 0 && (
+          <ul className="twa-footer__social" aria-label={marketingText(lang, copy.socialLabel)}>
+            {social.map((link) => (
+              <li key={link.key}>
+                <a href={link.href} target="_blank" rel="noopener noreferrer">
+                  {link.name}
+                </a>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        )}
       </div>
       <div className="twa-container twa-footer__bottom">
         <span>

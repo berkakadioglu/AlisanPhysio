@@ -15,11 +15,13 @@ import type {
   AssessmentPlan,
 } from "@/lib/assessment";
 import type { Lang } from "@/lib/i18n";
+import { bookingWhen } from "@/lib/fms";
 import {
   MARKETING,
   marketingTemplate,
   marketingText,
 } from "@/lib/marketing-content";
+import { PREP_STORAGE_KEY, parsePrepDetails, prefillFromPrep, type PrepDetails } from "@/lib/prep";
 import { submitAssessmentRequest } from "./actions";
 
 type FieldErrors = Partial<Record<AssessmentField, string>>;
@@ -177,12 +179,36 @@ function ReviewGroup({
   );
 }
 
+/** The stored booking details for prep mode, or null (storage blocked, missing or invalid). */
+function readPrep(): PrepDetails | null {
+  try {
+    return parsePrepDetails(sessionStorage.getItem(PREP_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function clearPrep() {
+  try {
+    sessionStorage.removeItem(PREP_STORAGE_KEY);
+  } catch {
+    // Nothing stored, or storage blocked.
+  }
+}
+
 export default function AssessmentForm({
   lang,
   initialPlan,
+  prepRequested = false,
 }: {
   lang: Lang;
   initialPlan: AssessmentPlan | null;
+  /**
+   * /assessment?prep=1 (right after booking a free call): name and email come
+   * from the booking (sessionStorage "twa-prep", lib/prep.ts). Without stored
+   * details the form behaves exactly as without the flag.
+   */
+  prepRequested?: boolean;
 }) {
   const copy = MARKETING.assessment;
   const formStart = useRef(0);
@@ -203,6 +229,7 @@ export default function AssessmentForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [prep, setPrep] = useState<PrepDetails | null>(null);
 
   const text = <T extends Readonly<Record<Lang, unknown>>>(value: T) =>
     marketingText(lang, value);
@@ -212,6 +239,16 @@ export default function AssessmentForm({
   useEffect(() => {
     if (formStart.current === 0) formStart.current = Date.now();
   }, []);
+
+  // sessionStorage exists only in the browser, so prep mode starts after hydration.
+  useEffect(() => {
+    if (!prepRequested) return;
+    const stored = readPrep();
+    if (!stored) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPrep(stored);
+    setValues((current) => prefillFromPrep(current, stored));
+  }, [prepRequested]);
 
   useEffect(() => {
     if (previousStep.current !== step) {
@@ -371,6 +408,7 @@ export default function AssessmentForm({
         return;
       }
 
+      if (prep) clearPrep();
       setSuccess(true);
       requestAnimationFrame(() => {
         formShell.current?.focus();
@@ -421,19 +459,30 @@ export default function AssessmentForm({
           <CheckCircle2 aria-hidden />
         </span>
         <p className="twa-eyebrow">{text(copy.success.eyebrow)}</p>
-        <h2 id="assessment-success-heading">{text(copy.success.title)}</h2>
-        <p>{text(copy.success.body)}</p>
-        <div className="twa-assessment-success__next">
-          <h3>{text(copy.success.nextTitle)}</h3>
-          <ol>
-            {copy.success.nextSteps.map((item, index) => (
-              <li key={item.en}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                {text(item)}
-              </li>
-            ))}
-          </ol>
-        </div>
+        {prep ? (
+          // Prep answers for a booked call: the call is the next step.
+          <h2 id="assessment-success-heading">
+            {marketingTemplate(text(copy.prep.successTitle), {
+              when: bookingWhen(prep.startsAt, prep.timezone, lang, "long"),
+            })}
+          </h2>
+        ) : (
+          <>
+            <h2 id="assessment-success-heading">{text(copy.success.title)}</h2>
+            <p>{text(copy.success.body)}</p>
+            <div className="twa-assessment-success__next">
+              <h3>{text(copy.success.nextTitle)}</h3>
+              <ol>
+                {copy.success.nextSteps.map((item, index) => (
+                  <li key={item.en}>
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    {text(item)}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </>
+        )}
         <Link href="/" className="twa-button twa-button--primary">
           {text(copy.success.homeLink)}
           <ArrowRight aria-hidden />
@@ -443,6 +492,7 @@ export default function AssessmentForm({
   }
 
   const currentStep = copy.steps[step];
+  const stepTitle = prep && step === 0 ? text(copy.prep.contactTitle) : text(currentStep.title);
 
   return (
     <div ref={formShell} tabIndex={-1} className="twa-assessment-form-shell">
@@ -479,7 +529,7 @@ export default function AssessmentForm({
         <div className="twa-assessment-step" key={step}>
           <header>
             <p className="twa-eyebrow">{text(currentStep.short)}</p>
-            <h2 ref={stepHeading} tabIndex={-1}>{text(currentStep.title)}</h2>
+            <h2 ref={stepHeading} tabIndex={-1}>{stepTitle}</h2>
             <p>{text(currentStep.intro)}</p>
           </header>
 
@@ -642,7 +692,12 @@ export default function AssessmentForm({
 
               <label className="twa-assessment-consent" htmlFor={fieldId("consent")}>
                 <input id={fieldId("consent")} type="checkbox" required aria-required="true" checked={consent} onChange={(event) => { setConsent(event.target.checked); setErrors((current) => ({ ...current, consent: undefined })); }} aria-invalid={Boolean(errors.consent)} aria-describedby={errors.consent ? `${fieldId("consent")}-error` : undefined} />
-                <span>{text(copy.consent)}</span>
+                <span>
+                  {text(copy.consent)}{" "}
+                  <a href="/privacy" target="_blank" rel="noopener" className="twa-assessment-privacy-link">
+                    {text(copy.privacyLink)}
+                  </a>
+                </span>
               </label>
               <ErrorText field="consent" error={errors.consent} />
             </div>

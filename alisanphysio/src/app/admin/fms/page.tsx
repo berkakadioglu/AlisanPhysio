@@ -2,6 +2,7 @@ import { requireStaff } from "@/lib/admin-auth";
 import { getLang } from "@/lib/i18n-server";
 import { FMS_SETTINGS_COLUMNS } from "@/lib/fms-data";
 import { FMS_STATUSES, type FmsBooking, type FmsSettings, type FmsStatus } from "@/lib/fms";
+import { PREP_WINDOW_BEFORE_MS, findPrepRequest } from "@/lib/prep";
 import AdminHeader from "@/app/admin/admin-header";
 import FmsManager from "./fms-manager";
 export default async function FmsAdminPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
@@ -18,11 +19,36 @@ export default async function FmsAdminPage({ searchParams }: { searchParams: Pro
       if (!data || data.length < 1000) return rows;
     }
   }
+  /**
+   * Assessment requests that could hold a booking's prep answers (matched by
+   * email + time in lib/prep.ts; there is no schema link). Staff session and
+   * RLS as everywhere; when they cannot be read the chips simply don't show.
+   */
+  async function loadPrepRequests(rows: FmsBooking[]) {
+    if (rows.length === 0) return [];
+    const opens = Math.min(...rows.map((b) => Date.parse(b.created_at))) - PREP_WINDOW_BEFORE_MS;
+    const closes = Math.max(...rows.map((b) => Date.parse(b.starts_at)));
+    if (!Number.isFinite(opens) || !Number.isFinite(closes)) return [];
+    const found: { id: string; email: string; created_at: string }[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase.from("assessment_requests").select("id, email, created_at")
+        .gte("created_at", new Date(opens).toISOString()).lte("created_at", new Date(closes).toISOString())
+        .order("created_at").range(offset, offset + 999).returns<{ id: string; email: string; created_at: string }[]>();
+      if (error) {
+        console.error("FMS prep requests", error);
+        return [];
+      }
+      found.push(...data ?? []);
+      if (!data || data.length < 1000) return found;
+    }
+  }
   const [bookings, settings] = await Promise.all([
     loadBookings(),
     supabase.from("coach_settings").select(FMS_SETTINGS_COLUMNS).eq("singleton", true).single<FmsSettings>(),
   ]);
   if (settings.error || !settings.data) throw new Error("FMS data unavailable");
+  const prepRequests = await loadPrepRequests(bookings);
+  const prepRequestIds = Object.fromEntries(bookings.map((b) => [b.id, findPrepRequest(b, prepRequests)?.id ?? null]));
   const now = new Date().getTime();
   const sorted = [...bookings].sort((a, b) => {
     const at = Date.parse(a.starts_at), bt = Date.parse(b.starts_at);
@@ -30,6 +56,6 @@ export default async function FmsAdminPage({ searchParams }: { searchParams: Pro
     return at >= now ? at - bt : bt - at;
   });
   return <div className="min-h-screen"><AdminHeader container="max-w-6xl" /><main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
-    <FmsManager key={status} lang={lang} bookings={sorted} settings={settings.data} status={status} />
+    <FmsManager key={status} lang={lang} bookings={sorted} settings={settings.data} status={status} prepRequestIds={prepRequestIds} />
   </main></div>;
 }

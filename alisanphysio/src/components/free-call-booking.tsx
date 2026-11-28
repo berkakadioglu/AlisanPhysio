@@ -1,13 +1,25 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import type { Lang } from "@/lib/i18n";
 import { fmsCopy } from "@/lib/fms-copy";
-import { fmsCalendar, type FmsConfirmation, type FmsSlot } from "@/lib/fms";
+import {
+  bookingTimeLabel,
+  bookingWhen,
+  fmsCalendar,
+  googleCalendarUrl,
+  type FmsConfirmation,
+  type FmsSlot,
+} from "@/lib/fms";
+import { PREP_STORAGE_KEY, serializePrepDetails } from "@/lib/prep";
 import { detectBrowserTimeZone, formatZonedDateTime, isValidTimeZone } from "@/lib/scheduling";
 import { bookFms, getFmsSlots } from "@/app/(marketing)/fms/actions";
+import PrepSheet from "@/components/prep-sheet";
 
 const COACH_ZONE = "Europe/Istanbul";
+/** The assessment in prep mode; the booking's details travel in sessionStorage, never in the URL. */
+const PREP_HREF = "/assessment?prep=1";
 const LIKELY_ZONES: [string, string][] = [
   ["Toronto", "America/Toronto"],
   ["Vancouver", "America/Vancouver"],
@@ -31,9 +43,11 @@ type Status = "loading" | "ready" | "error";
 
 /**
  * The free 30-minute call, booked in place: time zone, day chips, a grid of
- * times, then name + email. One component for the home page (#book) and the
- * standalone /fms page, on the same server actions (validation, honeypot,
- * minimum fill time and slot re-check all live there and in lib/fms).
+ * times (12-hour in English, 24-hour in Turkish), then name + email. One
+ * component for the home page (#book) and the standalone /fms page, on the
+ * same server actions (validation, honeypot, minimum fill time and slot
+ * re-check all live there and in lib/fms). A successful booking opens the
+ * prep sheet ("Help Alişan prepare?", components/prep-sheet.tsx).
  */
 export default function FreeCallBooking({
   lang,
@@ -60,6 +74,7 @@ export default function FreeCallBooking({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<FmsConfirmation | null>(null);
+  const [prepOpen, setPrepOpen] = useState(false);
   const started = useRef(0);
   const nameRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
@@ -117,9 +132,10 @@ export default function FreeCallBooking({
     }
   }, [selected]);
 
+  // The success heading takes focus once the prep sheet is not (or no longer) open.
   useEffect(() => {
-    if (confirmation) doneRef.current?.focus();
-  }, [confirmation]);
+    if (confirmation && !prepOpen) doneRef.current?.focus();
+  }, [confirmation, prepOpen]);
 
   function openZone() {
     setZoneOpen((open) => !open);
@@ -160,6 +176,7 @@ export default function FreeCallBooking({
       });
       if (result.ok) {
         setConfirmation(result.booking);
+        setPrepOpen(true);
       } else {
         setError(result.error);
         if (result.taken) {
@@ -186,25 +203,67 @@ export default function FreeCallBooking({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  /** Before "Answer now" navigates: the booking's details for the assessment's prefill. */
+  function storePrep() {
+    if (!confirmation) return;
+    try {
+      sessionStorage.setItem(
+        PREP_STORAGE_KEY,
+        serializePrepDetails({
+          name: name.trim(),
+          email: email.trim(),
+          startsAt: confirmation.starts_at,
+          timezone: confirmation.visitor_timezone,
+        }),
+      );
+    } catch {
+      // Storage blocked (private mode, quota): the assessment simply starts empty.
+    }
+  }
+
   const Title = variant === "page" ? "h1" : "h3";
-  const when = (slot: { startsAt: string } | { starts_at: string }, timeZone: string) =>
-    formatZonedDateTime("startsAt" in slot ? slot.startsAt : slot.starts_at, timeZone, lang);
 
   if (confirmation) {
-    const local = when(confirmation, confirmation.visitor_timezone);
+    const doneWhen = bookingWhen(confirmation.starts_at, confirmation.visitor_timezone, lang);
     return (
       <div className={`twa-book twa-book--${variant}`} aria-live="polite">
         <Title ref={doneRef} tabIndex={-1} className="twa-book__title">
           {c.booked}
         </Title>
         <p className="twa-book__done-when">
-          {local.label}
+          {doneWhen}
           <span> · {zoneCity(confirmation.visitor_timezone)}</span>
         </p>
         <p className="twa-book__note">{c.whatNext}</p>
-        <button type="button" onClick={download} className="twa-button twa-button--secondary twa-book__calendar">
-          {c.calendar}
-        </button>
+        <div className="twa-book__calendar">
+          <a
+            href={googleCalendarUrl(confirmation, lang)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="twa-button twa-button--secondary"
+          >
+            {c.googleCalendar}
+            <span className="sr-only">{` ${c.newTab}`}</span>
+          </a>
+          <button type="button" onClick={download} className="twa-book__link">
+            {c.otherCalendar}
+          </button>
+        </div>
+        <Link href={PREP_HREF} onClick={storePrep} className="twa-book__link twa-book__prep-link">
+          {c.prepAgain}
+        </Link>
+        {prepOpen && (
+          <PrepSheet
+            booked={c.prep.booked.replace("{when}", doneWhen)}
+            title={c.prep.title}
+            body={c.prep.body}
+            answer={c.prep.answer}
+            later={c.prep.later}
+            href={PREP_HREF}
+            onAnswer={storePrep}
+            onClose={() => setPrepOpen(false)}
+          />
+        )}
       </div>
     );
   }
@@ -212,7 +271,6 @@ export default function FreeCallBooking({
   const zoneSelectId = `${uid}-zone`;
   const daysLabelId = `${uid}-days`;
   const timesLabelId = `${uid}-times`;
-  const coachTime = selected && zone !== COACH_ZONE ? when(selected, COACH_ZONE) : null;
 
   return (
     <div className={`twa-book twa-book--${variant}`} aria-busy={status === "loading" || pending}>
@@ -310,7 +368,7 @@ export default function FreeCallBooking({
                 onClick={() => pickTime(slot)}
                 className="twa-book__time"
               >
-                {when(slot, zone).timeLabel}
+                {bookingTimeLabel(slot.startsAt, zone, lang)}
               </button>
             ))}
           </div>
@@ -323,13 +381,10 @@ export default function FreeCallBooking({
             <div>
               <p className="twa-book__label">{c.selected}</p>
               <p className="twa-book__picked-when">
-                {when(selected, zone).label}
+                {bookingWhen(selected.startsAt, zone, lang)}
                 <span> · {zoneCity(zone)}</span>
               </p>
-              <p className="twa-book__note">
-                {c.length.replace("{min}", String(selected.durationMin))}
-                {coachTime && ` · ${c.alisanTime}: ${coachTime.timeLabel}`}
-              </p>
+              <p className="twa-book__note">{c.length.replace("{min}", String(selected.durationMin))}</p>
             </div>
             <button type="button" onClick={changeTime} className="twa-book__link">
               {c.changeTime}
@@ -351,7 +406,14 @@ export default function FreeCallBooking({
           </div>
           <label className="twa-book__consent">
             <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>{c.consent}</span>
+            <span>
+              {c.consent}{" "}
+              {/* A new tab, so the picked time and typed details stay here. */}
+              <a href="/privacy" target="_blank" rel="noopener" className="twa-book__privacy">
+                {c.privacy}
+                <span className="sr-only">{` ${c.newTab}`}</span>
+              </a>
+            </span>
           </label>
           <button type="submit" disabled={pending} className="twa-button twa-button--primary twa-book__submit">
             {pending ? c.confirming : c.confirm}

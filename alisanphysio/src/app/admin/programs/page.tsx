@@ -25,9 +25,13 @@ export async function generateMetadata({ searchParams }: {
 
 /** Programmes | Saved days. Links (not ARIA tabs): each tab is its own URL. */
 function ProgramsTabs({ lang, savedDays, clientId }: { lang: Lang; savedDays: boolean; clientId?: string }) {
+  // Choosing a catalogue programme FOR a client: the Saved days tab would drop
+  // that context, so it is not offered (saved days are on the new-programme page).
   const tabs = [
     { href: `/admin/programs${clientId ? `?client=${clientId}` : ""}`, label: t(lang, "sd.tabProgrammes"), Icon: BookOpen, active: !savedDays },
-    { href: `/admin/programs?tab=${SAVED_DAYS_TAB}`, label: t(lang, "sd.tabSavedDays"), Icon: CalendarDays, active: savedDays },
+    ...(!clientId
+      ? [{ href: `/admin/programs?tab=${SAVED_DAYS_TAB}`, label: t(lang, "sd.tabSavedDays"), Icon: CalendarDays, active: savedDays }]
+      : []),
   ];
   return (
     <nav aria-label={t(lang, "sd.tabsLabel")} className="mb-8 border-b border-border">

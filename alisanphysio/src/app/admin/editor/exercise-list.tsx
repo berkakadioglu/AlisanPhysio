@@ -1,23 +1,25 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ExerciseCategory, LibraryExercise } from "@/lib/types";
 import type { Lang } from "@/lib/i18n";
-import { hasLibraryDiff, libraryDiff, type LibrarySyncValues } from "@/lib/library-sync";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import {
   addExerciseToLibrary,
+  libraryExerciseUsage,
   removeAddedLibraryExercise,
   restoreLibraryExercise,
+  saveLibraryText,
+  undoLibraryText,
+  updateLibraryFromExercise,
 } from "../library-actions";
 import type { ExerciseDraft } from "./drafts";
 import { duplicateFlags, mergeOrder, moveItem, restoreRemoved } from "./dose";
 import { useSortable } from "./sortable";
-import ExerciseRow, { type VideoAudience } from "./exercise-row";
+import ExerciseRow, { type LibraryOps, type RowScope } from "./exercise-row";
 import AddExerciseSearch from "./add-exercise-search";
-import LibrarySyncDialog from "./library-sync-dialog";
 
 /** Row key → play nonce (see ExerciseRow `playNonce`); absent = collapsed. */
 type OpenRows = Record<string, number>;
@@ -68,7 +70,7 @@ export default function ExerciseList({
   categories,
   contentLang,
   resetKey,
-  audience = "generic",
+  scope = "programme",
 }: {
   exercises: ExerciseDraft[];
   onChange: (next: ExerciseDraft[]) => void;
@@ -78,10 +80,8 @@ export default function ExerciseList({
   contentLang: Lang;
   /** The selected day's key; open rows reset when it changes. */
   resetKey: string;
-  /** Who a per-exercise video override is for: "client" in a client's
-   *  programme ("…for this client"), "generic" in catalogue programmes and
-   *  saved days ("…for this exercise"). Defaults to the neutral wording. */
-  audience?: VideoAudience;
+  /** Which editor this is ("…for this client" / "this programme" / "this saved day"). */
+  scope?: RowScope;
 }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -98,17 +98,6 @@ export default function ExerciseList({
     [effectiveLibrary],
   );
 
-  // The row whose "Update library exercise" dialog is open. It shows only while
-  // that row still differs from its entry, so the key is dropped once it doesn't.
-  const [syncKey, setSyncKey] = useState<string | null>(null);
-  const syncRow = syncKey === null ? undefined : exercises.find((e) => e.key === syncKey);
-  const syncEntry = syncRow?.library_id ? libraryById.get(syncRow.library_id) : undefined;
-  const syncDiff = syncRow && syncEntry ? libraryDiff(syncRow, syncEntry) : null;
-  const sync =
-    syncRow && syncEntry && syncDiff && hasLibraryDiff(syncDiff)
-      ? { row: syncRow, entry: syncEntry, diff: syncDiff }
-      : null;
-  if (syncKey !== null && !sync) setSyncKey(null);
   const [addingKey, setAddingKey] = useState<string | null>(null);
 
   const duplicates = duplicateFlags(exercises);
@@ -231,27 +220,98 @@ export default function ExerciseList({
     setOverlay((o) => ({ ...o, patched: { ...o.patched, [id]: { ...o.patched[id], ...values } } }));
   }
 
-  /** After an update from a row: the entry shows the new values; Undo puts the old ones back. */
-  function libraryUpdated(entry: LibraryExercise, previous: LibrarySyncValues, next: LibrarySyncValues) {
-    patchEntry(entry.id, next);
-    toast(t("lib.sync.updatedToast", { name: entry.name }), {
-      action: { label: t("ed.undo"), onClick: () => void undoLibraryUpdate(entry, previous) },
-    });
-    router.refresh();
-  }
+  /**
+   * The library writes a row makes right away (a pasted video, "Save to
+   * library" for its cues, and their Undos). Each one patches the overlay so
+   * every row of this editor shows the change before router.refresh lands.
+   */
+  const libraryOps = useMemo<LibraryOps>(
+    () => ({
+      async setVideo(entry, url) {
+        try {
+          const res = await updateLibraryFromExercise({ id: entry.id, videoUrl: url });
+          if (!res.ok) return { ok: false, error: res.error };
+          patchEntry(entry.id, res.next);
+          router.refresh();
+          return { ok: true, previous: res.previous.youtube_url ?? null };
+        } catch {
+          return { ok: false, error: t("ed.video.libraryError") };
+        }
+      },
+      async restoreVideo(entry, previous) {
+        try {
+          const res = await restoreLibraryExercise({ id: entry.id, values: { youtube_url: previous } });
+          if (!res.ok) {
+            toast.error(res.error);
+            return false;
+          }
+          patchEntry(entry.id, { youtube_url: previous });
+          router.refresh();
+          return true;
+        } catch {
+          toast.error(t("lib.sync.undoError"));
+          return false;
+        }
+      },
+      async usage(entry) {
+        try {
+          const res = await libraryExerciseUsage({ id: entry.id });
+          return res.ok ? { programmes: res.programmes, savedDays: res.savedDays } : null;
+        } catch {
+          return null;
+        }
+      },
+      async saveText(entry, text) {
+        try {
+          const res = await saveLibraryText({ id: entry.id, text });
+          if (!res.ok) return res;
+          patchEntry(entry.id, { default_instructions: res.next });
+          router.refresh();
+          return res;
+        } catch {
+          return { ok: false, error: t("lib.sync.updateError") };
+        }
+      },
+      async undoText(entry, saved) {
+        try {
+          const res = await undoLibraryText({ id: entry.id, previous: saved.previous, text: saved.next, rows: saved.rows });
+          if (!res.ok) {
+            toast.error(res.error);
+            return false;
+          }
+          patchEntry(entry.id, { default_instructions: saved.previous });
+          toast(t("ed.text.undone"));
+          router.refresh();
+          return true;
+        } catch {
+          toast.error(t("lib.sync.undoError"));
+          return false;
+        }
+      },
+    }),
+    // patchEntry only calls setOverlay; router / toast / t are stable for this editor.
+    [router, toast, t],
+  );
 
-  async function undoLibraryUpdate(entry: LibraryExercise, previous: LibrarySyncValues) {
-    try {
-      const res = await restoreLibraryExercise({ id: entry.id, values: previous });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      patchEntry(entry.id, previous);
-      toast(t("lib.sync.restoredToast", { name: entry.name }));
-      router.refresh();
-    } catch {
-      toast.error(t("lib.sync.undoError"));
+  // Cmd/Ctrl+Enter: the row to open next and the field to put the caret in.
+  const [autoFocus, setAutoFocus] = useState<{ key: string; field: "name" | "reps" } | null>(null);
+  const clearAutoFocus = useCallback(() => setAutoFocus(null), []);
+  const addSearchRef = useRef<HTMLDivElement>(null);
+
+  function openNext(index: number) {
+    const current = exercises[index];
+    const next = exercises[index + 1];
+    setOpen((rows) => {
+      const out = { ...rows };
+      if (current) delete out[current.key];
+      if (next && !(next.key in out)) out[next.key] = 0;
+      return out;
+    });
+    if (next) {
+      setAutoFocus({ key: next.key, field: next.name.trim() ? "reps" : "name" });
+    } else {
+      // The last exercise: carry on in "Add exercise".
+      requestAnimationFrame(() => addSearchRef.current?.querySelector<HTMLInputElement>("input")?.focus());
     }
   }
 
@@ -336,7 +396,7 @@ export default function ExerciseList({
                   library={effectiveLibrary}
                   categories={categories}
                   contentLang={contentLang}
-                  audience={audience}
+                  scope={scope}
                   reorderHintId={hintId}
                   dragging={draggingKey === exercise.key}
                   sorting={active}
@@ -348,7 +408,10 @@ export default function ExerciseList({
                   onPlay={() => play(exercise.key)}
                   onMove={(direction) => move(index, index + direction)}
                   onRemove={() => remove(index)}
-                  onUpdateLibrary={() => setSyncKey(exercise.key)}
+                  onNext={() => openNext(index)}
+                  libraryOps={libraryOps}
+                  autoFocusField={autoFocus?.key === exercise.key ? autoFocus.field : null}
+                  onAutoFocused={clearAutoFocus}
                   onAddToLibrary={() => void addToLibrary(exercise)}
                   addingToLibrary={addingKey === exercise.key}
                 />
@@ -368,29 +431,20 @@ export default function ExerciseList({
           </p>
         )}
 
-        <AddExerciseSearch
-          library={effectiveLibrary}
-          categories={categories}
-          inDayIds={inDayIds}
-          onAdd={add}
-        />
+        <div ref={addSearchRef}>
+          <AddExerciseSearch
+            library={effectiveLibrary}
+            categories={categories}
+            inDayIds={inDayIds}
+            onAdd={add}
+          />
+        </div>
 
         <p aria-live="polite" aria-atomic="true" className="sr-only">
           {announcement}
         </p>
       </div>
 
-      {/* Outside the @container box: its layout containment would pin the fixed modal to the list. */}
-      {sync && (
-        <LibrarySyncDialog
-          key={sync.row.key}
-          entry={sync.entry}
-          row={sync.row}
-          diff={sync.diff}
-          onClose={() => setSyncKey(null)}
-          onUpdated={(previous, next) => libraryUpdated(sync.entry, previous, next)}
-        />
-      )}
     </>
   );
 }
