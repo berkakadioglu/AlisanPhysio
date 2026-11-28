@@ -612,7 +612,7 @@ const en: Dict = {
   "newClient.fullName": "Full name",
   "newClient.username": "Username / email",
   "newClient.usernameHint":
-    "Can be a real email, or a fake-but-valid one like name@alisanphysio.local — no inbox needed.",
+    "Can be a real email, or a fake-but-valid one like name@trainwithalisan.local — no inbox needed.",
   "newClient.initialPassword": "Initial password",
   "newClient.passwordHint": "At least 8 characters.",
   "newClient.create": "Create client",
@@ -623,7 +623,7 @@ const en: Dict = {
   "manage.subtitle": "Edit this client's name and login.",
   "manage.fullName": "Full name",
   "manage.email": "Email / username",
-  "manage.emailHint": "Can be a fake-but-valid address (name@alisanphysio.local).",
+  "manage.emailHint": "Can be a fake-but-valid address (name@trainwithalisan.local).",
   "manage.save": "Save changes",
 
   // Modal — reset password
@@ -856,10 +856,6 @@ const en: Dict = {
   // View as user
   "admin.viewAsUser": "View as client",
 
-  // Whatsapp
-  "wa.aria": "Chat on WhatsApp",
-  "wa.title": "WhatsApp — coming soon",
-
   // Action errors
   "err.enterName": "Please enter the client's name.",
   "err.enterEmail": "Please enter a username / email.",
@@ -1070,6 +1066,8 @@ const en: Dict = {
   "export.open": "Open",
   "pdf.program": "Training Program",
   "pdf.tagline": "Personal training & physiotherapy",
+  // File-name label for the phone-sized PDF: "… (Phone).pdf"
+  "pdf.file.phone": "Phone",
 
   // Availability — nav + staff area
   "nav.availability": "Availability",
@@ -1897,7 +1895,7 @@ const tr: Dict = {
   "newClient.fullName": "Ad soyad",
   "newClient.username": "Kullanıcı adı / e-posta",
   "newClient.usernameHint":
-    "Gerçek bir e-posta ya da name@alisanphysio.local gibi geçerli-ama-sahte bir adres olabilir — gelen kutusu gerekmez.",
+    "Gerçek bir e-posta ya da name@trainwithalisan.local gibi geçerli-ama-sahte bir adres olabilir — gelen kutusu gerekmez.",
   "newClient.initialPassword": "İlk şifre",
   "newClient.passwordHint": "En az 8 karakter.",
   "newClient.create": "Danışan oluştur",
@@ -1909,7 +1907,7 @@ const tr: Dict = {
   "manage.fullName": "Ad soyad",
   "manage.email": "E-posta / kullanıcı adı",
   "manage.emailHint":
-    "name@alisanphysio.local gibi geçerli-ama-sahte bir adres olabilir.",
+    "name@trainwithalisan.local gibi geçerli-ama-sahte bir adres olabilir.",
   "manage.save": "Değişiklikleri kaydet",
 
   // Modal — reset password
@@ -2142,10 +2140,6 @@ const tr: Dict = {
   // View as user
   "admin.viewAsUser": "Danışan gözüyle gör",
 
-  // Whatsapp
-  "wa.aria": "WhatsApp'tan yaz",
-  "wa.title": "WhatsApp — yakında",
-
   // Action errors
   "err.enterName": "Lütfen danışanın adını girin.",
   "err.enterEmail": "Lütfen bir kullanıcı adı / e-posta girin.",
@@ -2358,6 +2352,7 @@ const tr: Dict = {
   "export.open": "Aç",
   "pdf.program": "Antrenman Programı",
   "pdf.tagline": "Kişisel antrenman & fizyoterapi",
+  "pdf.file.phone": "Telefon",
 
   // Availability — nav + staff area
   "nav.availability": "Uygunluk",

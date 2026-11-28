@@ -102,7 +102,7 @@ export default async function AdminRequestsPage({
             aria-current={!activeStatus ? "page" : undefined}
             className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
               !activeStatus
-                ? "bg-brand-solid text-white shadow-sm"
+                ? "bg-brand-solid text-brand-solid-fg shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -115,7 +115,7 @@ export default async function AdminRequestsPage({
               aria-current={activeStatus === status ? "page" : undefined}
               className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                 activeStatus === status
-                  ? "bg-brand-solid text-white shadow-sm"
+                  ? "bg-brand-solid text-brand-solid-fg shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

@@ -7,7 +7,7 @@ import { fmsCalendar, type FmsSlot, type FmsConfirmation } from "@/lib/fms";
 import { bookFms, getFmsSlots } from "./actions";
 
 const input = "w-full min-w-0 rounded-xl border border-border bg-surface px-3 py-3 text-foreground";
-const button = "inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-solid px-5 py-3 text-sm font-semibold text-white disabled:opacity-50";
+const button = "inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-solid px-5 py-3 text-sm font-semibold text-brand-solid-fg disabled:opacity-50";
 const alternatives = [["Toronto", "America/Toronto"], ["Vancouver", "America/Vancouver"], ["Montreal", "America/Montreal"], ["Istanbul", "Europe/Istanbul"], ["London", "Europe/London"], ["New York", "America/New_York"]];
 
 export default function FmsForm({ lang }: { lang: Lang }) {

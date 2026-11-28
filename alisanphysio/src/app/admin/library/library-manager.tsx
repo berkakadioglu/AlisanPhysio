@@ -94,7 +94,7 @@ export default function LibraryManager({
         <button
           type="button"
           onClick={() => setEditing("new")}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover"
         >
           <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden />
           {t("lib.newExercise")}
@@ -416,7 +416,7 @@ function RenameRow({
         onClick={onSubmit}
         disabled={pending}
         aria-label={t("cat.save")}
-        className="flex h-7 w-7 flex-none items-center justify-center rounded-lg bg-brand-solid text-white transition hover:bg-brand-solid-hover disabled:opacity-60"
+        className="flex h-7 w-7 flex-none items-center justify-center rounded-lg bg-brand-solid text-brand-solid-fg transition hover:bg-brand-solid-hover disabled:opacity-60"
       >
         <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
       </button>
@@ -710,7 +710,7 @@ function ExerciseModal({
                       onClick={() => toggleCat(c.id)}
                       className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                         on
-                          ? "border-transparent bg-brand-solid text-white"
+                          ? "border-transparent bg-brand-solid text-brand-solid-fg"
                           : "border-border bg-surface text-muted-foreground hover:border-brand/40 hover:text-foreground"
                       }`}
                     >
@@ -772,7 +772,7 @@ function ExerciseModal({
               type="button"
               onClick={save}
               disabled={pending}
-              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pending ? t("common.saving") : t("common.save")}
             </button>

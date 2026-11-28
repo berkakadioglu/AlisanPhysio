@@ -89,8 +89,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={t.id}
               role={isError ? "alert" : "status"}
               data-variant={t.variant}
-              className={`animate-toast-in pointer-events-auto flex items-start gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-white shadow-lift ${
-                isError ? "bg-danger-solid" : "bg-brand-solid"
+              className={`animate-toast-in pointer-events-auto flex items-start gap-2 rounded-xl px-4 py-2.5 text-sm font-medium shadow-lift ${
+                isError
+                  ? "bg-danger-solid text-white"
+                  : "bg-brand-solid text-brand-solid-fg"
               }`}
             >
               <svg
@@ -120,7 +122,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     dismiss(t.id);
                     t.action?.onClick();
                   }}
-                  className="-my-1 ml-1 flex-none rounded-lg px-2 py-1 text-sm font-bold underline decoration-white/60 underline-offset-2 transition hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="-my-1 ml-1 flex-none rounded-lg px-2 py-1 text-sm font-bold underline decoration-current/60 underline-offset-2 transition hover:bg-current/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-current/70"
                 >
                   {t.action.label}
                 </button>

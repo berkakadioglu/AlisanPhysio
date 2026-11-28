@@ -14,6 +14,7 @@ process.chdir(path.join(__dirname, ".."));
 const { attachThumbnails, exportProgramPdf, groupIntoDays, imageDataUri } = require("../src/lib/pdf/build.ts");
 const { renderProgramPdf } = require("../src/lib/pdf/program-pdf.tsx");
 const { normalizePdfText, pdfSafe } = require("../src/lib/pdf/pdf-text.ts");
+const protocol = require("../src/lib/pdf-export-protocol.ts");
 const { t } = require("../src/lib/i18n.ts");
 
 // An original 480×360 JPEG made for this test (no YouTube asset, no network).
@@ -436,6 +437,14 @@ test("editor export: an absurdly long title and client name are capped and the c
   assert.equal(huge.status, 200);
   const buf = Buffer.from(await huge.arrayBuffer());
   assert.equal(pageCount(buf), shortPages, "the cover did not spill onto extra pages");
-  // The filename is derived from the capped title and stays short.
-  assert.match(huge.headers.get("content-disposition"), /filename="alisanphysio-shoulder-rehabilitation-programme-[a-z-]*-en\.pdf"/);
+  // A client month is named after the first word of the (huge) name and the month.
+  assert.match(huge.headers.get("content-disposition"), /^attachment; filename="train-with-alisan_test_october-2026\.pdf"; /);
+
+  // A catalogue programme (no month) is named after its title, capped so the name stays short.
+  const catalogue = await post({ monthStart: null, clientName: null, title: `${"Shoulder rehabilitation programme ".repeat(80)}${"W".repeat(2000)}` });
+  assert.equal(catalogue.status, 200);
+  const header = catalogue.headers.get("content-disposition");
+  assert.match(header, /filename="train-with-alisan_shoulder-rehabilitation-programme-[a-z-]*_en\.pdf"/);
+  assert.ok(header.length < 600, `short header (${header.length})`);
+  assert.match(protocol.filenameFromDisposition(header), /^Train with Alisan - Shoulder rehabilitation programme .* \(EN\)\.pdf$/);
 });

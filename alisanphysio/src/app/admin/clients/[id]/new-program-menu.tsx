@@ -33,7 +33,7 @@ export default function NewProgramMenu({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover"
       >
         <span aria-hidden className="text-base leading-none">
           +
@@ -117,7 +117,7 @@ function CopyModal({
             <p className="text-sm text-subtle-foreground">{t("copy.empty")}</p>
             <Link
               href={base}
-              className="mt-3 inline-block rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover"
+              className="mt-3 inline-block rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover"
             >
               {t("copy.startInstead")}
             </Link>

@@ -2,7 +2,7 @@ import type { AssessmentStatus } from "@/lib/assessment";
 import { t, type Lang } from "@/lib/i18n";
 
 const STATUS_STYLE: Record<AssessmentStatus, string> = {
-  new: "bg-brand-solid text-white",
+  new: "bg-brand-solid text-brand-solid-fg",
   contacted: "bg-brand-tint text-brand",
   accepted: "bg-brand-tint text-brand",
   declined: "bg-pill text-muted-foreground",

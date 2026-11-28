@@ -161,10 +161,18 @@ test("staff view routes are read-only: no dashboard links, actions, forms or cli
     assert.doesNotMatch(src, /href=\{?\s*["'`]\/dashboard/, `${name} links to /dashboard`);
     assert.doesNotMatch(src, /from\s+["'][^"']*actions["']/, `${name} imports an actions module`);
     assert.doesNotMatch(src, /["']use server["']/, `${name} declares server actions`);
-    for (const forbidden of ["<form", "NotificationBell", "WhatsAppButton", "generateSystemNotifications", "AppHeader"]) {
+    for (const forbidden of ["<form", "NotificationBell", "generateSystemNotifications", "AppHeader"]) {
       assert.equal(src.includes(forbidden), false, `${name} contains ${forbidden}`);
     }
   }
+});
+
+test("the floating WhatsApp button is gone from the client dashboard", () => {
+  assert.equal(fs.existsSync(path.join(SRC, "app/dashboard/whatsapp-button.tsx")), false);
+  const layout = read(path.join(SRC, "app/dashboard/layout.tsx"));
+  assert.doesNotMatch(layout, /WhatsApp/i, "dashboard layout still mentions WhatsApp");
+  const i18n = read(path.join(SRC, "lib/i18n.ts"));
+  assert.doesNotMatch(i18n, /"wa\.(aria|title)"/, "unused wa.* keys are still in i18n.ts");
 });
 
 test("every ReviewAction in the shared dashboard content sits behind readOnly", () => {

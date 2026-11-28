@@ -146,7 +146,7 @@ export default function MobileNav({
                 <Link
                   href={homeHref}
                   onClick={() => setOpen(false)}
-                  className="font-display text-lg font-extrabold tracking-tight text-brand"
+                  className="font-display text-lg font-extrabold tracking-tight text-foreground"
                 >
                   {brandName ?? BRAND.name}
                 </Link>
@@ -176,7 +176,7 @@ export default function MobileNav({
                     >
                       <span className="min-w-0 flex-1">{l.label}</span>
                       {typeof l.badge === "number" && l.badge > 0 && (
-                        <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-white">
+                        <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-brand-solid-fg">
                           {l.badge > 99 ? "99+" : l.badge}
                         </span>
                       )}
@@ -202,7 +202,7 @@ export default function MobileNav({
                             >
                               <span className="min-w-0 flex-1">{l.label}</span>
                               {typeof l.badge === "number" && l.badge > 0 && (
-                                <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-white">
+                                <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-brand-solid-fg">
                                   {l.badge > 99 ? "99+" : l.badge}
                                 </span>
                               )}
@@ -236,7 +236,7 @@ export default function MobileNav({
                 <Link
                   href={cta.href}
                   onClick={() => setOpen(false)}
-                  className="mt-2 flex w-full items-center justify-center rounded-xl bg-brand-solid px-3.5 py-3 text-base font-semibold text-white transition hover:bg-brand-solid-hover"
+                  className="mt-2 flex w-full items-center justify-center rounded-xl bg-brand-solid px-3.5 py-3 text-base font-semibold text-brand-solid-fg transition hover:bg-brand-solid-hover"
                 >
                   {cta.label}
                 </Link>

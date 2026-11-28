@@ -97,7 +97,7 @@ export default function FoodLibraryManager({ foods }: { foods: FoodLibrary[] }) 
         <button
           type="button"
           onClick={() => setEditing("new")}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover"
         >
           <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden />
           {t("food.newFood")}
@@ -558,7 +558,7 @@ function FoodModal({
               type="button"
               onClick={save}
               disabled={pending}
-              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pending ? t("common.saving") : t("common.save")}
             </button>

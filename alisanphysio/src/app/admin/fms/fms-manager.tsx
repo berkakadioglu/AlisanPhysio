@@ -7,7 +7,7 @@ import { formatZonedDateTime } from "@/lib/scheduling";
 import { FMS_STATUSES, validFmsSettings, type FmsBooking, type FmsSettings, type FmsSettingsInput, type FmsStatus } from "@/lib/fms";
 import { updateFmsBooking, updateFmsSettings } from "./actions";
 const input = "w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground";
-const button = "min-h-11 rounded-xl bg-brand-solid px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
+const button = "min-h-11 rounded-xl bg-brand-solid px-4 py-2 text-sm font-semibold text-brand-solid-fg disabled:opacity-50";
 const statusLabel = (c: ReturnType<typeof fmsCopy>, s: FmsStatus) => s === "booked" ? c.bookedStatus : c[s];
 
 export default function FmsManager({ lang, bookings, settings, status }: { lang: Lang; bookings: FmsBooking[]; settings: FmsSettings; status: FmsStatus | "all" }) {

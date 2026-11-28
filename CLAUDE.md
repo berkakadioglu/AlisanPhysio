@@ -87,8 +87,12 @@ subdirectory — run all commands from there.
 - **Membership tiers** (platinum/gold/silver/bronze + end date), **notifications**,
   full **TR/EN i18n** (default EN, header toggle, `profiles.language`), and full
   **dark mode** (token-driven, system-preference default + header toggle).
-- **Theme:** deep forest green (`#14532D`) accent, Archivo (headings) + Inter
-  (body), light canvas with green-tinted card surfaces — all via CSS variables in
+- **Theme:** "mono + khaki" — black / white / warm-grey base (bone canvas
+  `#F4F3EF`, white cards; near-black in dark mode), solid ink buttons
+  (`--brand-solid`, off-white in dark mode, text via `--brand-solid-fg`) and
+  khaki (`#5C5A3B` light / `#C2BB93` dark) as the single accent, used only for
+  doses, play buttons, labels/eyebrows, links, the notes box and active states.
+  No green. Archivo (headings) + Inter (body) — all via CSS variables in
   `globals.css` so light + dark both work.
 
 ## Rules to follow throughout
@@ -103,8 +107,9 @@ subdirectory — run all commands from there.
   validate input before inserting. Never expose it to the browser.
 - **All new user-facing strings go through i18n** with BOTH English and natural
   (physio/fitness-appropriate) Turkish — add every key to `en` AND `tr`.
-- **Keep the forest-green theme and full dark-mode correctness** on every new
-  screen (use the CSS-variable tokens, not hardcoded colors).
+- **Keep the mono + khaki theme and full dark-mode correctness** on every new
+  screen (use the CSS-variable tokens, not hardcoded colors; text on a
+  `bg-brand-solid` fill is `text-brand-solid-fg`, never `text-white`).
 - **Migrations are hand-run in order** — write new numbered files and tell the
   maintainer what to run; never apply them yourself.
 - Verify end-to-end with throwaway users + screenshots, then delete the throwaway

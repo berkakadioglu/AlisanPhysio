@@ -27,7 +27,7 @@ export default function YouTubeEmbed({
   const [play, setPlay] = useState(autoplay);
 
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
+    <div className="aspect-video w-full overflow-hidden rounded-xl bg-neutral-900">
       {play ? (
         <iframe
           src={`${youtubeEmbedUrl(id)}?autoplay=1&rel=0`}
@@ -51,11 +51,11 @@ export default function YouTubeEmbed({
             className="h-full w-full object-cover"
           />
           <span className="absolute inset-0 flex items-center justify-center bg-black/20 transition group-hover:bg-black/30">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/90 shadow-lg transition group-hover:scale-105">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-play-badge shadow-lg transition group-hover:scale-105">
               <svg
                 viewBox="0 0 24 24"
                 fill="currentColor"
-                className="ml-0.5 h-6 w-6 text-brand-solid"
+                className="ml-0.5 h-6 w-6 text-play-badge-fg"
               >
                 <path d="M8 5v14l11-7z" />
               </svg>

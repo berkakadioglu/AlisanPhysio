@@ -86,7 +86,7 @@ export async function GET(
 
   try {
     const buf = await exportProgramPdf(doc, lang);
-    return deliverPdf(buf, pdfFileName(template.title, lang), delivery);
+    return deliverPdf(buf, pdfFileName({ kind: "template", lang, title: template.title }), delivery);
   } catch (err) {
     console.error(`[pdf-export] template ${id} (${lang}) failed`, err);
     return deliveryFailure(delivery, 500, "PDF export failed");

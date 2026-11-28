@@ -28,7 +28,7 @@ export default function MembershipSelect({
             aria-pressed={active}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
               active
-                ? "bg-brand-solid text-white shadow-sm"
+                ? "bg-brand-solid text-brand-solid-fg shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >

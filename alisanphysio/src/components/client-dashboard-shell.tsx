@@ -104,7 +104,7 @@ export default function ClientDashboardShell({
           <span
             role="img"
             aria-label={identity.avatarLabel}
-            className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid font-display text-sm font-extrabold text-white"
+            className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid font-display text-sm font-extrabold text-brand-solid-fg"
           >
             {identity.initials}
           </span>
@@ -135,7 +135,7 @@ export default function ClientDashboardShell({
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:text-sm ${
                     active
-                      ? "bg-brand-solid text-white shadow-soft"
+                      ? "bg-brand-solid text-brand-solid-fg shadow-soft"
                       : "text-muted-foreground hover:bg-brand-tint hover:text-brand"
                   }`}
                 >

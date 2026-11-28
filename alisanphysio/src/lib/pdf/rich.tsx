@@ -13,7 +13,7 @@ import { pdfSafeInline, wrappedLines } from "./pdf-text";
  * Coaching text (programme notes, exercise cues) in the PDF: the same Markdown
  * subset as every other surface (src/lib/rich-text.ts), drawn with react-pdf
  * primitives — nested <Text> for bold / italic / strike, labels ("Goal",
- * "Cues") bold in the brand green, bullets as rows with a hanging indent.
+ * "Cues") bold in the khaki accent, bullets as rows with a hanging indent.
  */
 
 /** A react-pdf style object (the renderer doesn't export the type itself). */

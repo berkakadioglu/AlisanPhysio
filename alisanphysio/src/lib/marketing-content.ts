@@ -75,8 +75,8 @@ export const MARKETING = {
     videoId: { en: "", tr: "" },
     poster: "/media/introduction-film-poster.svg",
     posterAlt: {
-      en: "Abstract introduction-film artwork in forest green",
-      tr: "Orman yeşili tonlarında soyut tanıtım filmi görseli",
+      en: "Abstract introduction-film artwork in black, bone and khaki",
+      tr: "Siyah, kemik beyazı ve haki tonlarında soyut tanıtım filmi görseli",
     },
     videoTitle: {
       en: "Meet Alişan and the coaching method",
@@ -381,7 +381,7 @@ export const MARKETING = {
               duration: 44,
               note: { en: "Leave two calm reps in reserve.", tr: "İki rahat tekrarı yedekte bırakın." },
               exercises: [
-                { id: "box-squat", name: { en: "Box squat", tr: "Kutuya squat" }, sets: "3", reps: { en: "8", tr: "8" }, tempo: { en: "3-1-1", tr: "3-1-1" }, rest: { en: "75 sec", tr: "75 sn" }, cue: { en: "Touch the box softly and drive through the whole foot.", tr: "Kutuya yumuşakça dokunun ve tüm ayaktan kuvvet alın." }, tone: "forest" },
+                { id: "box-squat", name: { en: "Box squat", tr: "Kutuya squat" }, sets: "3", reps: { en: "8", tr: "8" }, tempo: { en: "3-1-1", tr: "3-1-1" }, rest: { en: "75 sec", tr: "75 sn" }, cue: { en: "Touch the box softly and drive through the whole foot.", tr: "Kutuya yumuşakça dokunun ve tüm ayaktan kuvvet alın." }, tone: "ink" },
                 { id: "cable-row", name: { en: "Half-kneeling cable row", tr: "Yarım diz çökerek kablo row" }, sets: "3", reps: { en: "10 / side", tr: "10 / taraf" }, tempo: { en: "2-1-2", tr: "2-1-2" }, rest: { en: "60 sec", tr: "60 sn" }, cue: { en: "Keep the ribs stacked as the elbow travels back.", tr: "Dirsek geriye giderken göğüs kafesini dengede tutun." }, tone: "sage" },
               ],
             },
@@ -393,7 +393,7 @@ export const MARKETING = {
               note: { en: "Keep shoulder effort below 3 out of 10.", tr: "Omuz zorlanmasını 10 üzerinden 3'ün altında tutun." },
               exercises: [
                 { id: "split-squat-supported", name: { en: "Supported split squat", tr: "Destekli split squat" }, sets: "3", reps: { en: "8 / side", tr: "8 / taraf" }, tempo: { en: "3-0-1", tr: "3-0-1" }, rest: { en: "75 sec", tr: "75 sn" }, cue: { en: "Use the support for balance, not to pull yourself up.", tr: "Desteği yukarı çekilmek için değil, denge için kullanın." }, tone: "clay" },
-                { id: "incline-press", name: { en: "Incline dumbbell press", tr: "Eğimli dambıl press" }, sets: "3", reps: { en: "10", tr: "10" }, tempo: { en: "2-0-2", tr: "2-0-2" }, rest: { en: "60 sec", tr: "60 sn" }, cue: { en: "Finish with the wrists stacked above the elbows.", tr: "Bilekler dirseklerin üzerinde hizalı şekilde bitirin." }, tone: "forest" },
+                { id: "incline-press", name: { en: "Incline dumbbell press", tr: "Eğimli dambıl press" }, sets: "3", reps: { en: "10", tr: "10" }, tempo: { en: "2-0-2", tr: "2-0-2" }, rest: { en: "60 sec", tr: "60 sn" }, cue: { en: "Finish with the wrists stacked above the elbows.", tr: "Bilekler dirseklerin üzerinde hizalı şekilde bitirin." }, tone: "ink" },
               ],
             },
             {
@@ -426,7 +426,7 @@ export const MARKETING = {
               duration: 48,
               note: { en: "Add load only if every rep keeps the same depth.", tr: "Yalnızca her tekrar aynı derinlikteyse yük ekleyin." },
               exercises: [
-                { id: "goblet-squat", name: { en: "Goblet squat", tr: "Goblet squat" }, sets: "4", reps: { en: "8", tr: "8" }, tempo: { en: "3-1-1", tr: "3-1-1" }, rest: { en: "90 sec", tr: "90 sn" }, cue: { en: "Keep pressure through heel, big toe and little toe.", tr: "Topuk, başparmak ve küçük parmakta basıncı koruyun." }, tone: "forest" },
+                { id: "goblet-squat", name: { en: "Goblet squat", tr: "Goblet squat" }, sets: "4", reps: { en: "8", tr: "8" }, tempo: { en: "3-1-1", tr: "3-1-1" }, rest: { en: "90 sec", tr: "90 sn" }, cue: { en: "Keep pressure through heel, big toe and little toe.", tr: "Topuk, başparmak ve küçük parmakta basıncı koruyun." }, tone: "ink" },
                 { id: "chest-row", name: { en: "Chest-supported row", tr: "Göğüs destekli row" }, sets: "4", reps: { en: "10", tr: "10" }, tempo: { en: "2-1-2", tr: "2-1-2" }, rest: { en: "75 sec", tr: "75 sn" }, cue: { en: "Lead with the elbows and keep the neck relaxed.", tr: "Hareketi dirseklerle başlatın ve boynu rahat tutun." }, tone: "sage" },
               ],
             },
@@ -438,7 +438,7 @@ export const MARKETING = {
               note: { en: "Stop the set if hamstring tension changes to back strain.", tr: "Arka bacak gerilimi bel zorlanmasına dönüşürse seti bırakın." },
               exercises: [
                 { id: "rdl", name: { en: "Romanian deadlift", tr: "Romanian deadlift" }, sets: "4", reps: { en: "8", tr: "8" }, tempo: { en: "3-0-1", tr: "3-0-1" }, rest: { en: "90 sec", tr: "90 sn" }, cue: { en: "Push the hips back and keep the weights close to the legs.", tr: "Ağırlıkları bacaklara yakın tutarak kalçayı geriye gönderin." }, tone: "clay" },
-                { id: "half-kneeling-press", name: { en: "Half-kneeling press", tr: "Yarım diz çökerek press" }, sets: "3", reps: { en: "9 / side", tr: "9 / taraf" }, tempo: { en: "2-0-2", tr: "2-0-2" }, rest: { en: "60 sec", tr: "60 sn" }, cue: { en: "Exhale gently as the arm reaches overhead.", tr: "Kol yukarı uzanırken yumuşakça nefes verin." }, tone: "forest" },
+                { id: "half-kneeling-press", name: { en: "Half-kneeling press", tr: "Yarım diz çökerek press" }, sets: "3", reps: { en: "9 / side", tr: "9 / taraf" }, tempo: { en: "2-0-2", tr: "2-0-2" }, rest: { en: "60 sec", tr: "60 sn" }, cue: { en: "Exhale gently as the arm reaches overhead.", tr: "Kol yukarı uzanırken yumuşakça nefes verin." }, tone: "ink" },
               ],
             },
             {
@@ -471,7 +471,7 @@ export const MARKETING = {
               duration: 50,
               note: { en: "Match the working range on both sides.", tr: "Her iki tarafta aynı çalışma aralığını koruyun." },
               exercises: [
-                { id: "ffe-split-squat", name: { en: "Front-foot elevated split squat", tr: "Ön ayak yükseltilmiş split squat" }, sets: "4", reps: { en: "8 / side", tr: "8 / taraf" }, tempo: { en: "3-1-1", tr: "3-1-1" }, rest: { en: "90 sec", tr: "90 sn" }, cue: { en: "Let the front knee travel while the heel stays grounded.", tr: "Topuk yerde kalırken ön dizin ilerlemesine izin verin." }, tone: "forest" },
+                { id: "ffe-split-squat", name: { en: "Front-foot elevated split squat", tr: "Ön ayak yükseltilmiş split squat" }, sets: "4", reps: { en: "8 / side", tr: "8 / taraf" }, tempo: { en: "3-1-1", tr: "3-1-1" }, rest: { en: "90 sec", tr: "90 sn" }, cue: { en: "Let the front knee travel while the heel stays grounded.", tr: "Topuk yerde kalırken ön dizin ilerlemesine izin verin." }, tone: "ink" },
                 { id: "lat-pulldown", name: { en: "Neutral-grip lat pulldown", tr: "Nötr tutuş lat pulldown" }, sets: "4", reps: { en: "9", tr: "9" }, tempo: { en: "2-1-2", tr: "2-1-2" }, rest: { en: "75 sec", tr: "75 sn" }, cue: { en: "Bring the elbows toward the side pockets.", tr: "Dirsekleri yan ceplere doğru çekin." }, tone: "sage" },
               ],
             },
@@ -483,7 +483,7 @@ export const MARKETING = {
               note: { en: "Keep one strong rep in reserve on the final set.", tr: "Son sette bir güçlü tekrarı yedekte bırakın." },
               exercises: [
                 { id: "hip-thrust", name: { en: "Hip thrust", tr: "Hip thrust" }, sets: "4", reps: { en: "10", tr: "10" }, tempo: { en: "2-2-1", tr: "2-2-1" }, rest: { en: "90 sec", tr: "90 sn" }, cue: { en: "Finish with the ribs down and hips fully extended.", tr: "Göğüs kafesi aşağıda ve kalça tam açık şekilde bitirin." }, tone: "clay" },
-                { id: "incline-push-up", name: { en: "Incline push-up", tr: "Yükseltide şınav" }, sets: "4", reps: { en: "8–12", tr: "8–12" }, tempo: { en: "2-0-1", tr: "2-0-1" }, rest: { en: "60 sec", tr: "60 sn" }, cue: { en: "Move the chest and hips as one unit.", tr: "Göğüs ve kalçayı tek parça halinde hareket ettirin." }, tone: "forest" },
+                { id: "incline-push-up", name: { en: "Incline push-up", tr: "Yükseltide şınav" }, sets: "4", reps: { en: "8–12", tr: "8–12" }, tempo: { en: "2-0-1", tr: "2-0-1" }, rest: { en: "60 sec", tr: "60 sn" }, cue: { en: "Move the chest and hips as one unit.", tr: "Göğüs ve kalçayı tek parça halinde hareket ettirin." }, tone: "ink" },
               ],
             },
             {

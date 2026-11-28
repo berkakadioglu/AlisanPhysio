@@ -25,7 +25,7 @@ const inputClass =
 const labelClass = "block text-sm font-medium text-foreground";
 const cardClass = "rounded-2xl border border-border bg-surface/60 p-6 shadow-soft sm:p-7";
 const primaryBtn =
-  "rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60";
+  "rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60";
 const errorClass =
   "rounded-lg bg-danger-tint px-3.5 py-2.5 text-sm text-danger";
 const subscribeBrowserTimeZone = () => () => {};
@@ -759,7 +759,7 @@ function MetricTab({
       aria-pressed={active}
       className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
         active
-          ? "bg-brand-solid text-white shadow-sm"
+          ? "bg-brand-solid text-brand-solid-fg shadow-sm"
           : disabled
             ? "cursor-not-allowed text-subtle-foreground/60"
             : "text-muted-foreground hover:text-foreground"

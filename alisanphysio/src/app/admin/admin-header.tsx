@@ -105,7 +105,7 @@ export default async function AdminHeader({
         <div className="flex items-center gap-4">
           <Link
             href="/admin"
-            className="font-display text-lg font-extrabold tracking-tight text-brand"
+            className="font-display text-lg font-extrabold tracking-tight text-foreground"
           >
             {BRAND_NAME}
           </Link>
@@ -121,7 +121,7 @@ export default async function AdminHeader({
               >
                 {t(lang, "requests.nav")}
                 {newRequestCount > 0 && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-white">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-brand-solid-fg">
                     {newRequestCount > 99 ? "99+" : newRequestCount}
                   </span>
                 )}
@@ -129,7 +129,7 @@ export default async function AdminHeader({
             )}
             <Link href="/admin/fms" className={`${navLink} inline-flex items-center gap-1.5`}>
               {t(lang, "fms.nav")}
-              {(fmsResult.count ?? 0) > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold text-white">{(fmsResult.count ?? 0) > 99 ? "99+" : fmsResult.count}</span>}
+              {(fmsResult.count ?? 0) > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold text-brand-solid-fg">{(fmsResult.count ?? 0) > 99 ? "99+" : fmsResult.count}</span>}
             </Link>
             <ContentNav />
             <Link
@@ -138,7 +138,7 @@ export default async function AdminHeader({
             >
               {t(lang, "schedule.nav")}
               {schedulingPendingCount > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-white">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-brand-solid-fg">
                   {schedulingPendingCount > 99
                     ? "99+"
                     : schedulingPendingCount}

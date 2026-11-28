@@ -165,7 +165,7 @@ export default function SavedDaysTab({
         </div>
         <Link
           href="/admin/programs/saved-days/new"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         >
           <Plus className="h-4 w-4" aria-hidden />
           {t("sd.new")}
@@ -415,7 +415,7 @@ function RenameField({
         <button
           type="submit"
           disabled={busy || value.trim() === ""}
-          className="min-h-11 rounded-xl bg-brand-solid px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50"
+          className="min-h-11 rounded-xl bg-brand-solid px-4 py-2 text-xs font-semibold text-brand-solid-fg transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50"
         >
           {busy ? t("common.saving") : t("common.save")}
         </button>

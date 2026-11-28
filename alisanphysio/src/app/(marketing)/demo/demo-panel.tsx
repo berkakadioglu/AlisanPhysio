@@ -43,7 +43,7 @@ const VIEW_ICONS: Record<(typeof DEMO_DATA.views)[number]["icon"], LucideIcon> =
 };
 
 const THUMBNAIL_TONE: Record<DemoExercise["tone"], string> = {
-  forest: "bg-brand-solid text-white",
+  ink: "bg-brand-solid text-brand-solid-fg",
   sage: "bg-brand-tint text-brand",
   clay: "bg-[var(--warning-tint)] text-[var(--warning)]",
 };
@@ -59,7 +59,7 @@ const cardClass =
 const quietButton =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-brand/35 hover:bg-brand-tint hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-35";
 const primaryButton =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand-solid px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand-solid px-5 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 function copy(lang: Lang, value: LocalizedText) {
   return value[lang];
@@ -627,7 +627,7 @@ function ScheduleView({ lang, onWriteAction }: { lang: Lang; onWriteAction: () =
         <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-brand-solid px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
+              <span className="rounded-full bg-brand-solid px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-brand-solid-fg">
                 {copy(lang, common.booked)}
               </span>
               <span className="text-xs font-semibold text-brand">{copy(lang, data.weekLabel)}</span>
@@ -642,7 +642,7 @@ function ScheduleView({ lang, onWriteAction }: { lang: Lang; onWriteAction: () =
               {copy(lang, data.appointmentNote)}
             </p>
           </div>
-          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid text-white">
+          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid text-brand-solid-fg">
             <CalendarDays className="h-5 w-5" aria-hidden />
           </span>
         </div>
@@ -751,7 +751,7 @@ export default function DemoPanel({ lang }: { lang: Lang }) {
               <span
                 role="img"
                 aria-label={copy(lang, DEMO_DATA.client.avatarAlt)}
-                className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid font-display text-sm font-extrabold text-white"
+                className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid font-display text-sm font-extrabold text-brand-solid-fg"
               >
                 {DEMO_DATA.client.initials}
               </span>
@@ -781,7 +781,7 @@ export default function DemoPanel({ lang }: { lang: Lang }) {
                       aria-pressed={active}
                       className={`flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:text-sm ${
                         active
-                          ? "bg-brand-solid text-white shadow-soft"
+                          ? "bg-brand-solid text-brand-solid-fg shadow-soft"
                           : "text-muted-foreground hover:bg-brand-tint hover:text-brand"
                       }`}
                     >

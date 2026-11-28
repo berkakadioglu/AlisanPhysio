@@ -5,7 +5,7 @@ import {
   isExportToken,
   type ExportResult,
 } from "@/lib/pdf-export-protocol";
-import type { PdfFileName } from "./build";
+import type { PdfFileName } from "./file-name";
 
 /**
  * How a GET export answers. Opened directly (a new tab, a bookmark) the PDF is

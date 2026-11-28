@@ -3,7 +3,7 @@ import { requireStaff } from "@/lib/admin-auth";
 import { isLang, t, type Lang } from "@/lib/i18n";
 import { isMonthStart } from "@/lib/month";
 import type { PdfDay, ProgramDoc } from "@/lib/pdf/program-pdf";
-import { exportProgramPdf, pdfFileName, pdfResponse } from "@/lib/pdf/build";
+import { exportProgramPdf, pdfFileName, pdfKindFor, pdfResponse } from "@/lib/pdf/build";
 import { PDF_CLIENT_NAME_MAX, PDF_TITLE_MAX, clampText } from "@/lib/pdf/pdf-text";
 import { effectiveVideoId } from "@/lib/youtube";
 
@@ -128,9 +128,17 @@ export async function POST(req: NextRequest) {
     days,
   };
 
+  const name = pdfFileName({
+    kind: pdfKindFor(body.kind, doc.monthStart),
+    lang,
+    firstName: doc.clientName,
+    monthStart: doc.monthStart,
+    title,
+  });
+
   try {
     const buf = await exportProgramPdf(doc, lang);
-    return pdfResponse(buf, pdfFileName(title, lang), false);
+    return pdfResponse(buf, name, false);
   } catch (err) {
     console.error(`[pdf-export] editor export (${lang}) failed`, err);
     return new Response("PDF export failed", { status: 500 });

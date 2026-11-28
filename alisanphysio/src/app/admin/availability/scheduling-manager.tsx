@@ -55,7 +55,7 @@ const card =
 const input =
   "min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition placeholder:text-subtle-foreground focus:border-brand/45 focus:ring-2 focus:ring-brand/15";
 const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-55";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-55";
 const secondary =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2 text-sm font-semibold text-foreground transition hover:border-brand/30 hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-55";
 const danger =
@@ -486,7 +486,7 @@ export default function SchedulingManager({
             title={t("schedule.pendingTitle")}
             body={t("schedule.pendingBody")}
           />
-          <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-brand-solid px-2.5 py-1 text-xs font-bold tabular-nums text-white">
+          <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-brand-solid px-2.5 py-1 text-xs font-bold tabular-nums text-brand-solid-fg">
             {pendingCount}
           </span>
         </div>

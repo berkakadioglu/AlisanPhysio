@@ -880,7 +880,7 @@ export default function NutritionEditor({
             type="button"
             onClick={onSave}
             disabled={saving}
-            className="rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? t("common.saving") : t("nutri.save")}
           </button>

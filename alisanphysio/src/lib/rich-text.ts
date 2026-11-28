@@ -16,7 +16,7 @@
  *   - lines starting with "* " or "• " are bullets too (the marker is kept, so
  *     an edited legacy list serialises back with the marker Alişan typed);
  *   - "Goal:", "Cues:", "Note:" (and Turkish equivalents) at the start of a
- *     line become a label (renderers show it bold, in the brand green, with
+ *     line become a label (renderers show it bold, in the khaki accent, with
  *     the colon dropped);
  *   - Windows / old-Mac / phone line breaks are normalised to "\n".
  *

@@ -31,7 +31,7 @@ export default async function MembershipInactivePage() {
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-border bg-surface shadow-soft">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <span className="font-display text-lg font-extrabold tracking-tight text-brand">
+          <span className="font-display text-lg font-extrabold tracking-tight text-foreground">
             {BRAND_NAME}
           </span>
           <div className="flex items-center gap-2">
@@ -76,7 +76,7 @@ export default async function MembershipInactivePage() {
           <form action={signOut} className="mt-7">
             <button
               type="submit"
-              className="rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover"
+              className="rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover"
             >
               {t(lang, "common.signOut")}
             </button>

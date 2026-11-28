@@ -154,7 +154,7 @@ export default function UpdateSavedDayDialog({
           <button
             type="submit"
             disabled={diff.same || busy}
-            className="min-h-11 rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? t("sd.updating") : t("sd.updateButton")}
           </button>

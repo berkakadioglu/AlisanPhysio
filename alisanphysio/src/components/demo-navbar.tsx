@@ -121,7 +121,7 @@ export default function DemoNavbar({ lang }: { lang: Lang }) {
             className="absolute right-0 top-0 flex h-full w-[min(20rem,86vw)] flex-col border-l border-border bg-surface shadow-lift"
           >
             <div className="flex items-center justify-between border-b border-border px-4 py-4">
-              <span className="font-display text-lg font-extrabold tracking-tight text-brand">
+              <span className="font-display text-lg font-extrabold tracking-tight text-foreground">
                 {MARKETING.brand.name}
               </span>
               <button
@@ -163,7 +163,7 @@ export default function DemoNavbar({ lang }: { lang: Lang }) {
                 href="/login"
                 prefetch={false}
                 onClick={() => setOpen(false)}
-                className="mt-2 flex w-full items-center justify-center rounded-xl bg-brand-solid px-3.5 py-3 text-base font-semibold text-white transition hover:bg-brand-solid-hover"
+                className="mt-2 flex w-full items-center justify-center rounded-xl bg-brand-solid px-3.5 py-3 text-base font-semibold text-brand-solid-fg transition hover:bg-brand-solid-hover"
               >
                 {portalLabel}
               </Link>

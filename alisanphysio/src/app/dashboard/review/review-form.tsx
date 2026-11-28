@@ -16,7 +16,7 @@ const checkboxRow =
   "flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-foreground transition hover:bg-pill/50";
 const checkbox = "h-4 w-4 flex-none accent-brand";
 const primaryBtn =
-  "rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60";
+  "rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60";
 
 export default function ReviewForm({
   programId,

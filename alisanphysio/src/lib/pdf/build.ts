@@ -1,6 +1,7 @@
 import { effectiveVideoId, youtubeThumb } from "@/lib/youtube";
 import { deliverPdf } from "./delivery";
 import type { Lang } from "@/lib/i18n";
+import type { PdfFileName } from "./file-name";
 import {
   renderProgramPdf,
   type PdfDay,
@@ -300,50 +301,14 @@ export async function exportProgramPdf(
   }
 }
 
-/** Filesystem-safe slug (handles Turkish letters via NFKD → ASCII). */
-export function slugify(s: string): string {
-  const out = (s || "")
-    .toLowerCase()
-    .replace(/ı/g, "i") // dotless ı has no NFKD decomposition
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 60)
-    .replace(/^-|-$/g, "");
-  return out || "program";
-}
-
-export function pdfFilename(title: string, lang: Lang): string {
-  return `alisanphysio-${slugify(title)}-${lang}.pdf`;
-}
-
-/**
- * A readable slug that keeps the letters of every script (ş, ğ, ı, ç, …), for the
- * RFC 5987 `filename*`. Turkish lower-casing follows tr-TR, so "İ" becomes "i".
- */
-export function slugifyUnicode(s: string, lang: Lang): string {
-  const out = (s || "")
-    .normalize("NFC")
-    .toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-US")
-    .replace(/[^\p{L}\p{N}\s-]/gu, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
-  const capped = [...out].slice(0, 60).join("").replace(/^-|-$/g, "");
-  return capped || "program";
-}
-
-/** The two names a PDF download carries: ASCII for `filename=`, the real title for `filename*=`. */
-export interface PdfFileName {
-  ascii: string;
-  unicode: string;
-}
-
-export function pdfFileName(title: string, lang: Lang): PdfFileName {
-  return {
-    ascii: pdfFilename(title, lang),
-    unicode: `alisanphysio-${slugifyUnicode(title, lang)}-${lang}.pdf`,
-  };
-}
+// File names live in a client-safe module (the export button uses them too).
+export {
+  firstNameOf,
+  pdfFileName,
+  pdfKindFor,
+  slugify,
+  type PdfFileName,
+  type PdfFileNameInput,
+  type PdfKind,
+  type PdfVariant,
+} from "./file-name";

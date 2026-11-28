@@ -4,7 +4,7 @@ import { MEMBERSHIP_LABEL, type Membership } from "@/lib/membership";
 /**
  * A small, tasteful colored badge for a membership tier. Pure presentational
  * (no hooks/handlers), so it renders in both server and client components.
- * Colors are muted and low-saturation to harmonize with the forest-green theme.
+ * Colors are muted and low-saturation to harmonize with the mono + khaki theme.
  */
 // Muted, low-saturation tiers that still hold their own on a light or dark
 // card — each has a clearly visible border and a readable foreground. Colors

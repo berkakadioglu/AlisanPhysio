@@ -208,7 +208,7 @@ export default function FoodCombobox({
               >
                 <span
                   aria-hidden
-                  className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-brand-solid text-white"
+                  className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-brand-solid text-brand-solid-fg"
                 >
                   +
                 </span>

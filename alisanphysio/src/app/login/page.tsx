@@ -22,7 +22,7 @@ export default async function LoginPage() {
 
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-brand">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-foreground">
             {BRAND_NAME}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">

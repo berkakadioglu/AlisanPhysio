@@ -168,7 +168,7 @@ export default function EditorHeader({
             disabled={saving}
             title={t("ed.saveShortcut")}
             aria-keyshortcuts="Control+S Meta+S"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-solid px-6 py-2 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-solid px-6 py-2 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? t("common.saving") : t("ed.save")}
           </button>

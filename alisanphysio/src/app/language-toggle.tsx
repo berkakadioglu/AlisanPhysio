@@ -39,7 +39,7 @@ export default function LanguageToggle() {
           aria-pressed={l === lang}
           className={`rounded-full px-2.5 py-1 uppercase tracking-wide transition disabled:cursor-wait disabled:opacity-60 ${
             l === lang
-              ? "bg-brand-solid text-white shadow-sm"
+              ? "bg-brand-solid text-brand-solid-fg shadow-sm"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >

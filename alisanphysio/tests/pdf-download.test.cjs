@@ -74,8 +74,8 @@ test("protocol: tokens, URLs, result cookies and filenames", () => {
   assert.equal(protocol.readExportResult(`${name}=fail`, TOKEN), "fail");
   assert.equal(protocol.readExportResult(`${name}=weird`, TOKEN), null);
   assert.equal(protocol.readExportResult("other=ok", TOKEN), null);
-  assert.equal(protocol.filenameFromDisposition(`attachment; filename="a.pdf"; filename*=UTF-8''alisanphysio-ekim-2026-tr.pdf`), "alisanphysio-ekim-2026-tr.pdf");
-  assert.equal(protocol.filenameFromDisposition(`inline; filename="alisanphysio-october-2026-en.pdf"`), "alisanphysio-october-2026-en.pdf");
+  assert.equal(protocol.filenameFromDisposition(`attachment; filename="a.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Deniz%20-%20Ekim%202026.pdf`), "Train with Alisan - Deniz - Ekim 2026.pdf");
+  assert.equal(protocol.filenameFromDisposition(`inline; filename="train-with-alisan_deniz_october-2026.pdf"`), "train-with-alisan_deniz_october-2026.pdf");
   assert.equal(protocol.filenameFromDisposition(null), null);
 });
 
@@ -86,8 +86,8 @@ test("delivery: inline by default, attachment for the button, safe filename head
   assert.deepEqual(button, { disposition: "attachment", token: TOKEN, secure: false });
   assert.equal(delivery.pdfDelivery(new URL("http://l/x?download=1&token=bad;token")).token, null, "a malformed token is ignored");
 
-  assert.equal(delivery.contentDisposition("inline", "alisanphysio-october-2026-en.pdf"),
-    `inline; filename="alisanphysio-october-2026-en.pdf"; filename*=UTF-8''alisanphysio-october-2026-en.pdf`);
+  assert.equal(delivery.contentDisposition("inline", "train-with-alisan_test_october-2026.pdf"),
+    `inline; filename="train-with-alisan_test_october-2026.pdf"; filename*=UTF-8''train-with-alisan_test_october-2026.pdf`);
   assert.doesNotMatch(delivery.contentDisposition("attachment", 'a"b\r\nSet-Cookie: x=1.pdf'), /[\r\n"]b/, "no header injection");
 
   const ok = delivery.deliverPdf(Buffer.from("%PDF-1.3\n"), "x.pdf", button);
@@ -110,13 +110,18 @@ test("saved programme GET: inline when opened directly, a named attachment for t
   const direct = await get("lang=en");
   assert.equal(direct.status, 200);
   assert.equal(direct.headers.get("content-type"), "application/pdf");
-  assert.match(direct.headers.get("content-disposition"), /^inline; filename="alisanphysio-october-2026-en\.pdf"/);
+  assert.equal(
+    direct.headers.get("content-disposition"),
+    `inline; filename="train-with-alisan_test_october-2026.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Test%20-%20October%202026.pdf`,
+    "client programme: brand, the client's first name, the month",
+  );
   const bytes = Buffer.from(await direct.arrayBuffer());
   assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-");
   assert.equal(Number(direct.headers.get("content-length")), bytes.length);
 
   const button = await get(`lang=tr&download=1&token=${TOKEN}`);
-  assert.match(button.headers.get("content-disposition"), /^attachment; filename="alisanphysio-october-2026-tr\.pdf"/);
+  assert.match(button.headers.get("content-disposition"), /^attachment; filename="train-with-alisan_test_ekim-2026\.pdf"; /);
+  assert.equal(protocol.filenameFromDisposition(button.headers.get("content-disposition")), "Train with Alisan - Test - Ekim 2026.pdf");
   assert.match(button.headers.get("set-cookie"), new RegExp(`pdf-export-${TOKEN}=ok`));
 
   const { GET: missing } = loadRoute("program/[id]/route.ts", programDb(false));

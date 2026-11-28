@@ -300,7 +300,7 @@ export default function ExerciseRow({
                 className="h-full w-full object-cover"
               />
               <span className="absolute inset-0 flex items-center justify-center bg-scrim transition group-hover/thumb:bg-transparent">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-solid text-white shadow-soft">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-solid text-brand-solid-fg shadow-soft">
                   <Play className="ml-px h-2.5 w-2.5 fill-current" aria-hidden />
                 </span>
               </span>

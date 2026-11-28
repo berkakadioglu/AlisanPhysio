@@ -57,7 +57,7 @@ export default async function AppHeader({
       >
         <Link
           href={homeHref}
-          className="font-display text-lg font-extrabold tracking-tight text-brand"
+          className="font-display text-lg font-extrabold tracking-tight text-foreground"
         >
           {BRAND_NAME}
         </Link>

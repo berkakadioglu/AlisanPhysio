@@ -5,43 +5,49 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
-   AlisanPhysio design tokens — single source of truth.
-   Warm, calm, premium: soft grey-blue canvas, floating white surfaces,
-   an elegant deep forest-green brand accent.
+   Train with Alisan design tokens — single source of truth.
+   "Mono + khaki": a training-floor palette. Black, white and warm greys carry
+   the layout; buttons are solid ink (off-white in dark mode); khaki is the one
+   second colour, used only where the eye needs guidance — doses, play
+   buttons, labels / eyebrows, links, the notes box and active states.
 
    Every color the app renders resolves to one of these tokens, so the whole
    product re-themes from the two blocks below. `:root` is the light theme;
-   `.dark` overrides the same tokens for a deep-charcoal, forest-green dark
-   theme. Nothing should hardcode a color outside this file.
+   `.dark` overrides the same tokens for the near-black dark theme. Nothing
+   should hardcode a color outside this file.
    ========================================================================== */
 :root {
   /* Canvas & surfaces */
-  --background: #ffffff; /* clean white canvas */
-  --surface: #f4f8f5; /* cards/header — a whisper of brand green so they
-                         read as distinct layers on white */
+  --background: #f4f3ef; /* warm bone canvas */
+  --surface: #ffffff; /* cards / header float as white layers on the canvas */
 
-  /* Brand — deep forest / pine green (accent: text, links, borders, rings).
-     Kept as one accent color that reads well on the canvas. */
-  --brand: #14532d;
-  --brand-hover: #0f3d21; /* hover for accent text/links */
-  --brand-bright: #166534; /* lifted green for small text accents (links, numbers) */
-  --brand-tint: #e7f0ea; /* soft green wash for notes box / current badge */
+  /* Brand — khaki accent (text, links, borders, rings, active states).
+     The one second colour: used only where the eye needs guidance. */
+  --brand: #5c5a3b;
+  --brand-hover: #45432c; /* hover for accent text/links */
+  --brand-bright: #5c5a3b; /* small text accents (links, numbers) */
+  --brand-tint: #eceadf; /* soft khaki wash for notes box / current badge */
 
-  /* Brand — solid fill that carries WHITE text (buttons, active tabs, badges).
-     Split from --brand so dark mode can lift the accent for legibility while
-     keeping a fill dark enough for white text. */
-  --brand-solid: #14532d;
-  --brand-solid-hover: #0f3d21;
+  /* Brand — solid ink fill for buttons, active tabs and badges. Its text uses
+     --brand-solid-fg: white here, ink in dark mode (where the fill is light). */
+  --brand-solid: #111111;
+  --brand-solid-hover: #2b2b29;
+  --brand-solid-fg: #ffffff;
+
+  /* Play badge on video thumbnails: khaki disc + ink icon in both themes
+     (it sits on a photo, not on the canvas). Same pair as the PDF. */
+  --play-badge: #c2bb93;
+  --play-badge-fg: #111111;
 
   /* Text */
-  --text: #1e293b; /* headings — dark slate, never pure black */
-  --text-muted: #64748b; /* secondary copy */
-  --text-subtle: #94a3b8; /* date labels, quietest text */
+  --text: #111111; /* headings and body — ink */
+  --text-muted: #57564f; /* secondary copy */
+  --text-subtle: #69675f; /* date labels, quietest text (≥4.5:1 on pill + tint) */
 
   /* Semantic / structural */
-  --border: #e3e8ef; /* hairline */
-  --pill: #eef2f6; /* soft neutral pill background */
-  --success: #3f7d6e; /* calm harmonizing green */
+  --border: #e3e1da; /* hairline */
+  --pill: #eae8e2; /* soft neutral pill background */
+  --success: #5c5a3b; /* "done" states share the khaki accent */
 
   /* Danger / destructive (error boxes, delete zones) */
   --danger: #b91c1c; /* danger text */
@@ -55,15 +61,15 @@
   --warning: #b45309;
   --warning-tint: #fdf4e3;
 
-  /* Elevations — layered shadows with a hairline green-tinted ring so surfaces
-     have a crisp edge against the canvas. Referenced by --shadow-* below. */
-  --elev-soft: 0 0 0 1px rgb(20 83 45 / 0.07),
-    0 1px 2px 0 rgb(20 83 45 / 0.04), 0 10px 30px -14px rgb(20 83 45 / 0.14);
-  --elev-lift: 0 0 0 1px rgb(20 83 45 / 0.1),
-    0 2px 6px 0 rgb(20 83 45 / 0.06), 0 20px 48px -18px rgb(20 83 45 / 0.22);
+  /* Elevations — layered shadows with a hairline ink ring so surfaces have a
+     crisp edge against the canvas. Referenced by --shadow-* below. */
+  --elev-soft: 0 0 0 1px rgb(17 17 17 / 0.07),
+    0 1px 2px 0 rgb(17 17 17 / 0.04), 0 10px 30px -14px rgb(17 17 17 / 0.14);
+  --elev-lift: 0 0 0 1px rgb(17 17 17 / 0.1),
+    0 2px 6px 0 rgb(17 17 17 / 0.06), 0 20px 48px -18px rgb(17 17 17 / 0.22);
 
   /* Modal scrim */
-  --scrim: rgb(15 23 42 / 0.3);
+  --scrim: rgb(17 17 17 / 0.3);
 
   /* Membership badge tiers (muted, low-saturation) */
   --mem-platinum-bg: #e6ebf2;
@@ -90,29 +96,30 @@
 }
 
 .dark {
-  /* Canvas & surfaces — deep charcoal with a faint green cast; cards lifted */
-  --background: #0e1512;
-  --surface: #18221e;
+  /* Canvas & surfaces — near-black canvas; cards lifted a step */
+  --background: #111111;
+  --surface: #1b1b19;
 
-  /* Brand accent — lifted green so text/links/borders stay legible & premium */
-  --brand: #56c98a;
-  --brand-hover: #74d9a1;
-  --brand-bright: #63d195;
-  --brand-tint: #17281f; /* dark green wash; light-green text reads on it */
+  /* Brand accent — light khaki so text/links/borders stay legible */
+  --brand: #c2bb93;
+  --brand-hover: #d6d0ae;
+  --brand-bright: #c2bb93;
+  --brand-tint: #24231b; /* dark khaki wash; light khaki text reads on it */
 
-  /* Brand solid — deep emerald fill that still carries white text */
-  --brand-solid: #1d7d46;
-  --brand-solid-hover: #23924f;
+  /* Brand solid — buttons turn off-white, so their text turns ink */
+  --brand-solid: #f2f1ec;
+  --brand-solid-hover: #dedcd3;
+  --brand-solid-fg: #111111;
 
-  /* Text — off-white → muted slate */
-  --text: #e6edea;
-  --text-muted: #9db0a9;
-  --text-subtle: #6f817b;
+  /* Text — off-white → warm greys */
+  --text: #f2f1ec;
+  --text-muted: #a3a39e;
+  --text-subtle: #8e8d86; /* ≥4.5:1 on pill + tint */
 
   /* Structural */
-  --border: #26332c;
-  --pill: #202b26;
-  --success: #5fae9a;
+  --border: #2c2c29;
+  --pill: #232320;
+  --success: #c2bb93;
 
   /* Danger — legible on dark; solid stays saturated with white text */
   --danger: #f0a6a0;
@@ -126,7 +133,7 @@
   --warning: #e0b45f;
   --warning-tint: #2b2413;
 
-  /* Elevations — deeper, black-based on dark (green tint would muddy) */
+  /* Elevations — deeper, black-based on dark */
   --elev-soft: 0 0 0 1px rgb(0 0 0 / 0.5),
     0 1px 2px 0 rgb(0 0 0 / 0.4), 0 10px 30px -14px rgb(0 0 0 / 0.7);
   --elev-lift: 0 0 0 1px rgb(0 0 0 / 0.55),
@@ -168,6 +175,9 @@
   --color-brand-tint: var(--brand-tint);
   --color-brand-solid: var(--brand-solid);
   --color-brand-solid-hover: var(--brand-solid-hover);
+  --color-brand-solid-fg: var(--brand-solid-fg);
+  --color-play-badge: var(--play-badge);
+  --color-play-badge-fg: var(--play-badge-fg);
 
   --color-foreground: var(--text);
   --color-muted-foreground: var(--text-muted);
@@ -221,30 +231,35 @@ body {
 /* ==========================================================================
    Public marketing layer. These variables and overrides are scoped to the
    marketing route group, leaving every authenticated app token untouched.
+   Mono + khaki: --twa-brand is INK (fills, strong rules, focus rings);
+   --twa-accent is khaki for decoration only (lines, sweeps, glows); any
+   accent used as TEXT goes through --twa-accent-text (≥4.5:1 on the canvas).
    ========================================================================== */
 .twa {
-  --twa-canvas: #fafaf7;
-  --twa-surface: #e7e2d6;
-  --twa-surface-soft: #f1eee6;
-  --twa-text: #0b0f0d;
-  --twa-muted: #526057;
-  --twa-border: rgb(20 83 45 / 0.18);
-  --twa-brand: #14532d;
-  --twa-accent: #16a34a;
-  --twa-scrim: rgb(11 15 13 / 0.38);
+  --twa-canvas: #f4f3ef;
+  --twa-surface: #e3e1da;
+  --twa-surface-soft: #ecebe6;
+  --twa-text: #111111;
+  --twa-muted: #57564f;
+  --twa-border: rgb(17 17 17 / 0.16);
+  --twa-brand: #111111;
+  --twa-accent: #8a8660;
+  --twa-accent-text: #5c5a3b;
+  --twa-scrim: rgb(17 17 17 / 0.38);
 
   /* Existing shared controls inherit the marketing palette only in this tree. */
   --background: var(--twa-canvas);
   --surface: var(--twa-surface-soft);
-  --brand: var(--twa-brand);
-  --brand-hover: #0f3d21;
-  --brand-bright: var(--twa-accent);
-  --brand-tint: #dceade;
+  --brand: var(--twa-accent-text);
+  --brand-hover: #45432c;
+  --brand-bright: var(--twa-accent-text);
+  --brand-tint: #eceadf;
   --brand-solid: var(--twa-brand);
-  --brand-solid-hover: #0f3d21;
+  --brand-solid-hover: #2b2b29;
+  --brand-solid-fg: #ffffff;
   --text: var(--twa-text);
   --text-muted: var(--twa-muted);
-  --text-subtle: #78837c;
+  --text-subtle: #69675f;
   --border: var(--twa-border);
   --pill: var(--twa-surface);
   --scrim: var(--twa-scrim);
@@ -256,24 +271,26 @@ body {
 }
 
 .dark .twa {
-  --twa-canvas: #0b0f0d;
-  --twa-surface: #e7e2d6;
-  --twa-surface-soft: #151c18;
-  --twa-text: #fafaf7;
-  --twa-muted: #a7b0aa;
-  --twa-border: rgb(250 250 247 / 0.14);
-  --twa-brand: #22c55e;
-  --twa-accent: #22c55e;
+  --twa-canvas: #0e0e0d;
+  --twa-surface: #dedcd3;
+  --twa-surface-soft: #181816;
+  --twa-text: #f2f1ec;
+  --twa-muted: #a3a39e;
+  --twa-border: rgb(242 241 236 / 0.14);
+  --twa-brand: #f2f1ec;
+  --twa-accent: #c2bb93;
+  --twa-accent-text: #c2bb93;
   --twa-scrim: rgb(0 0 0 / 0.72);
 
-  --brand: var(--twa-brand);
-  --brand-hover: #4ade80;
-  --brand-bright: var(--twa-accent);
-  --brand-tint: #14301f;
-  --brand-solid: #166534;
-  --brand-solid-hover: #15803d;
-  --text-subtle: #718078;
-  --pill: #202822;
+  --brand: var(--twa-accent-text);
+  --brand-hover: #d6d0ae;
+  --brand-bright: var(--twa-accent-text);
+  --brand-tint: #24231b;
+  --brand-solid: var(--twa-brand);
+  --brand-solid-hover: #dedcd3;
+  --brand-solid-fg: #111111;
+  --text-subtle: #8e8d86;
+  --pill: #232320;
 }
 
 .twa-container {
@@ -332,7 +349,7 @@ body {
 
 .twa-navbar__links a:hover,
 .twa-footer__links a:hover {
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-navbar__actions,
@@ -351,7 +368,7 @@ body {
   margin-left: 0.25rem;
   border-radius: 999px;
   background: var(--brand-solid);
-  color: #fff;
+  color: var(--brand-solid-fg);
   padding: 0.55rem 1rem;
   font-size: 0.82rem;
   font-weight: 700;
@@ -379,8 +396,8 @@ body {
   min-height: 100svh;
   padding-top: 4.75rem;
   background:
-    radial-gradient(circle at 78% 24%, rgb(34 197 94 / 0.14), transparent 30rem),
-    linear-gradient(145deg, transparent 58%, rgb(20 83 45 / 0.08));
+    radial-gradient(circle at 78% 24%, rgb(194 187 147 / 0.14), transparent 30rem),
+    linear-gradient(145deg, transparent 58%, rgb(17 17 17 / 0.08));
 }
 
 .twa-section:nth-child(even) {
@@ -403,7 +420,7 @@ body {
 .twa-section__index {
   align-self: start;
   margin-top: 0.4rem;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -416,7 +433,7 @@ body {
 
 .twa-section__eyebrow {
   margin: 0 0 1.25rem;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -664,7 +681,7 @@ body {
   height: 0.2rem;
   margin-inline: clamp(0.65rem, 1.5vw, 1.35rem);
   border-radius: 50%;
-  background: var(--twa-brand);
+  background: var(--twa-accent);
   content: "";
   opacity: 0.72;
 }
@@ -703,7 +720,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-hero h1 > .twa-hero__headline-line:nth-child(2) {
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-hero__headline-sweep {
@@ -883,8 +900,8 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   display: none;
   place-items: center;
   overflow: hidden;
-  background: #050a07;
-  color: #f4f1e9;
+  background: #0a0a09;
+  color: #f2f1ec;
   opacity: 0;
   pointer-events: none;
   transition: opacity 220ms ease-out;
@@ -928,7 +945,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 .twa-loading-veil__icons svg {
   width: clamp(1.4rem, 3vw, 2.5rem);
   height: auto;
-  color: #86efac;
+  color: #c2bb93;
   opacity: 0.13;
   stroke-width: 1.15;
 }
@@ -977,7 +994,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 .twa-section-rail a:hover,
 .twa-section-rail a:focus-visible,
 .twa-section-rail a.is-active {
-  color: var(--twa-accent);
+  color: var(--twa-accent-text);
   opacity: 1;
 }
 
@@ -994,9 +1011,9 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   z-index: 2;
   width: 100%;
   overflow: hidden;
-  border-block: 1px solid rgb(244 241 233 / 0.18);
-  background: #14532d;
-  color: #f4f1e9;
+  border-block: 1px solid rgb(242 241 236 / 0.18);
+  background: #111111;
+  color: #f2f1ec;
   padding-block: 0.78rem;
 }
 
@@ -1028,7 +1045,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 .twa-ticker svg {
   width: 0.75rem;
   height: 0.75rem;
-  color: #86efac;
+  color: #c2bb93;
   stroke-width: 2;
 }
 
@@ -1056,7 +1073,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 .twa-button:hover,
 .twa-button:focus-visible {
-  color: #061008;
+  color: #111111;
 }
 
 .twa-button:hover svg,
@@ -1333,17 +1350,18 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
    foundation selectors above while remaining fully scoped to `.twa`.
    ========================================================================== */
 .twa {
-  --twa-canvas: #f4f1e9;
-  --twa-surface: #ded8ca;
-  --twa-surface-soft: #ebe7dc;
-  --twa-text: #0a100d;
-  --twa-muted: #526058;
-  --twa-border: rgb(10 16 13 / 0.16);
-  --twa-brand: #14532d;
-  --twa-accent: #16a34a;
-  --twa-inverse: #f7f4ec;
-  --twa-dark-surface: #0d1712;
-  --twa-glow: rgb(34 197 94 / 0.13);
+  --twa-canvas: #f4f3ef;
+  --twa-surface: #e3e1da;
+  --twa-surface-soft: #ecebe6;
+  --twa-text: #111111;
+  --twa-muted: #57564f;
+  --twa-border: rgb(17 17 17 / 0.16);
+  --twa-brand: #111111;
+  --twa-accent: #8a8660;
+  --twa-accent-text: #5c5a3b;
+  --twa-inverse: #f4f3ef;
+  --twa-dark-surface: #1b1b19;
+  --twa-glow: rgb(194 187 147 / 0.13);
   overflow-x: clip;
   background:
     radial-gradient(circle at 92% 4%, var(--twa-glow), transparent 25rem),
@@ -1351,17 +1369,18 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .dark .twa {
-  --twa-canvas: #080d0a;
-  --twa-surface: #d8d1c1;
-  --twa-surface-soft: #121a16;
-  --twa-text: #f4f1e9;
-  --twa-muted: #a6b0aa;
-  --twa-border: rgb(244 241 233 / 0.15);
-  --twa-brand: #4ade80;
-  --twa-accent: #22c55e;
-  --twa-inverse: #080d0a;
-  --twa-dark-surface: #dfe6df;
-  --twa-glow: rgb(34 197 94 / 0.11);
+  --twa-canvas: #0e0e0d;
+  --twa-surface: #dedcd3;
+  --twa-surface-soft: #1b1b19;
+  --twa-text: #f2f1ec;
+  --twa-muted: #a3a39e;
+  --twa-border: rgb(242 241 236 / 0.15);
+  --twa-brand: #f2f1ec;
+  --twa-accent: #c2bb93;
+  --twa-accent-text: #c2bb93;
+  --twa-inverse: #0e0e0d;
+  --twa-dark-surface: #e3e1da;
+  --twa-glow: rgb(194 187 147 / 0.11);
 }
 
 .twa *,
@@ -1386,7 +1405,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   left: 0.75rem;
   border-radius: 999px;
   background: var(--brand-solid);
-  color: #fff;
+  color: var(--brand-solid-fg);
   padding: 0.7rem 1rem;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1458,7 +1477,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-section-index {
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -1571,7 +1590,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 .twa-button--primary {
   background: var(--brand-solid);
-  color: #fff;
+  color: var(--brand-solid-fg);
 }
 
 .twa-button--primary:hover {
@@ -1584,8 +1603,8 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-button--secondary:hover {
-  border-color: var(--twa-brand);
-  color: var(--twa-brand);
+  border-color: var(--twa-accent);
+  color: #111111;
 }
 
 .twa-hero {
@@ -1665,7 +1684,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 .twa-hero h1 span:nth-child(2) {
   margin-left: 0;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-hero h1 span:nth-child(3) {
@@ -1700,7 +1719,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid var(--twa-border);
-  background: #07110c;
+  background: #111111;
 }
 
 .twa-hero-media::before {
@@ -1745,8 +1764,8 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   place-items: center;
   border: 1px solid rgb(255 255 255 / 0.46);
   border-radius: 50%;
-  background: rgb(8 13 10 / 0.72);
-  color: #f4f1e9;
+  background: rgb(194 187 147 / 0.92);
+  color: #111111;
   transform: translate(-50%, -50%);
 }
 
@@ -1760,7 +1779,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   right: clamp(1.4rem, 4vw, 3.5rem);
   bottom: clamp(1.4rem, 4vw, 3.5rem);
   margin: 0;
-  color: #f4f1e9;
+  color: #f2f1ec;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -1771,7 +1790,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   position: absolute;
   bottom: clamp(1.4rem, 4vw, 3.5rem);
   left: clamp(1.4rem, 4vw, 3.5rem);
-  color: #f4f1e9;
+  color: #f2f1ec;
   font-family: var(--font-display), sans-serif;
   font-size: clamp(1rem, 2.7vw, 2.4rem);
   font-weight: 800;
@@ -1789,7 +1808,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .dark .twa-about {
-  background: #0d1511;
+  background: #161614;
 }
 
 .twa-about__grid {
@@ -1863,7 +1882,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   min-width: 1rem;
   height: 1rem;
   margin-top: 0.14rem;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-about__portrait {
@@ -1873,13 +1892,13 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   aspect-ratio: 3 / 4;
   margin: 0;
   overflow: hidden;
-  background: var(--twa-brand);
+  background: #1b1b19;
 }
 
 .twa-about__portrait::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(145deg, rgb(20 83 45 / 0.08), rgb(3 12 7 / 0.46));
+  background: linear-gradient(145deg, rgb(17 17 17 / 0.08), rgb(10 10 9 / 0.46));
   content: "";
   mix-blend-mode: multiply;
   pointer-events: none;
@@ -1938,7 +1957,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .dark .twa-about__stats > div {
-  background: #0d1511;
+  background: #161614;
 }
 
 .twa-about__stats strong {
@@ -1978,7 +1997,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-benefit:hover {
-  border-color: color-mix(in srgb, var(--twa-brand) 56%, transparent);
+  border-color: color-mix(in srgb, var(--twa-accent) 72%, transparent);
   background: color-mix(in srgb, var(--twa-surface-soft) 78%, transparent);
   transform: translateY(-4px);
 }
@@ -2009,7 +2028,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 .twa-benefit > svg {
   width: clamp(2.3rem, 4vw, 3.6rem);
   height: auto;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
   stroke-width: 1.35;
 }
 
@@ -2058,7 +2077,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-price-card:hover {
-  border-color: color-mix(in srgb, var(--twa-brand) 58%, transparent);
+  border-color: color-mix(in srgb, var(--twa-accent) 72%, transparent);
   transform: translateY(-4px);
 }
 
@@ -2153,7 +2172,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 .twa-pricing-hero__intro svg {
   width: 1.25rem;
   flex: none;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-pricing-page__note {
@@ -2166,7 +2185,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .dark .twa-faq {
-  background: #0d1511;
+  background: #161614;
 }
 
 .twa-faq__grid {
@@ -2208,7 +2227,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-faq-list summary > span {
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
   font-size: 0.65rem;
   letter-spacing: 0.12em;
 }
@@ -2254,13 +2273,13 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-footer {
-  background: #050806;
-  color: #f4f1e9;
+  background: #0a0a09;
+  color: #f2f1ec;
   padding-top: clamp(4.5rem, 9vw, 8rem);
 }
 
 .twa-footer .twa-wordmark {
-  color: #f4f1e9;
+  color: #f2f1ec;
   font-size: clamp(1.4rem, 3vw, 2.2rem);
 }
 
@@ -2271,32 +2290,32 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 .twa-footer__blurb {
   max-width: 30rem;
-  color: rgb(244 241 233 / 0.62);
+  color: rgb(242 241 236 / 0.66);
   font-size: 0.94rem;
 }
 
 .twa-footer__links a {
   width: fit-content;
-  color: rgb(244 241 233 / 0.65);
+  color: rgb(242 241 236 / 0.68);
 }
 
 .twa-footer__links a.is-prominent {
   margin-top: 0.35rem;
-  border-bottom: 1px solid #22c55e;
-  color: #86efac;
+  border-bottom: 1px solid #c2bb93;
+  color: #c2bb93;
   padding-bottom: 0.3rem;
 }
 
 .twa-footer__social > p {
-  color: #f4f1e9;
+  color: #f2f1ec;
 }
 
 .twa-footer__social span {
-  color: rgb(244 241 233 / 0.65);
+  color: rgb(242 241 236 / 0.68);
 }
 
 .twa-footer__bottom {
-  color: rgb(244 241 233 / 0.48);
+  color: rgb(242 241 236 / 0.6);
 }
 
 .twa-footer__bottom span:last-child {
@@ -2803,7 +2822,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   place-items: center;
   border: 1px solid var(--twa-border);
   border-radius: 50%;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-assessment-hero__mark svg:first-child {
@@ -2923,17 +2942,17 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 .twa-assessment-progress li.is-current,
 .twa-assessment-progress li.is-complete {
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-assessment-progress li.is-current > span,
 .twa-assessment-progress li.is-complete > span {
-  border-color: var(--twa-brand);
+  border-color: var(--twa-accent-text);
 }
 
 .twa-assessment-progress li.is-complete > span {
   background: var(--twa-brand);
-  color: #fff;
+  color: var(--brand-solid-fg);
 }
 
 .twa-assessment-plan-panel {
@@ -3048,7 +3067,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-assessment-required {
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-assessment-optional {
@@ -3119,7 +3138,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 .twa-assessment-privacy-note svg {
   width: 1.1rem;
   flex: none;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
 }
 
 .twa-assessment-review-grid {
@@ -3153,7 +3172,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 .twa-assessment-review-group button {
   border: 0;
   background: transparent;
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
   font: inherit;
   font-size: 0.75rem;
   font-weight: 800;
@@ -3266,8 +3285,8 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   justify-content: center;
   margin-bottom: 1.5rem;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--twa-brand) 12%, var(--twa-assessment-surface));
-  color: var(--twa-brand);
+  background: color-mix(in srgb, var(--twa-accent) 22%, var(--twa-assessment-surface));
+  color: var(--twa-accent-text);
 }
 
 .twa-assessment-success__icon svg {
@@ -3324,7 +3343,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-assessment-success__next li span {
-  color: var(--twa-brand);
+  color: var(--twa-accent-text);
   font-size: 0.7rem;
   font-weight: 800;
 }

@@ -65,7 +65,7 @@ export default function AdminUsersView({ users }: { users: AdminUser[] }) {
         <button
           type="button"
           onClick={() => setShowNew(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover"
         >
           <span aria-hidden className="text-base leading-none">
             +
@@ -86,14 +86,14 @@ export default function AdminUsersView({ users }: { users: AdminUser[] }) {
               aria-pressed={active}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
                 active
-                  ? "bg-brand-solid text-white shadow-sm"
+                  ? "bg-brand-solid text-brand-solid-fg shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {t(TAB_LABEL[r])}
               <span
                 className={`rounded-full px-1.5 text-xs tabular-nums ${
-                  active ? "bg-white/20 text-white" : "bg-pill text-muted-foreground"
+                  active ? "bg-brand-solid-fg/20 text-brand-solid-fg" : "bg-pill text-muted-foreground"
                 }`}
               >
                 {counts[r]}
@@ -279,7 +279,7 @@ function NewClientModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={inputClass}
-              placeholder="deniz@alisanphysio.local"
+              placeholder="deniz@trainwithalisan.local"
             />
           </Field>
 
@@ -323,7 +323,7 @@ function NewClientModal({
             <button
               type="submit"
               disabled={pending}
-              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pending ? t("newClient.creating") : t("newClient.create")}
             </button>

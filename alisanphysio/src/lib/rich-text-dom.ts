@@ -502,7 +502,7 @@ export function splitLabelPrefix(text: string): LabelParts | null {
  * is exact). Only the WORD is decorated: the colon and the rest of the line
  * follow as a plain text node, so a label line always ends outside the span.
  * The caret at the end of "Cues:" therefore sits in plain text and whatever
- * is typed there (or after Enter) never takes on the label's bold green look
+ * is typed there (or after Enter) never takes on the label's bold accent look
  * — without the editor having to touch the DOM after a native edit (which
  * would put the browser's undo history out of step with the DOM).
  */

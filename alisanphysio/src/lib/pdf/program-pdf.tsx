@@ -67,17 +67,22 @@ export interface ProgramDoc {
 }
 
 // ---- Brand palette (print / light — a PDF is always a light document) -------
+// Mono + khaki, matching the app: ink headings and rules, khaki for the things
+// the eye should find (labels, doses, numbers), a khaki wash for the notes box.
 const C = {
-  brand: "#14532D",
-  brandBright: "#166534",
-  tint: "#E7F0EA",
-  heading: "#0F172A",
+  /** Headings, cover wordmark, bands and rules. */
+  heading: "#111111",
+  /** Accent text: labels, dose pills, exercise numbers (7:1 on white). */
+  accent: "#5C5A3B",
+  tint: "#ECEADF",
   /** Body copy: a dark, readable ink (not a light grey). */
-  ink: "#334155",
-  muted: "#64748B",
-  subtle: "#94A3B8",
-  border: "#E3E8EF",
-  white: "#FFFFFF",
+  ink: "#2B2B29",
+  muted: "#57564F",
+  subtle: "#6E6C64",
+  border: "#E3E1DA",
+  /** Video play badge: khaki disc with an ink icon. */
+  playBadge: "#C2BB93",
+  playIcon: "#111111",
 };
 
 // ---------------------------------------------------------------------------
@@ -126,10 +131,10 @@ const COVER_CLIENT_LINES = 3;
 const styles = StyleSheet.create({
   // Cover
   cover: { fontFamily: "Inter", color: C.heading, position: "relative" },
-  band: { height: 8, backgroundColor: C.brand },
+  band: { height: 8, backgroundColor: C.heading },
   bandBottom: {
     height: 8,
-    backgroundColor: C.brand,
+    backgroundColor: C.heading,
     position: "absolute",
     bottom: 0,
     left: 0,
@@ -146,14 +151,14 @@ const styles = StyleSheet.create({
     fontFamily: "Archivo",
     fontWeight: 800,
     fontSize: 34,
-    color: C.brand,
+    color: C.heading,
     letterSpacing: 0.2,
     textAlign: "center",
   },
   coverRule: {
     width: 56,
     height: 3,
-    backgroundColor: C.brand,
+    backgroundColor: C.heading,
     borderRadius: 2,
     marginTop: 30,
     marginBottom: 30,
@@ -180,14 +185,14 @@ const styles = StyleSheet.create({
   coverClient: {
     fontSize: 13,
     fontWeight: 600,
-    color: C.brand,
+    color: C.accent,
     marginTop: 16,
     textAlign: "center",
     maxLines: COVER_CLIENT_LINES,
     textOverflow: "ellipsis",
   },
   coverFooter: { position: "absolute", bottom: 44, left: 64, right: 64, alignItems: "center" },
-  coverSignature: { fontFamily: "Archivo", fontWeight: 700, fontSize: 15, color: C.brand },
+  coverSignature: { fontFamily: "Archivo", fontWeight: 700, fontSize: 15, color: C.heading },
   coverTagline: { fontSize: 10, color: C.muted, marginTop: 3 },
 
   // Content (deliberately no lineHeight here — see the note above)
@@ -209,7 +214,7 @@ const styles = StyleSheet.create({
     fontSize: 8.5,
     fontWeight: 700,
     letterSpacing: 1,
-    color: C.brand,
+    color: C.accent,
     marginBottom: 6,
   },
   notesBody: { fontSize: NOTES.fontSize, color: C.ink, lineHeight: NOTES.lineHeight },
@@ -219,13 +224,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 3,
     borderBottomWidth: 1.5,
-    borderBottomColor: C.brand,
+    borderBottomColor: C.heading,
     paddingBottom: 6,
   },
   dayDot: {
     width: 6,
     height: 16,
-    backgroundColor: C.brand,
+    backgroundColor: C.accent,
     borderRadius: 2,
     marginRight: 8,
   },
@@ -233,7 +238,7 @@ const styles = StyleSheet.create({
     fontFamily: "Archivo",
     fontWeight: 700,
     fontSize: 15,
-    color: C.brand,
+    color: C.heading,
     flexShrink: 1,
   },
 
@@ -251,7 +256,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     fontSize: 10,
     fontWeight: 700,
-    color: C.brand,
+    color: C.accent,
     marginTop: 1,
   },
   exName: {
@@ -273,10 +278,10 @@ const styles = StyleSheet.create({
     paddingTop: 2.5,
     paddingBottom: 2,
   },
-  pillText: { fontSize: 8.5, fontWeight: 700, color: C.brand, lineHeight: 1.2 },
+  pillText: { fontSize: 8.5, fontWeight: 700, color: C.accent, lineHeight: 1.2 },
   cues: { marginTop: CUES_TOP },
   cuesBody: { fontSize: CUES.fontSize, color: C.ink, lineHeight: CUES.lineHeight },
-  label: { fontWeight: 700, color: C.brand },
+  label: { fontWeight: 700, color: C.accent },
 
   // Video tile
   tile: {
@@ -304,7 +309,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: "rgba(20,83,45,0.85)",
+    backgroundColor: C.playBadge,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -464,7 +469,7 @@ function ThumbColumn({ ex }: { ex: PdfExercise }) {
           <View style={styles.playOverlay}>
             <View style={styles.playCircle}>
               <Svg width={10} height={10} viewBox="0 0 24 24">
-                <Path d="M8 5v14l11-7z" fill={C.white} />
+                <Path d="M8 5v14l11-7z" fill={C.playIcon} />
               </Svg>
             </View>
           </View>

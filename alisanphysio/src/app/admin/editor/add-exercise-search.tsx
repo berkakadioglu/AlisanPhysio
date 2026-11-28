@@ -250,7 +250,7 @@ export default function AddExerciseSearch({
                 >
                   <span
                     aria-hidden
-                    className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-brand-solid text-white"
+                    className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-brand-solid text-brand-solid-fg"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </span>

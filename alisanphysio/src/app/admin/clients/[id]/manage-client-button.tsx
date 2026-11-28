@@ -208,7 +208,7 @@ function ManageModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={inputClass}
-              placeholder="name@alisanphysio.local"
+              placeholder="name@trainwithalisan.local"
             />
             <p className="text-xs text-subtle-foreground">{t("manage.emailHint")}</p>
           </div>
@@ -292,7 +292,7 @@ function ManageModal({
             <button
               type="submit"
               disabled={pending}
-              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pending ? t("common.saving") : t("manage.save")}
             </button>

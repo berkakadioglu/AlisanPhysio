@@ -48,7 +48,7 @@ import {
 const cardClass =
   "min-w-0 rounded-2xl border border-border bg-surface/65 p-5 shadow-soft sm:p-6";
 const primaryButton =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-solid-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-55";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-55";
 const secondaryButton =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-brand/35 hover:bg-brand-tint hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-55";
 const inputClass =
@@ -572,7 +572,7 @@ function AppointmentCard({
           )}
         </div>
         {!compact && (
-          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid text-white">
+          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-solid text-brand-solid-fg">
             <CalendarDays className="h-5 w-5" aria-hidden />
           </span>
         )}
@@ -615,7 +615,7 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
   const { t } = useI18n();
   const style: Record<AppointmentStatus, string> = {
     pending: "bg-[var(--warning-tint)] text-[var(--warning)]",
-    confirmed: "bg-brand-solid text-white",
+    confirmed: "bg-brand-solid text-brand-solid-fg",
     cancelled: "bg-pill text-muted-foreground",
     completed: "bg-brand-tint text-brand",
   };
@@ -725,7 +725,7 @@ function MonthCalendar({
               onClick={() => onSelectDate(date)}
               className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl border px-0.5 py-1.5 text-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:min-h-14 sm:text-sm ${
                 selected
-                  ? "border-brand bg-brand-solid font-bold text-white shadow-sm"
+                  ? "border-brand bg-brand-solid font-bold text-brand-solid-fg shadow-sm"
                   : selectable
                     ? "border-brand/25 bg-brand-tint font-semibold text-foreground hover:border-brand/45"
                     : "border-transparent text-subtle-foreground opacity-55"
@@ -736,14 +736,14 @@ function MonthCalendar({
                 {count > 0 && (
                   <span
                     className={`h-1.5 min-w-1.5 rounded-full ${
-                      selected ? "bg-white" : "bg-brand"
+                      selected ? "bg-brand-solid-fg" : "bg-brand"
                     }`}
                   />
                 )}
                 {hasProposal && (
                   <span
                     className={`h-1.5 min-w-1.5 rounded-full ${
-                      selected ? "bg-white/65" : "bg-[var(--warning)]"
+                      selected ? "bg-brand-solid-fg/65" : "bg-[var(--warning)]"
                     }`}
                   />
                 )}
@@ -975,7 +975,7 @@ function PendingProposals({
   return (
     <section className="min-w-0 rounded-2xl border border-brand/25 bg-brand-tint p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand-solid text-white">
+        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand-solid text-brand-solid-fg">
           <Clock3 className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">

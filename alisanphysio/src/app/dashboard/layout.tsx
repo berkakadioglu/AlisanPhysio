@@ -11,7 +11,6 @@ import ClientDashboardShell, {
   type DashboardTab,
 } from "@/components/client-dashboard-shell";
 import AppHeader from "./app-header";
-import WhatsAppButton from "./whatsapp-button";
 
 // Inherited by every /dashboard page (their metadata only sets a title).
 export const metadata: Metadata = {
@@ -19,8 +18,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Wraps all client-facing pages (/dashboard/*) and adds the floating WhatsApp
- * button. Admin and login pages are outside this layout, so they don't get it.
+ * Wraps all client-facing pages (/dashboard/*): the app header plus the client
+ * dashboard shell. Admin and login pages are outside this layout.
  */
 export default async function DashboardLayout({
   children,
@@ -97,7 +96,6 @@ export default async function DashboardLayout({
       >
         {children}
       </ClientDashboardShell>
-      <WhatsAppButton />
     </>
   );
 }

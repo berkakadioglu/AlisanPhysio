@@ -70,7 +70,7 @@ export function openPendingWindow(message: string, title: string): Window | null
     const note = doc.createElement("p");
     note.textContent = message;
     note.style.cssText =
-      "font:16px -apple-system,system-ui,sans-serif;color:#475569;text-align:center;margin:40vh 16px 0";
+      "font:16px -apple-system,system-ui,sans-serif;color:#57564f;text-align:center;margin:40vh 16px 0";
     doc.body.appendChild(note);
   } catch {
     // The note is cosmetic; the PDF still loads into the window.

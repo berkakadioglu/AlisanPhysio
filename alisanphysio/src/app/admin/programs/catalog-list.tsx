@@ -45,7 +45,7 @@ export default function CatalogList({ programs, clientId, timeZone }: {
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div><h1 className="font-display text-3xl font-extrabold text-foreground">{t("catalog.heading")}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("catalog.intro")}</p></div>
-      <Link href="/admin/programs/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-solid-hover"><Plus className="h-4 w-4" aria-hidden />{t("catalog.create")}</Link>
+      <Link href="/admin/programs/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg hover:bg-brand-solid-hover"><Plus className="h-4 w-4" aria-hidden />{t("catalog.create")}</Link>
     </header>
     <label className="mt-7 flex max-w-lg items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3">
       <Search className="h-4 w-4 flex-none text-muted-foreground" aria-hidden />

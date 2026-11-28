@@ -74,7 +74,7 @@ export default function CatalogAssignForm({ sourceId, clients, initialClientId =
     </div>
     {error && !taken && <p role="alert" className="text-sm text-danger">{error}</p>}
     {error && !loaded && <button type="button" onClick={() => { setError(null); setRetry((value) => value + 1); }} className="min-h-11 text-sm font-semibold text-brand">{t("catalog.retry")}</button>}
-    <button type="submit" disabled={!clientId || !loaded || taken || !isMonthStart(date) || saving} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-solid px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-solid-hover disabled:opacity-50 sm:w-auto">
+    <button type="submit" disabled={!clientId || !loaded || taken || !isMonthStart(date) || saving} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-solid px-5 py-3 text-sm font-semibold text-brand-solid-fg transition hover:bg-brand-solid-hover disabled:opacity-50 sm:w-auto">
       {saving ? t("catalog.assigning") : t("catalog.assignAndEdit")}
     </button>
   </form>;

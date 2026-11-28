@@ -18,6 +18,7 @@ import {
   showBlobIn,
   watchExportResult,
 } from "@/lib/pdf-download";
+import { pdfFileName, pdfKindFor } from "@/lib/pdf/file-name";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 
@@ -172,7 +173,13 @@ export default function ProgramExportButton(props: Props) {
       const blob = await res.blob();
       const filename =
         filenameFromDisposition(res.headers.get("content-disposition")) ??
-        `alisanphysio-${lang}.pdf`;
+        pdfFileName({
+          kind: pdfKindFor(doc.kind, doc.monthStart),
+          lang,
+          firstName: doc.clientName,
+          monthStart: doc.monthStart,
+          title: doc.title,
+        }).unicode;
       if (target && !target.closed) {
         showBlobIn(target, blob, filename);
       } else if (isAppleTouchDevice(navigator)) {
