@@ -77,6 +77,8 @@ export default function ProgrammeDetailContent({
           notes={program.notes}
           days={days}
           initialDay={dayIndexFromParam(dayParam, days.length)}
+          // Staff "view as client" keeps the workout in memory only (never in the browser's storage).
+          workoutScope={readOnly ? null : program.id}
           beforeDays={
             !readOnly && reviewable && items.length > 0 ? (
               // Keyed: a server element handed to the client view (React warns otherwise).

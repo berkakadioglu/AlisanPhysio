@@ -98,9 +98,196 @@ export function youtubePlayerUrl(id: string): string {
   return `${youtubeEmbedUrl(id)}?autoplay=1&playsinline=1&rel=0`;
 }
 
+/**
+ * The player in "muted-loop" mode (the programme list and the workout): the
+ * same tap-to-play URL, plus muted autoplay (iOS allows autoplay in an iframe
+ * only when muted, so the first tap plays without a second tap on YouTube's own
+ * button), an endless loop of the one video (`loop` needs `playlist=<id>`), and
+ * the IFrame API over postMessage (`enablejsapi`, `origin`) for the sound
+ * button. `origin` is the page's own origin, never a path.
+ */
+export function youtubeMutedLoopUrl(id: string, origin: string): string {
+  return `${youtubePlayerUrl(id)}&mute=1&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+}
+
+/** The origin the nocookie player posts from, and the only one we post to. */
+export const YOUTUBE_PLAYER_ORIGIN = "https://www.youtube-nocookie.com";
+
+/** What one message from the player tells us; every field is optional. */
+export type YouTubePlayerUpdate = {
+  /** The player answered our "listening" handshake: commands now reach it. */
+  ready?: boolean;
+  /** The player's own muted flag. Careful: after a REFUSED unmute it still
+   *  says false (with the video paused); the refusal is `autoplayBlocked`. */
+  muted?: boolean;
+  /** -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued. */
+  playerState?: number;
+  /** The browser refused playback with sound (no gesture it accepts). */
+  autoplayBlocked?: boolean;
+};
+
+/** Player events we read. Any of them means the player handles commands. */
+const PLAYER_EVENTS = new Set([
+  "initialDelivery",
+  "onReady",
+  "infoDelivery",
+  "onStateChange",
+  "onVolumeChange",
+  "onAutoplayBlocked",
+]);
+
+/**
+ * Reads one IFrame API ("widget") message from the player. YouTube posts JSON
+ * strings: {"event":"initialDelivery","info":{…}} and {"event":"onReady"} once
+ * it hears us, then {"event":"infoDelivery","info":{…}} with only the CHANGED
+ * fields (e.g. {"muted":true,"volume":100}, {"playerState":1,"currentTime":…}),
+ * and the events we subscribed to ({"event":"onAutoplayBlocked"}). Anything
+ * else (non-JSON, other events, odd shapes) gives null. Check the message's
+ * origin and source BEFORE calling this.
+ */
+export function parseYouTubeMessage(data: unknown): YouTubePlayerUpdate | null {
+  let msg: unknown = data;
+  if (typeof data === "string") {
+    try {
+      msg = JSON.parse(data);
+    } catch {
+      return null;
+    }
+  }
+  if (!msg || typeof msg !== "object") return null;
+  const { event, info } = msg as { event?: unknown; info?: unknown };
+  if (typeof event !== "string" || !PLAYER_EVENTS.has(event)) return null;
+
+  const update: YouTubePlayerUpdate = { ready: true };
+  if (event === "onAutoplayBlocked") update.autoplayBlocked = true;
+  if (event === "onStateChange" && typeof info === "number") update.playerState = info;
+  if (info && typeof info === "object") {
+    const { muted, playerState } = info as { muted?: unknown; playerState?: unknown };
+    if (typeof muted === "boolean") update.muted = muted;
+    if (typeof playerState === "number" && Number.isFinite(playerState)) update.playerState = playerState;
+  }
+  return update;
+}
+
+/** Our id in the widget protocol (each iframe is its own window, so one id is enough). */
+const WIDGET_ID = 1;
+const LISTEN_EVERY_MS = 250;
+const LISTEN_TRIES = 120; // keep knocking for ~30 s on a slow connection
+
+/** A live link to one muted-loop player iframe (see linkYouTubePlayer). */
+export type YouTubePlayerLink = {
+  /** Mute, or turn the sound on (unMute + full volume + play). Sent now if the
+   *  player listens, otherwise the latest choice is sent once it does. */
+  setMuted(muted: boolean): void;
+  disconnect(): void;
+};
+
+/**
+ * Talks to a nocookie player iframe (loaded with enablejsapi=1&origin=…) over
+ * the IFrame API's postMessage protocol, without YouTube's script: it knocks
+ * with {"event":"listening"} until the player answers, then the player posts
+ * its state (muted, playerState) and accepts {"event":"command","func":…}.
+ * Only messages from the nocookie origin AND this iframe's window count.
+ *
+ * Sound on = unMute + setVolume 100 + playVideo. If the browser refuses it
+ * (iOS without a gesture it accepts: the video pauses, the player still says
+ * muted:false and fires onAutoplayBlocked), we go back to muted playback once
+ * (mute + playVideo, always allowed), so the video keeps looping and the
+ * player's muted:true report turns the button back to "Sound on".
+ * `win` is injectable for tests.
+ */
+export function linkYouTubePlayer(
+  iframe: HTMLIFrameElement,
+  onUpdate: (update: YouTubePlayerUpdate) => void,
+  win: Window = window,
+): YouTubePlayerLink {
+  let ready = false;
+  let pending: boolean | null = null; // the viewer's latest sound choice, not yet sent
+  let soundAsked = false; // sound on was sent and not yet refused or muted again
+  let timer: number | undefined; // win.setInterval's id
+  let tries = 0;
+
+  const post = (message: Record<string, unknown>) =>
+    iframe.contentWindow?.postMessage(
+      JSON.stringify({ ...message, id: WIDGET_ID, channel: "widget" }),
+      YOUTUBE_PLAYER_ORIGIN,
+    );
+  const command = (func: string, args: unknown[] = []) => post({ event: "command", func, args });
+  const apply = (muted: boolean) => {
+    soundAsked = !muted;
+    if (muted) return command("mute");
+    command("unMute");
+    command("setVolume", [100]);
+    // A refused unmute pauses the video: playVideo either keeps it playing
+    // with sound or makes the player report onAutoplayBlocked.
+    command("playVideo");
+  };
+  const stop = () => {
+    if (timer !== undefined) win.clearInterval(timer);
+    timer = undefined;
+  };
+  const listen = () => {
+    stop();
+    tries = 0;
+    post({ event: "listening" });
+    timer = win.setInterval(() => {
+      if (ready || ++tries > LISTEN_TRIES) return stop();
+      post({ event: "listening" });
+    }, LISTEN_EVERY_MS);
+  };
+  // A (re)loaded player is a new player: knock again.
+  const onLoad = () => {
+    ready = false;
+    listen();
+  };
+  const onMessage = (e: MessageEvent) => {
+    if (e.origin !== YOUTUBE_PLAYER_ORIGIN || !iframe.contentWindow || e.source !== iframe.contentWindow) return;
+    const update = parseYouTubeMessage(e.data);
+    if (!update) return;
+    if (!ready) {
+      ready = true;
+      stop();
+      // Events are opt-in; the refusal is the one the muted flag does not show.
+      command("addEventListener", ["onAutoplayBlocked"]);
+      if (pending !== null) apply(pending);
+      pending = null;
+    }
+    if (update.autoplayBlocked && soundAsked) {
+      soundAsked = false; // once: never loop if even muted playback is blocked
+      command("mute");
+      command("playVideo");
+    }
+    onUpdate(update);
+  };
+
+  win.addEventListener("message", onMessage);
+  iframe.addEventListener("load", onLoad);
+  // Already on YouTube's page (cross-origin, so no contentDocument)? Knock now.
+  // While it is still the initial about:blank, wait for "load": posting to a
+  // window of another origin only logs console errors.
+  if (iframe.contentDocument === null) listen();
+
+  return {
+    setMuted(muted) {
+      if (ready) apply(muted);
+      else pending = muted;
+    },
+    disconnect() {
+      stop();
+      win.removeEventListener("message", onMessage);
+      iframe.removeEventListener("load", onLoad);
+    },
+  };
+}
+
 /** Thumbnail used for the click-to-load facade. */
 export function youtubeThumb(id: string): string {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+
+/** The small 16:9 list thumbnail (mqdefault is 320×180, no black bars). */
+export function youtubeListThumb(id: string): string {
+  return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 }
 
 /**

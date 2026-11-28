@@ -34,7 +34,9 @@ test("no total exercise count anywhere in the view; days by number, never by id"
   assert.match(view, /dayParamFor\(index\)/);
   assert.match(view, /replaceState\(null/);
   assert.doesNotMatch(view, /day\.id|searchParams\.set\("day", d/);
-  assert.match(view, /data-twa-slot="start-workout"/, "space reserved for a future Start workout button");
+  assert.doesNotMatch(view, /data-twa-slot="start-workout"/, "the reserved slot became the real entry");
+  assert.match(view, /from "@\/components\/workout\/workout-entry"/);
+  assert.match(view, /<WorkoutEntry[\s\S]*?dayNumber=\{dayIndex \+ 1\}[\s\S]*?scope=\{workoutScope \?\? null\}/, "Start workout under the day heading, by day NUMBER");
   assert.match(view, /\(max-width: 767px\)/, "one open row at a time on phones");
 });
 

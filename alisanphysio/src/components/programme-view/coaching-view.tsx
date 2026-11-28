@@ -35,7 +35,16 @@ function Part({ part, lang }: { part: CoachingPart; lang: Lang }) {
   );
 }
 
-export default function CoachingView({ content, lang }: { content: CoachingContent; lang: Lang }) {
+export default function CoachingView({
+  content,
+  lang,
+  cuesLabel = true,
+}: {
+  content: CoachingContent;
+  lang: Lang;
+  /** Show the "How to" label over the cues (the workout's "How to do it" disclosure already says it). */
+  cuesLabel?: boolean;
+}) {
   if (content.sections.length === 0) return null;
   return (
     <div className="space-y-4" data-twa-coaching>
@@ -63,7 +72,7 @@ export default function CoachingView({ content, lang }: { content: CoachingConte
           case "cues":
             return (
               <div key={index} className="min-w-0 space-y-1.5" data-twa-block="cues">
-                <Label>{partLabel(section.part, lang)}</Label>
+                {cuesLabel && <Label>{partLabel(section.part, lang)}</Label>}
                 <RichBlocks
                   blocks={section.part.blocks}
                   size="base"

@@ -1,28 +1,39 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ChevronDown, VideoOff } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import { coachingContent } from "@/lib/coaching-blocks";
 import { dayParamFor } from "@/lib/share-link";
 import type { ViewDay, ViewExercise } from "@/lib/programme-view";
 import { isRichTextEmpty, richTextToPlain } from "@/lib/rich-text";
+import { youtubeListThumb } from "@/lib/youtube";
 import RichText from "@/components/rich-text";
 import YouTubeEmbed from "@/components/youtube-embed";
+import WorkoutEntry from "@/components/workout/workout-entry";
 import CoachingView from "./coaching-view";
 
 /** Phones: only one exercise open at a time. */
 const PHONE_QUERY = "(max-width: 767px)";
 /** Notes longer than this start folded to a few lines, with "Read more". */
 const NOTES_FOLD_CHARS = 320;
+/** The row's 16:9 tile: 112×63 on phones, 144×81 from sm up (same size with or without a video). */
+const TILE = "relative aspect-video w-[112px] flex-none overflow-hidden rounded-[10px] sm:w-[144px]";
+
+function isPhone(): boolean {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.(PHONE_QUERY).matches);
+}
 
 /**
  * THE programme view, used in three places: the private link page
  * (/p/<token>), the client's own programme page and the staff "view as
- * client" preview. Notes in a khaki box, day tabs (sticky), and a readable
- * list where tapping a row opens its video (plays inline) and coaching text.
- * No exercise totals anywhere. The selected day lives in the URL as a NUMBER
- * (?day=2), never as an id: day ids change on every Save.
+ * client" preview. Notes in a khaki box, day tabs (sticky), the day's Start
+ * workout entry, and a "video first" list: every row shows the video's real
+ * thumbnail. Tapping the thumbnail opens the row AND plays the video (muted,
+ * so iOS needs no second tap); tapping the name opens the row (video facade +
+ * coaching text) without playing. No exercise totals anywhere. The selected
+ * day lives in the URL as a NUMBER (?day=2), never as an id: day ids change on
+ * every Save.
  */
 export default function ProgrammeView({
   lang,
@@ -32,6 +43,7 @@ export default function ProgrammeView({
   syncUrl = true,
   bleed = false,
   beforeDays,
+  workoutScope,
 }: {
   lang: Lang;
   notes: string | null;
@@ -44,10 +56,18 @@ export default function ProgrammeView({
   bleed?: boolean;
   /** Rendered between the notes and the days (the dashboard's monthly review action). */
   beforeDays?: ReactNode;
+  /**
+   * Where the workout keeps its progress on this device: the program id on the
+   * client's dashboard, a hash of the link token on the link page; null =
+   * staff view-as-client, kept in memory only.
+   */
+  workoutScope?: string | null;
 }) {
   const [dayIndex, setDayIndex] = useState(() => (initialDay >= 0 && initialDay < days.length ? initialDay : 0));
   const [openKeys, setOpenKeys] = useState<string[]>([]);
   const [lastOpened, setLastOpened] = useState<string | null>(null);
+  /** The row whose video plays (its thumbnail was tapped); closing that row stops it. */
+  const [playingKey, setPlayingKey] = useState<string | null>(null);
   const id = useId();
   const panelRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -78,6 +98,7 @@ export default function ProgrammeView({
     setDayIndex(index);
     setOpenKeys([]);
     setLastOpened(null);
+    setPlayingKey(null);
     if (syncUrl) {
       try {
         const url = new URL(window.location.href);
@@ -108,11 +129,35 @@ export default function ProgrammeView({
     document.getElementById(`${id}-tab-${next}`)?.focus();
   }
 
+  /**
+   * Open a row; `play` (its thumbnail was tapped) also starts its video. On a
+   * phone the previously open row closes, which unmounts (stops) its video;
+   * any row that stays open but is no longer the playing one falls back to
+   * its facade, so only one video ever plays.
+   */
+  function openRow(key: string, play: boolean) {
+    const keys = isPhone() ? [key] : openKeys.includes(key) ? openKeys : [...openKeys, key];
+    setOpenKeys(keys);
+    setPlayingKey((current) => (play ? key : current && keys.includes(current) ? current : null));
+    setLastOpened(key);
+  }
+
+  /** The workout opened above the list: close every row, which unmounts (stops) any playing video. */
+  const closeRows = useCallback(() => {
+    setOpenKeys([]);
+    setPlayingKey(null);
+    setLastOpened(null);
+  }, []);
+
+  /** The name area: open (without playing) or close the row; closing stops its video. */
   function toggle(key: string) {
-    const opening = !openKeys.includes(key);
-    const phone = typeof window !== "undefined" && window.matchMedia?.(PHONE_QUERY).matches;
-    setOpenKeys((keys) => (!opening ? keys.filter((k) => k !== key) : phone ? [key] : [...keys, key]));
-    setLastOpened(opening ? key : null);
+    if (!openKeys.includes(key)) {
+      openRow(key, false);
+      return;
+    }
+    setOpenKeys((keys) => keys.filter((k) => k !== key));
+    setPlayingKey((current) => (current === key ? null : current));
+    setLastOpened(null);
   }
 
   return (
@@ -171,26 +216,34 @@ export default function ProgrammeView({
             aria-labelledby={days.length > 1 ? `${id}-tab-${dayIndex}` : undefined}
             className="mt-5 min-w-0 scroll-mt-20"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="break-words font-display text-[22px] font-extrabold leading-tight text-foreground [overflow-wrap:anywhere]">
-                  {day.title}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">{t(lang, "view.tapHint")}</p>
-              </div>
-              {/* Reserved for a future "Start workout" button (not rendered yet). */}
-              <div data-twa-slot="start-workout" className="min-h-11 flex-none" aria-hidden />
+            <h2 className="break-words font-display text-2xl font-extrabold leading-[1.1] text-foreground [overflow-wrap:anywhere]">
+              {day.title}
+            </h2>
+
+            {/* Start workout (or the resume card), full width under the day title. */}
+            <div className="mt-3.5">
+              <WorkoutEntry
+                key={dayIndex}
+                lang={lang}
+                day={day}
+                dayNumber={dayIndex + 1}
+                scope={workoutScope ?? null}
+                onOpen={closeRows}
+              />
             </div>
 
-            <ol key={dayIndex} className="mt-3.5 overflow-hidden rounded-2xl border border-border bg-surface">
+            <p className="mt-4 text-[13px] leading-snug text-muted-foreground">{t(lang, "view.tapHint")}</p>
+
+            <ol key={dayIndex} className="mt-2 overflow-hidden rounded-2xl border border-border bg-surface">
               {day.exercises.map((exercise, index) => (
                 <Row
                   key={exercise.key}
                   exercise={exercise}
-                  number={index + 1}
                   first={index === 0}
                   open={openKeys.includes(exercise.key)}
+                  playing={playingKey === exercise.key && openKeys.includes(exercise.key)}
                   onToggle={() => toggle(exercise.key)}
+                  onPlay={() => openRow(exercise.key, true)}
                   rowRef={(el) => {
                     if (el) rowRefs.current.set(exercise.key, el);
                     else rowRefs.current.delete(exercise.key);
@@ -243,56 +296,50 @@ function Notes({ notes, lang }: { notes: string | null; lang: Lang }) {
 
 function Row({
   exercise,
-  number,
   first,
   open,
+  playing,
   onToggle,
+  onPlay,
   rowRef,
   lang,
 }: {
   exercise: ViewExercise;
-  number: number;
   first: boolean;
   open: boolean;
+  /** Open AND its thumbnail was tapped: the panel's player starts (muted) right away. */
+  playing: boolean;
+  /** The name area: open / close without playing. */
   onToggle: () => void;
+  /** The thumbnail: open the row and play its video. */
+  onPlay: () => void;
   rowRef: (el: HTMLLIElement | null) => void;
   lang: Lang;
 }) {
   const panelId = useId();
   const content = useMemo(() => coachingContent(exercise.instructions), [exercise.instructions]);
-  const hasVideo = Boolean(exercise.videoId);
-  const expandable = hasVideo || Boolean(exercise.externalUrl) || content.sections.length > 0;
+  const videoId = exercise.videoId;
+  const expandable = Boolean(videoId) || Boolean(exercise.externalUrl) || content.sections.length > 0;
+  const playLabel = t(lang, "prog.playVideo", { name: exercise.name });
 
   const head = (
     <>
-      <span className="w-6 flex-none text-[13px] tabular-nums text-subtle-foreground">{number}</span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="break-words text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="break-words text-[15px] font-semibold leading-[1.3] text-foreground [overflow-wrap:anywhere]">
           {exercise.name}
         </span>
-        {(exercise.dose || content.optional) && (
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {exercise.dose && (
-              <span className="break-words text-sm font-bold tabular-nums text-brand [overflow-wrap:anywhere]">{exercise.dose}</span>
-            )}
-            {content.optional && (
-              <span
-                className="rounded-full border border-border px-2 py-px text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
-                data-twa-optional
-              >
-                {t(lang, "view.optional")}
-              </span>
-            )}
+        {exercise.dose && (
+          <span className="break-words text-[13px] font-bold tabular-nums text-brand [overflow-wrap:anywhere]">{exercise.dose}</span>
+        )}
+        {content.optional && (
+          <span
+            className="self-start rounded-full border border-border px-2 py-px text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
+            data-twa-optional
+          >
+            {t(lang, "view.optional")}
           </span>
         )}
       </span>
-      {hasVideo && !open && (
-        <span aria-hidden className="flex h-[34px] w-14 flex-none items-center justify-center rounded-lg border border-border bg-video-tile">
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-play-badge">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-        </span>
-      )}
       {expandable && (
         <ChevronDown
           aria-hidden
@@ -304,29 +351,74 @@ function Row({
 
   return (
     <li ref={rowRef} className={`scroll-mt-20 ${first ? "" : "border-t border-border"}`} data-twa-row>
-      {expandable ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={onToggle}
-          className="flex min-h-[58px] w-full min-w-0 items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-pill/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-        >
-          {head}
-        </button>
-      ) : (
-        <div className="flex min-h-[58px] min-w-0 items-center gap-3 px-3.5 py-2.5">{head}</div>
-      )}
+      <div className="flex min-w-0 items-center gap-3 px-3 py-2.5">
+        {videoId ? (
+          // One tap opens the row and plays the video (muted, so iOS needs no second tap).
+          <button
+            type="button"
+            onClick={onPlay}
+            aria-label={playLabel}
+            className={`${TILE} group block bg-video-tile focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={youtubeListThumb(videoId)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
+            <span
+              aria-hidden
+              className="absolute left-1/2 top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-play-badge shadow-sm transition group-hover:scale-110 motion-reduce:transition-none"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="ml-px h-3 w-3 text-play-badge-fg">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </span>
+          </button>
+        ) : (
+          // Same size as a thumbnail so the names stay aligned; not a button.
+          <span
+            className={`${TILE} flex flex-col items-center justify-center gap-1 border border-border bg-pill text-subtle-foreground`}
+            data-twa-no-video
+          >
+            <VideoOff aria-hidden className="h-4 w-4" />
+            <span className="text-[11px] font-medium leading-none">{t(lang, "view.noVideo")}</span>
+          </span>
+        )}
+
+        {expandable ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={onToggle}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 self-stretch rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {head}
+          </button>
+        ) : (
+          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 self-stretch">{head}</div>
+        )}
+      </div>
       {expandable && (
         <div id={panelId} hidden={!open}>
           {open && (
-            <div className="space-y-4 px-3.5 pb-5 sm:pl-[3.25rem]" data-twa-panel>
-              {exercise.videoId && (
+            <div className="space-y-3 px-3 pb-4" data-twa-panel>
+              {videoId && (
                 <div className="max-w-xl space-y-1.5">
                   <YouTubeEmbed
-                    id={exercise.videoId}
+                    // A thumbnail tap remounts the player straight into playing,
+                    // and back to its facade when another row's video starts.
+                    key={`${videoId}-${playing ? "play" : "facade"}`}
+                    id={videoId}
                     title={exercise.name}
-                    playLabel={t(lang, "prog.playVideo", { name: exercise.name })}
+                    playLabel={playLabel}
+                    mode="muted-loop"
+                    soundOnLabel={t(lang, "wo.soundOn")}
+                    muteLabel={t(lang, "wo.mute")}
+                    autoplay={playing}
                   />
                   <p className="text-xs text-muted-foreground">{t(lang, "view.playsInline")}</p>
                 </div>
