@@ -306,7 +306,6 @@ export {
   firstNameOf,
   pdfFileName,
   pdfKindFor,
-  slugify,
   type PdfFileName,
   type PdfFileNameInput,
   type PdfKind,

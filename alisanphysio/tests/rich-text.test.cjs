@@ -30,119 +30,7 @@ const RichTextModule = require("../src/components/rich-text.tsx");
 const RichText = RichTextModule.default;
 const { RichTextExcerpt } = RichTextModule;
 
-// ---------------------------------------------------------------------------
-// A tiny fake DOM (just what rich-text-dom reads and writes) + an HTML parser
-// good enough for clipboard snippets from Chrome, Google Docs and Word.
-// ---------------------------------------------------------------------------
-
-class FakeText {
-  constructor(text) {
-    this.nodeType = 3;
-    this.nodeName = "#text";
-    this.nodeValue = text;
-    this.childNodes = [];
-  }
-}
-class FakeComment {
-  constructor(text) {
-    this.nodeType = 8;
-    this.nodeName = "#comment";
-    this.nodeValue = text;
-    this.childNodes = [];
-  }
-}
-class FakeElement {
-  constructor(tag) {
-    this.nodeType = 1;
-    this.nodeName = tag.toUpperCase();
-    this.nodeValue = null;
-    this.childNodes = [];
-    this.attrs = new Map();
-  }
-  getAttribute(name) {
-    return this.attrs.has(name) ? this.attrs.get(name) : null;
-  }
-  setAttribute(name, value) {
-    this.attrs.set(name, String(value));
-  }
-  appendChild(child) {
-    this.childNodes.push(child);
-    return child;
-  }
-}
-const fakeDoc = {
-  createElement: (tag) => new FakeElement(tag),
-  createTextNode: (text) => new FakeText(text),
-};
-
-function el(tag, attrs, ...children) {
-  const node = new FakeElement(tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) node.setAttribute(k, v);
-  for (const child of children) node.appendChild(typeof child === "string" ? new FakeText(child) : child);
-  return node;
-}
-
-const VOID = new Set(["BR", "IMG", "META", "LINK", "HR", "INPUT", "SOURCE", "WBR"]);
-const ENTITIES = { nbsp: "\u00a0", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
-const decode = (s) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, name) => {
-    if (name[0] === "#") return String.fromCodePoint(name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10));
-    return ENTITIES[name.toLowerCase()] ?? m;
-  });
-
-/** Parses an HTML snippet into a fake <body>. */
-function parseHtml(html) {
-  const body = new FakeElement("body");
-  const stack = [body];
-  const top = () => stack[stack.length - 1];
-  let i = 0;
-  while (i < html.length) {
-    if (html.startsWith("<!--", i)) {
-      const end = html.indexOf("-->", i + 4);
-      const stop = end < 0 ? html.length : end;
-      top().appendChild(new FakeComment(html.slice(i + 4, stop)));
-      i = stop + 3;
-    } else if (html.startsWith("<!", i) || html.startsWith("<?", i)) {
-      const end = html.indexOf(">", i);
-      top().appendChild(new FakeComment(html.slice(i + 2, end)));
-      i = end + 1;
-    } else if (html.startsWith("</", i)) {
-      const end = html.indexOf(">", i);
-      const name = html.slice(i + 2, end).trim().toUpperCase();
-      const at = stack.map((n) => n.nodeName).lastIndexOf(name);
-      if (at > 0) stack.length = at;
-      i = end + 1;
-    } else if (html[i] === "<" && /[a-z]/i.test(html[i + 1] ?? "")) {
-      const m = /^<([a-z][\w:-]*)/i.exec(html.slice(i));
-      const node = new FakeElement(m[1]);
-      let j = i + m[0].length;
-      const attrRe = /\s*([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/y;
-      for (;;) {
-        attrRe.lastIndex = j;
-        const a = attrRe.exec(html);
-        if (!a || a[0].trim() === "") break;
-        node.setAttribute(a[1].toLowerCase(), decode(a[2] ?? a[3] ?? a[4] ?? ""));
-        j = attrRe.lastIndex;
-      }
-      const end = html.indexOf(">", j);
-      const selfClosing = html[end - 1] === "/";
-      top().appendChild(node);
-      if (["HTML", "HEAD", "BODY"].includes(node.nodeName)) {
-        // Flatten document wrappers into our body (like a parser would).
-        top().childNodes.pop();
-        if (node.nodeName === "HEAD") stack.push(node);
-      } else if (!VOID.has(node.nodeName) && !selfClosing) stack.push(node);
-      i = end + 1;
-    } else {
-      const next = html.indexOf("<", i + 1);
-      const stop = next < 0 ? html.length : next;
-      top().appendChild(new FakeText(decode(html.slice(i, stop))));
-      i = stop;
-    }
-  }
-  return body;
-}
-const fakeParser = { parseFromString: (html) => ({ body: parseHtml(html) }) };
+const { FakeComment, FakeText, fakeDoc, el, fakeParser } = require("./fixtures/fake-dom.cjs");
 
 /** A div root holding the given nodes (the editor's contentEditable). */
 function editorRoot(nodes) {
@@ -187,21 +75,23 @@ test("inline parsing: bold, italic, strike, nesting, intraword and stray asteris
   assert.deepEqual(parseInline("**unclosed"), [{ type: "text", text: "**unclosed" }]);
 });
 
-test("legacy bullets (* and •) keep their marker; labels are detected as typed", () => {
+test("legacy bullets (* and •) keep their marker; labels are detected as typed, colon kept", () => {
   const lines = parseLines("* one\n• two\n- three");
   assert.deepEqual(lines.map((l) => [l.kind, l.marker]), [["item", "*"], ["item", "•"], ["item", "-"]]);
   const blocks = parseRichText("Goal: Improve cervical strength.\n\nCues:\n\n* Keep neutral.\n- Use a towel");
   assert.equal(blocks.length, 3);
-  assert.deepEqual(blocks[0], { type: "paragraph", lines: [{ label: "Goal", inline: [{ type: "text", text: "Improve cervical strength." }] }] });
-  assert.deepEqual(blocks[1], { type: "paragraph", lines: [{ label: "Cues", inline: [] }] });
+  assert.deepEqual(blocks[0], { type: "paragraph", lines: [{ label: "Goal:", labelKey: "goal", inline: [{ type: "text", text: "Improve cervical strength." }] }] });
+  assert.deepEqual(blocks[1], { type: "paragraph", lines: [{ label: "Cues:", labelKey: "cues", inline: [] }] });
   assert.equal(blocks[2].type, "list");
   assert.equal(blocks[2].items.length, 2);
-  for (const [src, label] of [["NOTE: x", "NOTE"], ["note: x", "note"], ["Hedef: güç", "Hedef"], ["Not: yavaş", "Not"], ["İpucu: nefes", "İpucu"]]) {
+  for (const [src, label] of [["NOTE: x", "NOTE:"], ["note: x", "note:"], ["Hedef: güç", "Hedef:"], ["Not: yavaş", "Not:"], ["İpucu: nefes", "İpucu:"]]) {
     assert.equal(parseRichText(src)[0].lines[0].label, label, src);
   }
   // Only at the start of a line, and only for known words.
   assert.equal(parseRichText("My goal: x")[0].lines[0].label, null);
-  assert.equal(parseRichText("Tempo: 3-1-1")[0].lines[0].label, null);
+  assert.equal(parseRichText("Rest: 90 sec")[0].lines[0].label, null);
+  // "Tempo" joined the label list (Prompt 2).
+  assert.equal(parseRichText("Tempo: 3-1-1")[0].lines[0].labelKey, "tempo");
   // Labels are not detected on bullet items.
   assert.equal(parseRichText("- Goal: x")[0].items[0].label, null);
 });
@@ -230,8 +120,8 @@ test("backslash escapes and React escaping: no HTML ever reaches the page", () =
 test("RichText renders paragraphs, line breaks, lists and brand labels", () => {
   const out = html({ value: "Goal: Improve strength.\nSlowly.\n\nCues:\n* Keep *neck* neutral\n* ~~Old cue~~" });
   assert.match(out, /^<div class="[^"]*text-sm leading-relaxed[^"]*">/);
-  assert.match(out, /<p><strong class="font-semibold text-brand">Goal<\/strong> Improve strength\.<br\/>Slowly\.<\/p>/);
-  assert.match(out, /<p><strong class="font-semibold text-brand">Cues<\/strong><\/p>/);
+  assert.match(out, /<p><strong class="font-semibold text-brand" data-label="goal">Goal:<\/strong> Improve strength\.<br\/>Slowly\.<\/p>/);
+  assert.match(out, /<p><strong class="font-semibold text-brand" data-label="cues">Cues:<\/strong><\/p>/);
   assert.match(out, /<ul class="list-disc[^"]*marker:text-brand[^"]*"><li[^>]*>Keep <em>neck<\/em> neutral<\/li><li[^>]*><s>Old cue<\/s><\/li><\/ul>/);
   assert.match(html({ value: "x", size: "base", className: "text-muted-foreground" }), /text-base[^"]*text-muted-foreground/);
   assert.equal(html({ value: "" }), "");
@@ -427,8 +317,9 @@ test("linesToDom builds divs, marked-up lists and decorated labels from text nod
   assert.equal(span.nodeName, "SPAN");
   assert.equal(span.getAttribute("data-rt-label"), "");
   assert.equal(span.getAttribute("class"), "font-semibold text-brand");
-  assert.equal(span.childNodes[0].nodeValue, "Goal");
-  assert.equal(goal.childNodes[1].nodeValue, ": Strength");
+  // Text follows the label, so its colon is decorated too.
+  assert.equal(span.childNodes[0].nodeValue, "Goal:");
+  assert.equal(goal.childNodes[1].nodeValue, " Strength");
   assert.deepEqual(blank.childNodes.map((n) => n.nodeName), ["BR"]);
   assert.equal(starList.getAttribute("data-marker"), "*");
   assert.deepEqual(starList.childNodes.map((li) => li.childNodes[0].nodeName), ["#text", "STRONG"]);
@@ -450,11 +341,11 @@ test("domToLines reads Chrome contentEditable shapes", () => {
     // execCommand output (styleWithCSS false).
     [[el("div", {}, el("b", {}, "bold"), " and ", el("i", {}, "it"), " ", el("strike", {}, "x"), el("del", {}, "y"))], "**bold** and *it* ~~xy~~"],
     [[el("div", {}, el("b", {}, "a ", el("i", {}, "b")))], "**a *b***"],
-    // Lists: default marker "-", the editor's data-marker, <ol> → "-".
+    // Lists: default marker "-", the editor's data-marker, <ol> → numbered text lines.
     [[el("ul", {}, el("li", {}, "a"), el("li", {}, el("br")))], "- a\n- "],
     [[el("ul", { "data-marker": "*" }, el("li", {}, "a"), el("li", {}, "b"))], "* a\n* b"],
     [[el("ul", { "data-marker": "bogus" }, el("li", {}, "a"))], "- a"],
-    [[el("ol", {}, el("li", {}, "one"), el("li", {}, "two"))], "- one\n- two"],
+    [[el("ol", {}, el("li", {}, "one"), el("li", {}, "two"))], "1. one\n2. two"],
     [[el("ul", {}, el("li", {}, "a", el("ul", {}, el("li", {}, "nested"))))], "- a\n- nested"],
     [[el("ul", {}, el("li", {}, el("div", {}, "wrapped")))], "- wrapped"],
     // Label decoration is transparent; editor-mode inline styles are noise.
@@ -519,7 +410,7 @@ test("web pages: headings bold, links as text, scripts / images / tables reduced
     "<p>  lots   of\n   whitespace  </p><div><b><strong>double bold</strong></b></div>";
   assert.equal(
     pasteHtml(page),
-    "**Warm up**\nRead this **guide**.\nSquat 3 × 8\n- First\n- Second\nlots of whitespace\n**double bold**",
+    "**Warm up**\nRead this **guide**.\nSquat 3 × 8\n1. First\n2. Second\nlots of whitespace\n**double bold**",
   );
   assert.equal(pasteHtml(""), "");
   assert.equal(pasteHtml("<br><br><p>x</p><br>"), "x");
@@ -529,7 +420,8 @@ test("plain-text paste: our Markdown, WhatsApp markers and bullets", () => {
   const md = (text) => serializeLines(plainTextToLines(text));
   assert.equal(md("*Goal:* keep it _slow_ and ~controlled~"), "**Goal:** keep it *slow* and ~~controlled~~");
   assert.equal(md("*_both_*"), "***both***");
-  assert.equal(md("• one\n* two\n- three"), "• one\n* two\n- three");
+  // A pasted "•" glyph becomes our "- " bullet; "*" and "-" keep their marker.
+  assert.equal(md("• one\n* two\n- three"), "- one\n* two\n- three");
   assert.equal(md("**already** markdown with *italic*"), "**already** markdown with *italic*");
   assert.equal(md("line one\r\nline two\r\n"), "line one\nline two");
   // Word-internal markers and lonely markers stay literal.
@@ -591,13 +483,15 @@ test("fuzz: untouched text (NBSP, tabs, markers, labels, escapes) is never rewri
   }
 });
 
-test("label decoration: only the word is decorated, the colon and rest are plain text", () => {
+test("label decoration: a bare label decorates its word only; with text after it, its colon too", () => {
   assert.deepEqual(splitLabelPrefix("Cues:"), { lead: "", label: "Cues", rest: ":" });
-  assert.deepEqual(splitLabelPrefix("  GOAL :  spaced"), { lead: "  ", label: "GOAL", rest: " :  spaced" });
-  assert.deepEqual(splitLabelPrefix("Hedef: güç"), { lead: "", label: "Hedef", rest: ": güç" });
-  assert.deepEqual(splitLabelPrefix("İpucu: nefes"), { lead: "", label: "İpucu", rest: ": nefes" });
+  assert.deepEqual(splitLabelPrefix("GOAL :"), { lead: "", label: "GOAL", rest: " :" });
+  assert.deepEqual(splitLabelPrefix("  GOAL :  spaced"), { lead: "  ", label: "GOAL :", rest: "  spaced" });
+  assert.deepEqual(splitLabelPrefix("Hedef: güç"), { lead: "", label: "Hedef:", rest: " güç" });
+  assert.deepEqual(splitLabelPrefix("İpucu: nefes"), { lead: "", label: "İpucu:", rest: " nefes" });
+  assert.deepEqual(splitLabelPrefix("Tempo: 3-1-1"), { lead: "", label: "Tempo:", rest: " 3-1-1" });
   assert.equal(splitLabelPrefix("xCues:"), null);
-  assert.equal(splitLabelPrefix("Tempo: 3-1-1"), null);
+  assert.equal(splitLabelPrefix("Rest: 90 sec"), null);
   assert.equal(splitLabelPrefix("Cues"), null);
   assert.equal(splitLabelPrefix(""), null);
 
@@ -614,14 +508,16 @@ test("label decoration: only the word is decorated, the colon and rest are plain
     const spans = built.childNodes.filter(isLabelSpan);
     assert.equal(spans.length, 1, md);
     const [span] = spans;
-    // The span holds the label word only: one text node, no colon.
+    // The span holds the label text only: one text node.
     assert.equal(span.childNodes.length, 1, md);
     assert.equal(span.childNodes[0].nodeType, 3, md);
-    assert.ok(!span.childNodes[0].nodeValue.includes(":"), md);
-    // Something non-empty follows it, starting with the (optionally spaced) colon.
+    // Something non-empty follows it: the colon of a bare label, or the rest of the line.
     const after = built.childNodes[built.childNodes.indexOf(span) + 1];
-    assert.equal(after.nodeType, 3, md);
-    assert.match(after.nodeValue, /^[ \t]*:/, md);
+    assert.ok(after, md);
+    if (!span.childNodes[0].nodeValue.includes(":")) {
+      assert.equal(after.nodeType, 3, md);
+      assert.match(after.nodeValue, /^[ \t]*:/, md);
+    }
     // The line's last node is outside the span.
     assert.ok(!isLabelSpan(built.childNodes[built.childNodes.length - 1]), md);
     // And the whole thing reads back exactly.
@@ -638,13 +534,13 @@ test("label decoration: only the word is decorated, the colon and rest are plain
   tail.nodeValue += " keep chin tucked";
   assert.equal(cues.childNodes[0].childNodes[0].nodeValue, "Cues");
   assert.equal(readEditor(editorRoot([cues])), "Cues: keep chin tucked");
-  // A label followed by formatting right after the colon: the colon is its own text node.
+  // A label followed by formatting right after the colon: "Goal:" decorated, then the bold.
   const bold = linesToDom(parseLines("Goal:**Bold right after**"), fakeDoc)[0];
-  assert.deepEqual(bold.childNodes.map((n) => n.nodeName), ["SPAN", "#text", "STRONG"]);
-  assert.equal(bold.childNodes[1].nodeValue, ":");
-  // Indented label: indentation, word, colon + rest.
+  assert.deepEqual(bold.childNodes.map((n) => n.nodeName), ["SPAN", "STRONG"]);
+  assert.equal(bold.childNodes[0].childNodes[0].nodeValue, "Goal:");
+  // Indented label: indentation, label with its colon, rest.
   const indented = linesToDom(parseLines("  Note: indented label"), fakeDoc)[0];
-  assert.deepEqual(indented.childNodes.map((n) => n.nodeValue ?? n.childNodes[0].nodeValue), ["  ", "Note", ": indented label"]);
+  assert.deepEqual(indented.childNodes.map((n) => n.nodeValue ?? n.childNodes[0].nodeValue), ["  ", "Note:", " indented label"]);
 
   // Stale shapes the browser may leave until the blur rebuild are still read
   // as plain text: the old whole-label span, text typed into the span, a span

@@ -12,8 +12,9 @@ import { pdfSafeInline, wrappedLines } from "./pdf-text";
 /**
  * Coaching text (programme notes, exercise cues) in the PDF: the same Markdown
  * subset as every other surface (src/lib/rich-text.ts), drawn with react-pdf
- * primitives — nested <Text> for bold / italic / strike, labels ("Goal",
- * "Cues") bold in the khaki accent, bullets as rows with a hanging indent.
+ * primitives — nested <Text> for bold / italic / strike, labels ("Goal:",
+ * "Cues:") bold in the khaki accent, colon included, exactly as the panel and
+ * the editor show them; bullets as rows with a hanging indent.
  */
 
 /** A react-pdf style object (the renderer doesn't export the type itself). */
@@ -64,7 +65,7 @@ function trimEdge(nodes: InlineNode[], end: "start" | "end"): InlineNode[] {
 function cleanLine(line: DisplayLine): DisplayLine | null {
   const label = pdfSafeInline(line.label, "Inter").trim() || null;
   const inline = trimEdge(trimEdge(cleanInline(line.inline), "start"), "end");
-  return label || inline.length > 0 ? { label, inline } : null;
+  return label || inline.length > 0 ? { label, labelKey: label ? line.labelKey : null, inline } : null;
 }
 
 /**
@@ -149,7 +150,7 @@ export function estRichHeight(blocks: RichBlock[], width: number, m: RichMetrics
 export interface RichStyles {
   /** Body text (font size, colour, lineHeight). */
   body: Style;
-  /** A label ("Goal", "Cues"): bold, brand colour. */
+  /** A label ("Goal:", "Cues:"): bold, brand colour. */
   label: Style;
 }
 

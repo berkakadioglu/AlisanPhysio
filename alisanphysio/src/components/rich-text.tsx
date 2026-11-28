@@ -1,7 +1,8 @@
 /**
  * Renders coaching text written in the small Markdown subset of
  * `@/lib/rich-text` (bold, italic, strikethrough, bullet lists, paragraphs,
- * line breaks, "Goal:" / "Cues:" labels).
+ * line breaks, "Goal:" / "Cues:" labels — shown with their colon, like the
+ * editor and the PDF show them).
  *
  * Pure React elements built from the parsed tree — no hooks and no
  * "use client", so it works in server and client components alike, and no
@@ -33,7 +34,9 @@ function renderLine(line: DisplayLine, key: string): ReactNode {
   if (!line.label) return body;
   return (
     <>
-      <strong className="font-semibold text-brand">{line.label}</strong>
+      <strong className="font-semibold text-brand" data-label={line.labelKey ?? undefined}>
+        {line.label}
+      </strong>
       {line.inline.length > 0 && " "}
       {body}
     </>

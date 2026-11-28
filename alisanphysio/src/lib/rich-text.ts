@@ -15,9 +15,10 @@
  * without rewriting stored data:
  *   - lines starting with "* " or "• " are bullets too (the marker is kept, so
  *     an edited legacy list serialises back with the marker Alişan typed);
- *   - "Goal:", "Cues:", "Note:" (and Turkish equivalents) at the start of a
- *     line become a label (renderers show it bold, in the khaki accent, with
- *     the colon dropped);
+ *   - a known label at the start of a line, followed by a colon — "Goal:",
+ *     "Cues / How to Perform:", "Hedef:"…, typed plain or bold ("**Goal:**",
+ *     "**Goal**:") — becomes a label: every surface shows it the same way,
+ *     bold in the khaki accent, colon included (see LABELS);
  *   - Windows / old-Mac / phone line breaks are normalised to "\n".
  *
  * Two models:
@@ -40,9 +41,22 @@ export type RichLine =
   | { kind: "text"; inline: InlineNode[] }
   | { kind: "item"; marker: ListMarker; inline: InlineNode[] };
 
-/** A rendered line: an optional label ("Goal") and its inline content. */
+/** What a label is about, whatever language or spelling it was typed in. */
+export type LabelKey =
+  | "goal"
+  | "cues"
+  | "tempo"
+  | "sets_reps"
+  | "reminder"
+  | "important"
+  | "note"
+  | "frequency";
+
+/** A rendered line: an optional label ("Goal:") and its inline content. */
 export interface DisplayLine {
+  /** The label as shown: the words as typed (spaces collapsed) + ":". */
   label: string | null;
+  labelKey: LabelKey | null;
   inline: InlineNode[];
 }
 
@@ -65,11 +79,52 @@ const ITEM_RE = /^[ \t]*([-*•])[ \t]+(.*)$/;
 const ITEM_LOOKALIKE_RE = /^([ \t]*)([-*•])([ \t])/;
 
 /**
- * "Goal:", "Cues:", "Note:" (singular/plural) and the Turkish "Hedef:",
- * "İpucu:/İpuçları:", "Not:" — only at the very start of a line.
+ * The known labels, EN + TR. A line is a label line when it starts with one of
+ * these followed by ":" — matched case-insensitively (Turkish İ/ı included),
+ * with "×" and "x" alike and any spacing (see foldLabel). The plurals the
+ * first version recognised (Goals, Notes, Hedefler, Notlar) stay labels.
  */
-const LABEL_RE =
-  /^[ \t]*((?:goal|cue|note)s?|hedef(?:ler)?|[İIi]pucu|[İIi]puçları|not(?:lar)?)[ \t]*:[ \t]*/iu;
+export const LABELS: Readonly<Record<LabelKey, readonly string[]>> = {
+  goal: ["Goal", "Goals", "Aim", "Hedef", "Hedefler", "Amaç"],
+  cues: [
+    "Cues", "Cue", "Cues / How to Perform", "How to", "How to perform", "Instructions",
+    "İpucu", "İpuçları", "Nasıl yapılır", "Talimat",
+  ],
+  tempo: ["Tempo"],
+  sets_reps: ["Sets × Reps", "Sets x Reps", "Set × Tekrar"],
+  reminder: ["Easy reminder", "Reminder", "Hatırlatma"],
+  important: ["Important", "Önemli"],
+  note: ["Note", "Notes", "Not", "Notlar"],
+  frequency: ["Frequency", "Sıklık"],
+};
+
+/** The longest label phrase looked at (characters before the colon). */
+const LABEL_MAX = 48;
+
+/** Comparison form of a label phrase: lower case (Turkish dots dropped), "×" = "x", spacing collapsed. */
+function foldLabel(s: string): string {
+  return s
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/\u0307/g, "") // "İ".toLowerCase() is "i" + a combining dot
+    .replace(/ı/g, "i")
+    .replace(/×/g, " x ")
+    .replace(/\s*\/\s*/g, " / ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const LABEL_KEYS: ReadonlyMap<string, LabelKey> = new Map(
+  (Object.entries(LABELS) as [LabelKey, readonly string[]][]).flatMap(([key, words]) =>
+    words.map((word) => [foldLabel(word), key] as const),
+  ),
+);
+
+/** The key of a label phrase ("Sets  X reps" → "sets_reps"), or null. */
+export function labelKeyOf(phrase: string): LabelKey | null {
+  if (phrase.length > LABEL_MAX || phrase.includes(":")) return null;
+  return LABEL_KEYS.get(foldLabel(phrase)) ?? null;
+}
 
 // ---------------------------------------------------------------------------
 // Line breaks
@@ -137,8 +192,15 @@ function tokenize(src: string): Tok[] {
       }
       const prev = i > 0 ? src[i - 1] : undefined;
       const next = j < src.length ? src[j] : undefined;
-      const left = !isSpace(next) && (!isPunct(next) || isSpace(prev) || isPunct(prev));
-      const right = !isSpace(prev) && (!isPunct(prev) || isSpace(next) || isPunct(next));
+      // CommonMark's flanking rules, relaxed for "**" and "~~": this module is
+      // the only reader of the format, and the strict rule made bold that ends
+      // in punctuation glued to the next word ("**Goal:**Improve",
+      // "**3–5 sn.**Sonra") impossible to write, so the editor silently dropped
+      // it. A run of two or more only needs a non-space on the inner side.
+      // A single "*" keeps the strict rule ("2*(3+4)*5" stays literal).
+      const relaxed = n >= 2;
+      const left = !isSpace(next) && (relaxed || !isPunct(next) || isSpace(prev) || isPunct(prev));
+      const right = !isSpace(prev) && (relaxed || !isPunct(prev) || isSpace(next) || isPunct(next));
       flush();
       toks.push({ t: "delim", ch: c, n, orig: n, open: left, close: right, opens: [], closes: [] });
       i = j;
@@ -394,8 +456,8 @@ function tryWrite(nodes: InlineNode[]): string | null {
 /**
  * Inline tree → Markdown. The result always parses back to the same
  * (normalised) tree: escaping is minimal when that is unambiguous and full
- * otherwise; in the rare case a mark cannot be expressed at all (e.g. bold
- * text that starts with punctuation glued to a word), that one mark is dropped
+ * otherwise; in the rare case a mark cannot be expressed at all (e.g. italic
+ * text that ends in punctuation glued to a word), that one mark is dropped
  * and the text is kept.
  */
 export function serializeInline(nodes: InlineNode[]): string {
@@ -454,31 +516,126 @@ export function normalizeRichText(src: string | null | undefined): string {
 // Display model
 // ---------------------------------------------------------------------------
 
-/** A leading "Goal:" / "Cues:" / "Note:" label, split off its line. */
-export function detectLabel(inline: InlineNode[]): DisplayLine {
+/**
+ * Where a line-start label sits in a line's inline nodes (the editor needs the
+ * exact spelling; renderers only need the label text and the rest).
+ *   - "plain": "Goal: Improve" — label and colon in the first text node;
+ *   - "bold": "**Goal:** Improve" — the bold holds the label and its colon;
+ *   - "boldColonOutside": "**Goal**: Improve" — the colon follows the bold.
+ */
+export interface LabelMatch {
+  key: LabelKey;
+  /** As shown everywhere: the phrase as typed, spaces collapsed, plus ":". */
+  text: string;
+  form: "plain" | "bold" | "boldColonOutside";
+  /** Indentation before the label (a text node of its own when bold). */
+  lead: string;
+  /** The phrase as typed, without the colon (and the space before it). */
+  word: string;
+  /** The colon as typed, with any space before it (" :", ":"). */
+  colon: string;
+  /** Text right after the colon in the same text node (may be ""). */
+  after: string;
+  /** The line's remaining inline nodes after that. */
+  tail: InlineNode[];
+}
+
+const PLAIN_LABEL_RE = /^([ \t]*)([^:]+?)([ \t]*:)/u;
+
+const collapseLabel = (word: string) => `${word.replace(/\s+/g, " ").trim()}:`;
+
+/** The label a line starts with, if any (text lines only; never throws). */
+export function matchLabel(inline: InlineNode[]): LabelMatch | null {
+  let i = 0;
+  let lead = "";
   const first = inline[0];
-  if (first && first.type === "text") {
-    const m = LABEL_RE.exec(first.text);
+  if (first?.type === "text") {
+    const m = PLAIN_LABEL_RE.exec(first.text);
     if (m) {
-      const rest = first.text.slice(m[0].length);
+      const key = labelKeyOf(m[2]);
+      if (!key) return null;
       return {
-        label: m[1],
-        inline: rest ? [{ type: "text", text: rest }, ...inline.slice(1)] : inline.slice(1),
+        key,
+        text: collapseLabel(m[2]),
+        form: "plain",
+        lead: m[1],
+        word: m[2],
+        colon: m[3],
+        after: first.text.slice(m[0].length),
+        tail: inline.slice(1),
       };
     }
+    // Indentation before a bold label ("  **Goal:** x").
+    if (!/^[ \t]+$/.test(first.text)) return null;
+    lead = first.text;
+    i = 1;
   }
-  return { label: null, inline };
+  const bold = inline[i];
+  if (!bold || bold.type !== "bold" || !bold.children.every((c) => c.type === "text")) return null;
+  const inner = inlineToPlain(bold.children);
+  const next = inline[i + 1];
+  const inside = /^([^:]+?)([ \t]*:)$/u.exec(inner);
+  if (inside) {
+    const key = labelKeyOf(inside[1]);
+    if (!key) return null;
+    return {
+      key,
+      text: collapseLabel(inside[1]),
+      form: "bold",
+      lead,
+      word: inside[1],
+      colon: inside[2],
+      after: next?.type === "text" ? next.text : "",
+      tail: inline.slice(next?.type === "text" ? i + 2 : i + 1),
+    };
+  }
+  const colon = next?.type === "text" ? /^[ \t]*:/.exec(next.text) : null;
+  if (!colon || next?.type !== "text" || inner.includes(":")) return null;
+  const key = labelKeyOf(inner);
+  if (!key) return null;
+  return {
+    key,
+    text: collapseLabel(inner),
+    form: "boldColonOutside",
+    lead,
+    word: inner,
+    colon: colon[0],
+    after: next.text.slice(colon[0].length),
+    tail: inline.slice(i + 2),
+  };
 }
+
+/** Inline nodes with leading whitespace removed (it may sit inside a mark). */
+function trimStartInline(nodes: InlineNode[]): InlineNode[] {
+  const out = cloneInline(nodes);
+  takeLeadingSpace(out);
+  return out.filter((n) => n.type !== "text" || n.text !== "");
+}
+
+/** A line split into its label ("Goal:") and the rest; no label → the line as is. */
+export function detectLabel(inline: InlineNode[]): DisplayLine {
+  const m = matchLabel(inline);
+  if (!m) return { label: null, labelKey: null, inline };
+  const rest: InlineNode[] = m.after ? [{ type: "text", text: m.after }, ...m.tail] : m.tail;
+  return { label: m.text, labelKey: m.key, inline: trimStartInline(rest) };
+}
+
+/** A line holding only a list marker: an empty bullet as a save stored it
+ *  ("- a\n- " trimmed to "- a\n-"). It shows nothing, like an empty bullet. */
+const LONE_MARKER_RE = /^[ \t]*[-*•][ \t]*$/;
 
 /**
  * Markdown → display blocks: consecutive text lines form a paragraph (joined
  * by line breaks), consecutive bullet lines form a list, blank or
  * whitespace-only lines separate blocks. Labels are detected on text lines.
+ * Empty bullets (and lone markers) show nothing, on every surface.
  */
 export function parseRichText(src: string | null | undefined): RichBlock[] {
   const blocks: RichBlock[] = [];
   let current: RichBlock | null = null;
   for (const line of parseLines(src)) {
+    if (line.kind === "item" && inlineToPlain(line.inline).trim() === "") continue;
+    if (line.kind === "text" && LONE_MARKER_RE.test(inlineToPlain(line.inline))) continue;
     if (line.kind === "blank" || (line.kind === "text" && inlineToPlain(line.inline).trim() === "")) {
       current = null;
       continue;
@@ -488,7 +645,7 @@ export function parseRichText(src: string | null | undefined): RichBlock[] {
         current = { type: "list", items: [] };
         blocks.push(current);
       }
-      current.items.push({ label: null, inline: line.inline });
+      current.items.push({ label: null, labelKey: null, inline: line.inline });
       continue;
     }
     if (current?.type !== "paragraph") {
@@ -507,7 +664,7 @@ export function isRichTextEmpty(src: string | null | undefined): boolean {
 
 function displayLineToPlain(line: DisplayLine): string {
   const text = inlineToPlain(line.inline).trim();
-  return line.label ? (text ? `${line.label}: ${text}` : `${line.label}:`) : text;
+  return line.label ? (text ? `${line.label} ${text}` : line.label) : text;
 }
 
 /**

@@ -86,16 +86,16 @@ test("file names: a client programme is named after the client's first name and 
     build.pdfFileName({ kind: "client", lang, firstName, monthStart: "2026-11-01", title: "Kasım 2026", ...extra });
   assert.deepEqual(client("en", "Deniz Yılmaz"), {
     unicode: "Train with Alisan - Deniz - November 2026.pdf",
-    ascii: "train-with-alisan_deniz_november-2026.pdf",
+    ascii: "Train with Alisan - Deniz - November 2026.pdf",
   });
   // Turkish month name; the ASCII fallback folds ş/ı/ğ/İ.
   assert.deepEqual(client("tr", "Ayşe Işıl Öztürk-Çağlayan"), {
     unicode: "Train with Alisan - Ayşe - Kasım 2026.pdf",
-    ascii: "train-with-alisan_ayse_kasim-2026.pdf",
+    ascii: "Train with Alisan - Ayse - Kasim 2026.pdf",
   });
   assert.deepEqual(build.pdfFileName({ kind: "client", lang: "tr", firstName: "İrem Şahin", monthStart: "2027-02-01" }), {
     unicode: "Train with Alisan - İrem - Şubat 2027.pdf",
-    ascii: "train-with-alisan_irem_subat-2027.pdf",
+    ascii: "Train with Alisan - Irem - Subat 2027.pdf",
   });
   // Only the first word of profiles.full_name, whatever the spacing.
   assert.equal(build.firstNameOf("  Ayşe   Işıl  Öztürk "), "Ayşe");
@@ -106,7 +106,7 @@ test("file names: a missing (or unusable) first name leaves its segment out", ()
   for (const firstName of [null, undefined, "", "   "]) {
     assert.deepEqual(build.pdfFileName({ kind: "client", lang: "en", firstName, monthStart: "2026-11-01" }), {
       unicode: "Train with Alisan - November 2026.pdf",
-      ascii: "train-with-alisan_november-2026.pdf",
+      ascii: "Train with Alisan - November 2026.pdf",
     }, JSON.stringify(firstName));
   }
   assert.equal(
@@ -116,29 +116,33 @@ test("file names: a missing (or unusable) first name leaves its segment out", ()
   // A name with no ASCII letters keeps its real spelling and drops out of the ASCII name only.
   assert.deepEqual(build.pdfFileName({ kind: "client", lang: "en", firstName: "Дмитрий", monthStart: "2026-11-01" }), {
     unicode: "Train with Alisan - Дмитрий - November 2026.pdf",
-    ascii: "train-with-alisan_november-2026.pdf",
+    ascii: "Train with Alisan - November 2026.pdf",
   });
 });
 
 test("file names: catalogue programmes and saved days carry their title and the PDF language", () => {
   assert.deepEqual(build.pdfFileName({ kind: "catalog", lang: "tr", title: TITLE }), {
     unicode: "Train with Alisan - Şubat 2027 – Kalça & Omurga İyileştirme (TR).pdf",
-    ascii: "train-with-alisan_subat-2027-kalca-omurga-iyilestirme_tr.pdf",
+    ascii: "Train with Alisan - Subat 2027 - Kalca & Omurga Iyilestirme (TR).pdf",
   });
   assert.deepEqual(build.pdfFileName({ kind: "catalog", lang: "en", title: "Return to running" }), {
     unicode: "Train with Alisan - Return to running (EN).pdf",
-    ascii: "train-with-alisan_return-to-running_en.pdf",
+    ascii: "Train with Alisan - Return to running (EN).pdf",
   });
   assert.deepEqual(build.pdfFileName({ kind: "template", lang: "en", title: "Upper body A" }), {
     unicode: "Train with Alisan - Upper body A (EN).pdf",
-    ascii: "train-with-alisan_upper-body-a_en.pdf",
+    ascii: "Train with Alisan - Upper body A (EN).pdf",
   });
   // A blank title falls back in the export language.
   assert.deepEqual(build.pdfFileName({ kind: "template", lang: "tr", title: "  " }), {
     unicode: "Train with Alisan - Kayıtlı gün (TR).pdf",
-    ascii: "train-with-alisan_kayitli-gun_tr.pdf",
+    ascii: "Train with Alisan - Kayitli gun (TR).pdf",
   });
-  assert.equal(build.pdfFileName({ kind: "catalog", lang: "en", title: " – & " }).ascii, "train-with-alisan_programme_en.pdf");
+  // A title with no letters or digits falls back too.
+  assert.deepEqual(build.pdfFileName({ kind: "catalog", lang: "en", title: " – & " }), {
+    unicode: "Train with Alisan - Programme (EN).pdf",
+    ascii: "Train with Alisan - Programme (EN).pdf",
+  });
   // Characters a file system refuses are dropped; the title is capped at 80 code points.
   assert.equal(
     build.pdfFileName({ kind: "catalog", lang: "en", title: 'Hip / knee: "rehab"? <v2>|*' }).unicode,
@@ -146,7 +150,7 @@ test("file names: catalogue programmes and saved days carry their title and the 
   );
   const long = build.pdfFileName({ kind: "catalog", lang: "tr", title: "ş".repeat(200) });
   assert.equal(long.unicode, `Train with Alisan - ${"ş".repeat(80)} (TR).pdf`);
-  assert.ok(long.ascii.length <= 100, long.ascii);
+  assert.equal(long.ascii, `Train with Alisan - ${"s".repeat(80)} (TR).pdf`);
   // A client programme without a month (never stored, but possible in a POST) uses its title.
   assert.equal(
     build.pdfFileName({ kind: "client", lang: "en", firstName: "Deniz", monthStart: null, title: "Shoulder block" }).unicode,
@@ -158,17 +162,34 @@ test("file names: the phone variant appends (Phone) / (Telefon); a4 is the defau
   const base = { kind: "client", firstName: "Deniz", monthStart: "2026-11-01" };
   assert.deepEqual(build.pdfFileName({ ...base, lang: "en", variant: "phone" }), {
     unicode: "Train with Alisan - Deniz - November 2026 (Phone).pdf",
-    ascii: "train-with-alisan_deniz_november-2026_phone.pdf",
+    ascii: "Train with Alisan - Deniz - November 2026 (Phone).pdf",
   });
   assert.deepEqual(build.pdfFileName({ ...base, lang: "tr", variant: "phone" }), {
     unicode: "Train with Alisan - Deniz - Kasım 2026 (Telefon).pdf",
-    ascii: "train-with-alisan_deniz_kasim-2026_telefon.pdf",
+    ascii: "Train with Alisan - Deniz - Kasim 2026 (Telefon).pdf",
   });
   assert.deepEqual(
     build.pdfFileName({ kind: "template", lang: "en", title: "Upper body A", variant: "phone" }),
-    { unicode: "Train with Alisan - Upper body A (EN) (Phone).pdf", ascii: "train-with-alisan_upper-body-a_en_phone.pdf" },
+    { unicode: "Train with Alisan - Upper body A (EN) (Phone).pdf", ascii: "Train with Alisan - Upper body A (EN) (Phone).pdf" },
   );
   assert.deepEqual(build.pdfFileName({ ...base, lang: "en" }), build.pdfFileName({ ...base, lang: "en", variant: "a4" }));
+});
+
+test("file names: the ASCII fallback (iPad Safari uses it) is the same readable name, transliterated", () => {
+  const client = (lang, firstName, variant) => build.pdfFileName({ kind: "client", lang, firstName, monthStart: "2026-11-01", variant }).ascii;
+  assert.equal(client("tr", "Deniz"), "Train with Alisan - Deniz - Kasim 2026.pdf");
+  assert.equal(client("en", "Deniz", "phone"), "Train with Alisan - Deniz - November 2026 (Phone).pdf");
+  // ç→c ğ→g ı→i İ→I ö→o ş→s ü→u (and capitals).
+  assert.equal(client("tr", "Çağrı"), "Train with Alisan - Cagri - Kasim 2026.pdf");
+  assert.equal(client("tr", "Şükrü"), "Train with Alisan - Sukru - Kasim 2026.pdf");
+  assert.equal(client("tr", "İlknur"), "Train with Alisan - Ilknur - Kasim 2026.pdf");
+  assert.equal(client("tr", "Gözde"), "Train with Alisan - Gozde - Kasim 2026.pdf");
+  // Other accents fold too; anything else outside printable ASCII is removed.
+  assert.equal(client("en", "Zoë"), "Train with Alisan - Zoe - November 2026.pdf");
+  assert.equal(build.pdfFileName({ kind: "catalog", lang: "en", title: "Hip 💪 “reset” × 2" }).ascii, "Train with Alisan - Hip reset x 2 (EN).pdf");
+  for (const name of [client("tr", "Ayşe Işıl"), build.pdfFileName({ kind: "catalog", lang: "tr", title: TITLE, variant: "phone" }).ascii]) {
+    assert.match(name, /^[\x20-\x7e]+$/, name);
+  }
 });
 
 test("file names: editor exports pick their naming from kind + month", () => {
@@ -182,14 +203,14 @@ test("file names: editor exports pick their naming from kind + month", () => {
 test("Content-Disposition: the ASCII fallback plus the real UTF-8 name, always a valid header", () => {
   const catalogue = delivery.contentDisposition("inline", build.pdfFileName({ kind: "catalog", lang: "tr", title: TITLE }));
   assert.equal(protocol.filenameFromDisposition(catalogue), "Train with Alisan - Şubat 2027 – Kalça & Omurga İyileştirme (TR).pdf");
-  assert.match(catalogue, /^inline; filename="train-with-alisan_subat-2027-kalca-omurga-iyilestirme_tr\.pdf"; /);
+  assert.match(catalogue, /^inline; filename="Train with Alisan - Subat 2027 - Kalca & Omurga Iyilestirme \(TR\)\.pdf"; /);
   assert.match(catalogue, /%28TR%29\.pdf$/, "parentheses are RFC 5987 encoded");
 
   const names = build.pdfFileName({ kind: "client", lang: "tr", firstName: "Şevval", monthStart: "2027-02-01" });
   const header = delivery.contentDisposition("attachment", names);
   assert.equal(
     header,
-    `attachment; filename="train-with-alisan_sevval_subat-2027.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20%C5%9Eevval%20-%20%C5%9Eubat%202027.pdf`,
+    `attachment; filename="Train with Alisan - Sevval - Subat 2027.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20%C5%9Eevval%20-%20%C5%9Eubat%202027.pdf`,
   );
   assert.match(header, /^[\x20-\x7e]+$/, "printable ASCII only");
   assert.equal(protocol.filenameFromDisposition(header), names.unicode);
@@ -272,7 +293,7 @@ test("editor export (tr): the client's first name and the Turkish month reach th
   const header = res.headers.get("content-disposition");
   assert.equal(
     header,
-    `attachment; filename="train-with-alisan_ayse_subat-2027.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Ay%C5%9Fe%20-%20%C5%9Eubat%202027.pdf`,
+    `attachment; filename="Train with Alisan - Ayse - Subat 2027.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Ay%C5%9Fe%20-%20%C5%9Eubat%202027.pdf`,
   );
   assert.equal(protocol.filenameFromDisposition(header), "Train with Alisan - Ayşe - Şubat 2027.pdf");
 
@@ -289,7 +310,7 @@ test("editor export (en): no Turkish month name, so no Ş in the PDF", async () 
   assert.equal(res.status, 200);
   assert.equal(
     res.headers.get("content-disposition"),
-    `attachment; filename="train-with-alisan_ayse_february-2027.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Ay%C5%9Fe%20-%20February%202027.pdf`,
+    `attachment; filename="Train with Alisan - Ayse - February 2027.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Ay%C5%9Fe%20-%20February%202027.pdf`,
   );
   const pdf = Buffer.from(await res.arrayBuffer());
   // The client's name is in the PDF too (its Ö is mapped), so the CMaps were read.
@@ -355,7 +376,7 @@ test("saved programme download (tr): an ASCII header, the name in filename*, and
   assert.match(header, /^[\x20-\x7e]+$/, "ASCII-only header");
   assert.equal(
     header,
-    `attachment; filename="train-with-alisan_sevval_ekim-2026.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20%C5%9Eevval%20-%20Ekim%202026.pdf`,
+    `attachment; filename="Train with Alisan - Sevval - Ekim 2026.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20%C5%9Eevval%20-%20Ekim%202026.pdf`,
   );
   assert.equal(protocol.filenameFromDisposition(header), "Train with Alisan - Şevval - Ekim 2026.pdf");
   assert.equal(res.headers.get("set-cookie"), `pdf-export-${TOKEN}=ok; Path=/; Max-Age=120; SameSite=Lax`);

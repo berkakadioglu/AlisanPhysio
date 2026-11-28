@@ -112,7 +112,7 @@ test("saved programme GET: inline when opened directly, a named attachment for t
   assert.equal(direct.headers.get("content-type"), "application/pdf");
   assert.equal(
     direct.headers.get("content-disposition"),
-    `inline; filename="train-with-alisan_test_october-2026.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Test%20-%20October%202026.pdf`,
+    `inline; filename="Train with Alisan - Test - October 2026.pdf"; filename*=UTF-8''Train%20with%20Alisan%20-%20Test%20-%20October%202026.pdf`,
     "client programme: brand, the client's first name, the month",
   );
   const bytes = Buffer.from(await direct.arrayBuffer());
@@ -120,7 +120,7 @@ test("saved programme GET: inline when opened directly, a named attachment for t
   assert.equal(Number(direct.headers.get("content-length")), bytes.length);
 
   const button = await get(`lang=tr&download=1&token=${TOKEN}`);
-  assert.match(button.headers.get("content-disposition"), /^attachment; filename="train-with-alisan_test_ekim-2026\.pdf"; /);
+  assert.match(button.headers.get("content-disposition"), /^attachment; filename="Train with Alisan - Test - Ekim 2026\.pdf"; /);
   assert.equal(protocol.filenameFromDisposition(button.headers.get("content-disposition")), "Train with Alisan - Test - Ekim 2026.pdf");
   assert.match(button.headers.get("set-cookie"), new RegExp(`pdf-export-${TOKEN}=ok`));
 

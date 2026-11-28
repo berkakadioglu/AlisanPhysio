@@ -39,6 +39,11 @@
   --play-badge: #c2bb93;
   --play-badge-fg: #111111;
 
+  /* Video tile: the dark surface a thumbnail (or its placeholder) sits on,
+     in BOTH themes, so a video always reads as a video. Bone text on it. */
+  --video-tile: #1a1a18;
+  --video-tile-fg: #f2f1ec;
+
   /* Text */
   --text: #111111; /* headings and body — ink */
   --text-muted: #57564f; /* secondary copy */
@@ -178,6 +183,8 @@
   --color-brand-solid-fg: var(--brand-solid-fg);
   --color-play-badge: var(--play-badge);
   --color-play-badge-fg: var(--play-badge-fg);
+  --color-video-tile: var(--video-tile);
+  --color-video-tile-fg: var(--video-tile-fg);
 
   --color-foreground: var(--text);
   --color-muted-foreground: var(--text-muted);
@@ -1362,6 +1369,8 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   --twa-inverse: #f4f3ef;
   --twa-dark-surface: #1b1b19;
   --twa-glow: rgb(194 187 147 / 0.13);
+  /* Hairlines on the footer, which is near-black in BOTH themes. */
+  --twa-footer-line: rgb(242 241 236 / 0.3);
   overflow-x: clip;
   background:
     radial-gradient(circle at 92% 4%, var(--twa-glow), transparent 25rem),
@@ -2311,6 +2320,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-footer__social span {
+  border-color: var(--twa-footer-line);
   color: rgb(242 241 236 / 0.68);
 }
 

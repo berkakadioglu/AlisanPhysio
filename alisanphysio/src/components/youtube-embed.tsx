@@ -27,7 +27,7 @@ export default function YouTubeEmbed({
   const [play, setPlay] = useState(autoplay);
 
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-xl bg-neutral-900">
+    <div className="aspect-video w-full overflow-hidden rounded-xl bg-video-tile">
       {play ? (
         <iframe
           src={`${youtubeEmbedUrl(id)}?autoplay=1&rel=0`}

@@ -9,6 +9,8 @@
  *                            RichLine[], reduced to the supported subset
  *   plainTextToLines(text)   pasted plain text (our Markdown or WhatsApp
  *                            *bold* _italic_ ~strike~) → RichLine[]
+ *   editorChange(lines, …)   what the editor reports after an edit: cleaned
+ *                            of empty bullets and trailing blank lines
  *
  * Only a minimal node interface is read (nodeType, nodeName, nodeValue,
  * childNodes, getAttribute), so the module runs against a real browser DOM,
@@ -19,7 +21,8 @@
  */
 
 import {
-  detectLabel,
+  inlineToPlain,
+  matchLabel,
   normalizeInline,
   normalizeLineBreaks,
   parseInline,
@@ -150,6 +153,36 @@ function marksOf(name: string, style: Map<string, string>, fromPaste: boolean): 
 
 type LineContext = { kind: "text" } | { kind: "item"; marker: ListMarker };
 
+/** An open list: bullets keep a marker, numbered lists count their items. */
+interface OpenList {
+  marker: ListMarker;
+  ordered: boolean;
+  next: number;
+}
+
+/** Word's numbering text in an mso-list:Ignore span: "1.", "2)", "a.", "iv)". */
+const WORD_NUMBER_RE = /^(?:\d{1,3}|[a-z]|[ivxlcdm]{1,6})[.)]$/i;
+
+function textContentOf(node: DomNodeLike): string {
+  if (node.nodeType === TEXT_NODE || node.nodeType === CDATA_SECTION_NODE) return node.nodeValue ?? "";
+  let out = "";
+  for (let i = 0; i < node.childNodes.length; i++) out += textContentOf(node.childNodes[i]);
+  return out;
+}
+
+/** The text of the first mso-list:Ignore span under a Word list paragraph (its bullet or number). */
+function wordListLabel(node: DomNodeLike): string | null {
+  for (let i = 0; i < node.childNodes.length; i++) {
+    const child = node.childNodes[i];
+    if (child.nodeType !== ELEMENT_NODE) continue;
+    const msoList = parseStyle(attr(child, "style")).get("mso-list");
+    if (msoList !== undefined && msoList.startsWith("ignore")) return textContentOf(child).replace(/[\s\u00a0]+/g, "");
+    const inner = wordListLabel(child);
+    if (inner !== null) return inner;
+  }
+  return null;
+}
+
 interface OpenLine {
   ctx: LineContext;
   root: InlineNode[];
@@ -167,7 +200,9 @@ class LineBuilder {
   private line: OpenLine | null = null;
   private readonly marks: InlineMark[] = [];
   private readonly ctx: LineContext[] = [{ kind: "text" }];
-  private readonly markers: ListMarker[] = [];
+  private readonly lists: OpenList[] = [];
+  /** Text the next line starts with, outside any mark ("1. " of a numbered item). */
+  private prefix: string | null = null;
   /** Depth of elements that preserve whitespace (PRE, white-space: pre*). */
   private preserveDepth = 0;
 
@@ -226,13 +261,29 @@ class LineBuilder {
     if (isItem) {
       // An empty line left open (e.g. the parent item of a nested list) gives way.
       if (this.line && !this.line.hasContent) this.line = null;
-      const marker = wordListItem ? "-" : this.markers[this.markers.length - 1] ?? "-";
-      this.ctx.push({ kind: "item", marker });
+      // Numbered items become text lines that keep their number ("1. Lie on
+      // your side"), so the steps survive on every surface; bullets stay bullets.
+      const list = this.lists[this.lists.length - 1];
+      const wordLabel = wordListItem ? wordListLabel(el) : null;
+      if (wordLabel !== null && WORD_NUMBER_RE.test(wordLabel)) {
+        this.ctx.push({ kind: "text" });
+        this.prefix = `${wordLabel} `;
+      } else if (!wordListItem && list?.ordered) {
+        this.ctx.push({ kind: "text" });
+        this.prefix = `${list.next++}. `;
+      } else {
+        this.ctx.push({ kind: "item", marker: wordListItem ? "-" : list?.marker ?? "-" });
+      }
       this.openLine();
     }
     if (isList) {
       const declared = attr(el, "data-marker");
-      this.markers.push(declared && MARKERS.has(declared) ? (declared as ListMarker) : "-");
+      const start = Number.parseInt(attr(el, "start") ?? "", 10);
+      this.lists.push({
+        marker: declared && MARKERS.has(declared) ? (declared as ListMarker) : "-",
+        ordered: name === "OL",
+        next: Number.isFinite(start) ? start : 1,
+      });
     }
     if (CELLS.has(name) && this.line?.hasContent && !this.line.endsWithSpace) this.append(" ");
 
@@ -251,7 +302,7 @@ class LineBuilder {
 
     if (preserve) this.preserveDepth--;
     for (let i = 0; i < pushed; i++) this.popMark();
-    if (isList) this.markers.pop();
+    if (isList) this.lists.pop();
     if (isBlock) this.blockEnd();
     if (isItem) this.ctx.pop();
   }
@@ -275,6 +326,8 @@ class LineBuilder {
 
   private openLine(fromBreak = false): OpenLine {
     const root: InlineNode[] = [];
+    if (this.prefix) root.push({ type: "text", text: this.prefix });
+    this.prefix = null;
     const path = [root];
     for (const mark of this.marks) {
       const node: InlineNode = { type: mark, children: [] };
@@ -410,6 +463,39 @@ export function domToLines(root: DomNodeLike, options: DomToLinesOptions = {}): 
   return new LineBuilder(options.collapseWhitespace ?? false).run(root);
 }
 
+/** A line that shows nothing at the end of the text: blank, spaces only, or a lone list marker. */
+function isTrailingNothing(line: RichLine): boolean {
+  if (line.kind === "blank") return true;
+  const plain = inlineToPlain(line.inline);
+  return line.kind === "item" ? plain.trim() === "" : /^[ \t]*[-*•]?[ \t]*$/.test(plain);
+}
+
+/**
+ * Lines as the editor stores them: no empty bullets (Enter on the last bullet
+ * leaves one, and a save then trimmed "- a\n- " to "- a\n-", which is no
+ * bullet any more) and no blank lines at the end.
+ */
+export function cleanEditorLines(lines: RichLine[]): RichLine[] {
+  const out = lines.filter((line) => !(line.kind === "item" && inlineToPlain(line.inline).trim() === ""));
+  let end = out.length;
+  while (end > 0 && isTrailingNothing(out[end - 1])) end--;
+  return out.slice(0, end);
+}
+
+/**
+ * The Markdown the editor reports for what its DOM now holds (`lines`), or
+ * null when nothing changed. Untouched text is never rewritten, even when it
+ * holds an empty bullet; after a real edit the text is cleaned
+ * (cleanEditorLines), and an edit that only adds something empty (Enter on
+ * the last bullet) is no change yet. Unchanged lines keep `base`'s spelling.
+ */
+export function editorChange(lines: RichLine[], base: string, shown: string | null): string | null {
+  const same = (md: string) => shown !== null && (md === shown || md === normalizeLineBreaks(shown));
+  if (same(serializeLinesPreserving(lines, base))) return null;
+  const markdown = serializeLinesPreserving(cleanEditorLines(lines), base);
+  return same(markdown) ? null : markdown;
+}
+
 function nbspToSpace(nodes: InlineNode[]): InlineNode[] {
   return nodes.map((node): InlineNode =>
     node.type === "text"
@@ -479,49 +565,82 @@ function appendInline<E extends DomBuildElement<E, T>, T>(parent: E, nodes: Inli
 export interface LabelParts {
   /** Indentation before the label ("  "). */
   lead: string;
-  /** The decorated part: the label word only ("Goal", "GOAL", "Hedef"). */
+  /** The decorated part: "Goal:" when text follows on the line, the bare word ("Cues") otherwise. */
   label: string;
-  /** Everything after the word, colon included (": Improve…", " :  spaced"). */
+  /** Everything after it ("  spaced", or ":" after a bare label). */
   rest: string;
 }
 
-/** Split text that starts with a "Goal:" / "Cues:" / "Hedef:"… label (same
- *  detection as the renderers); null when it doesn't start with one. */
+/**
+ * A label is decorated with its colon when text follows it on the line. A
+ * BARE label ("Cues:" alone, a heading for the lines below) decorates its
+ * words only: its colon is the plain text node the line ends with, so the
+ * caret at the end of the line sits in plain text and whatever is typed there
+ * never takes on the label's bold accent look — without the editor having to
+ * touch the DOM after a native edit (that would put the browser's undo
+ * history out of step with the DOM).
+ */
+const followedByText = (after: string, tail: InlineNode[]) =>
+  after.trim() !== "" || inlineToPlain(tail).trim() !== "";
+
+/** splitLabelPrefix for a line made of this one text node (plain labels). */
 export function splitLabelPrefix(text: string): LabelParts | null {
-  const { label } = detectLabel([{ type: "text", text }]);
-  if (!label) return null;
-  const lead = /^[ \t]*/.exec(text)![0];
-  const end = lead.length + label.length;
-  if (text.slice(lead.length, end) !== label) return null;
-  return { lead, label, rest: text.slice(end) };
+  const m = matchLabel([{ type: "text", text }]);
+  if (!m || m.form !== "plain") return null;
+  return followedByText(m.after, [])
+    ? { lead: m.lead, label: m.word + m.colon, rest: m.after }
+    : { lead: m.lead, label: m.word, rest: m.colon + m.after };
 }
 
-/**
- * Text-line content, with the word of a leading "Goal:" wrapped in a
- * decoration span that still contains the literal text (so reading it back
- * is exact). Only the WORD is decorated: the colon and the rest of the line
- * follow as a plain text node, so a label line always ends outside the span.
- * The caret at the end of "Cues:" therefore sits in plain text and whatever
- * is typed there (or after Enter) never takes on the label's bold accent look
- * — without the editor having to touch the DOM after a native edit (which
- * would put the browser's undo history out of step with the DOM).
- */
-function appendTextLine<E extends DomBuildElement<E, T>, T>(parent: E, inline: InlineNode[], doc: DomBuilder<E, T>): void {
-  const first = inline[0];
-  const parts = first && first.type === "text" ? splitLabelPrefix(first.text) : null;
-  if (!parts) {
-    appendInline(parent, inline, doc);
-    return;
-  }
-  if (parts.lead) parent.appendChild(doc.createTextNode(parts.lead));
+function labelSpan<E extends DomBuildElement<E, T>, T>(text: string, doc: DomBuilder<E, T>): E {
   const span = doc.createElement("span");
   span.setAttribute("data-rt-label", "");
   span.setAttribute("class", LABEL_CLASS);
-  span.appendChild(doc.createTextNode(parts.label));
-  parent.appendChild(span);
-  // Never empty: a label always has its colon after the word.
-  parent.appendChild(doc.createTextNode(parts.rest));
-  appendInline(parent, inline.slice(1), doc);
+  span.appendChild(doc.createTextNode(text));
+  return span;
+}
+
+/**
+ * Text-line content, with a leading label ("Goal:", "**Goal:**",
+ * "**Goal**:") wrapped in decoration spans that still contain the literal
+ * text (so reading it back is exact: the spans are transparent, a bold label
+ * keeps its <strong>). The same label rule as the panel and the PDF.
+ */
+function appendTextLine<E extends DomBuildElement<E, T>, T>(parent: E, inline: InlineNode[], doc: DomBuilder<E, T>): void {
+  const m = matchLabel(inline);
+  if (!m) {
+    appendInline(parent, inline, doc);
+    return;
+  }
+  const followed = followedByText(m.after, m.tail);
+  const text = (s: string) => {
+    if (s) parent.appendChild(doc.createTextNode(s));
+  };
+  text(m.lead);
+  if (m.form === "plain") {
+    if (followed) {
+      parent.appendChild(labelSpan(m.word + m.colon, doc));
+      text(m.after);
+    } else {
+      parent.appendChild(labelSpan(m.word, doc));
+      // Never empty: a bare label always ends with its colon.
+      text(m.colon + m.after);
+    }
+  } else {
+    const strong = doc.createElement(TAG.bold);
+    if (m.form === "bold" && followed) strong.appendChild(labelSpan(m.word + m.colon, doc));
+    else {
+      strong.appendChild(labelSpan(m.word, doc));
+      if (m.form === "bold") strong.appendChild(doc.createTextNode(m.colon));
+    }
+    parent.appendChild(strong);
+    if (m.form === "boldColonOutside") {
+      if (followed) parent.appendChild(labelSpan(m.colon, doc));
+      else text(m.colon);
+    }
+    text(m.after);
+  }
+  appendInline(parent, m.tail, doc);
 }
 
 /**
@@ -568,12 +687,31 @@ function trimBlankLines(lines: RichLine[]): RichLine[] {
   return lines.slice(start, end);
 }
 
+/**
+ * Bullet glyphs other apps put at the start of a line (Word, PDFs, Notes,
+ * web pages): •, ●, ▪, ◦ and Word's Symbol-font bullet U+F0B7. Pasted, they
+ * become our "- " bullets.
+ */
+const GLYPH_BULLET_RE = /^[ \t]*[•●▪◦\uF0B7][ \t]*/;
+
+/** A pasted text line that starts with a bullet glyph → a "- " bullet. */
+function glyphBullet(line: RichLine): RichLine {
+  if (line.kind !== "text") return line;
+  const first = line.inline[0];
+  if (!first || first.type !== "text") return line;
+  const m = GLYPH_BULLET_RE.exec(first.text);
+  if (!m) return line;
+  const rest = first.text.slice(m[0].length);
+  const inline = rest ? [{ type: "text" as const, text: rest }, ...line.inline.slice(1)] : line.inline.slice(1);
+  return { kind: "item", marker: "-", inline: canonicalInline(inline) };
+}
+
 /** Pasted HTML → lines in the supported subset (parsed inertly: a DOMParser
  *  document runs no scripts and loads no images). */
 export function htmlToLines(html: string, parser: DomParserLike): RichLine[] {
   const body = parser.parseFromString(html, "text/html").body;
   if (!body) return [];
-  return trimBlankLines(domToLines(body, { collapseWhitespace: true }));
+  return trimBlankLines(domToLines(body, { collapseWhitespace: true }).map(glyphBullet));
 }
 
 const PLAIN_ITEM_RE = /^[ \t]*([-*•])[ \t]+(.*)$/;
@@ -620,10 +758,16 @@ function parseWhatsApp(src: string): InlineNode[] {
 /**
  * Pasted plain text → lines. Text that already uses our Markdown ("**" or
  * "~~") is read as Markdown; anything else gets WhatsApp formatting. Lines
- * starting with "- ", "* " or "• " are bullets either way.
+ * starting with "- " or "* " are bullets either way, and a bullet glyph at
+ * the start of a line (•, ●, ▪, ◦, U+F0B7) becomes a "- " bullet. NBSP
+ * (PDFs, web pages, Word) is a normal space.
  */
 export function plainTextToLines(text: string): RichLine[] {
-  const src = normalizeLineBreaks(text);
+  const src = normalizeLineBreaks(text)
+    .replace(NBSP_RE, " ")
+    .split("\n")
+    .map((line) => line.replace(GLYPH_BULLET_RE, (lead) => `${/^[ \t]*/.exec(lead)![0]}- `))
+    .join("\n");
   if (src.includes("**") || src.includes("~~")) return trimBlankLines(parseLines(src));
   const lines = src.split("\n").map((line): RichLine => {
     if (line.trim() === "") return line === "" ? { kind: "blank" } : { kind: "text", inline: [{ type: "text", text: line }] };

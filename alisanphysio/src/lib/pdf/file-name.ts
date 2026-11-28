@@ -7,13 +7,14 @@ import { isMonthStart } from "@/lib/month";
  * export routes use it for Content-Disposition, and the "Save as PDF" button
  * uses it as its fallback when a response carries no readable file name.
  *
- *   client programme   Train with Alisan - Deniz - November 2026.pdf
- *                      train-with-alisan_deniz_november-2026.pdf     (ASCII)
+ *   client programme   Train with Alisan - Deniz - Kasım 2026.pdf
  *   catalogue / day    Train with Alisan - Upper body (EN).pdf
- *                      train-with-alisan_upper-body_en.pdf           (ASCII)
- *   phone variant      … (Phone).pdf / … (Telefon).pdf, ASCII _phone / _telefon
+ *   phone variant      … (Phone).pdf / … (Telefon).pdf
  *
  * The month and the "Phone" label are in the PDF's language, not the UI's.
+ * The ASCII fallback (`filename=`, which iPad Safari uses) is the same
+ * readable name with Turkish letters transliterated and anything else outside
+ * printable ASCII removed: "Train with Alisan - Deniz - Kasim 2026.pdf".
  */
 
 /** The two names a PDF download carries: ASCII for `filename=`, the real name for `filename*=`. */
@@ -42,25 +43,29 @@ export interface PdfFileNameInput {
 /** Longest title segment kept in a file name (code points). */
 const TITLE_MAX = 80;
 
-/** Filesystem-safe ASCII slug (handles Turkish letters: ş→s, ı→i, ğ→g, İ→i …). */
-export function slugify(s: string): string {
-  return asciiSlug(s) || "program";
+/** Turkish letters NFKD does not fold the way people expect (ı, İ) — and the rest, explicitly. */
+const TURKISH_ASCII: Readonly<Record<string, string>> = {
+  ç: "c", Ç: "C", ğ: "g", Ğ: "G", ı: "i", İ: "I", ö: "o", Ö: "O", ş: "s", Ş: "S", ü: "u", Ü: "U",
+};
+
+/**
+ * A readable ASCII version of a name segment: Turkish letters transliterated,
+ * other accents folded (é→e), dashes and "×" spelled in ASCII, anything else
+ * outside printable ASCII removed, spacing collapsed.
+ */
+function asciiSegment(s: string): string {
+  return s
+    .replace(/[çÇğĞıİöÖşŞüÜ]/g, (c) => TURKISH_ASCII[c])
+    .replace(/[‐-―−]/g, "-")
+    .replace(/×/g, "x")
+    .normalize("NFKD")
+    .replace(/[^\x20-\x7e]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-/** Like slugify, but "" when nothing survives (so a segment can be left out). */
-function asciiSlug(s: string): string {
-  return (s || "")
-    .toLowerCase()
-    .replace(/ı/g, "i") // dotless ı has no NFKD decomposition
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
-    .replace(/_/g, " ")
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 60)
-    .replace(/^-+|-+$/g, "");
-}
+/** Whether a segment has anything worth naming a file after (a letter or a digit). */
+const hasWords = (s: string) => /[\p{L}\p{N}]/u.test(s);
 
 /**
  * One readable segment of a Unicode file name: keeps every script's letters
@@ -93,28 +98,25 @@ export function pdfKindFor(kind: unknown, monthStart: unknown): PdfKind {
 export function pdfFileName(input: PdfFileNameInput): PdfFileName {
   const { kind, lang } = input;
   const variant = input.variant ?? "a4";
-  const brand = BRAND.name;
-  const brandSlug = asciiSlug(brand);
+  const tail = variant === "phone" ? ` (${t(lang, "pdf.file.phone")}).pdf` : ".pdf";
 
-  const phone = variant === "phone" ? t(lang, "pdf.file.phone") : null;
-  const unicodeTail = phone ? ` (${phone}).pdf` : ".pdf";
-  const asciiTail = phone ? `_${asciiSlug(phone)}.pdf` : ".pdf";
+  /** Both names from the same segments; a segment with nothing left in ASCII drops out of that name only. */
+  const named = (segments: string[], suffix = ""): PdfFileName => ({
+    unicode: segments.filter(Boolean).join(" - ") + suffix + tail,
+    // The suffix and tail are ASCII by construction (" (EN)", " (Telefon).pdf").
+    ascii: segments.map(asciiSegment).filter(Boolean).join(" - ") + (suffix + tail).replace(/[^\x20-\x7e]/g, ""),
+  });
 
   if (kind === "client" && isMonthStart(input.monthStart)) {
-    const month = formatMonth(input.monthStart, lang);
-    const first = firstNameOf(input.firstName);
-    const firstSlug = asciiSlug(first);
-    const unicode = [brand, first, month].filter(Boolean).join(" - ");
-    const ascii = [brandSlug, firstSlug, asciiSlug(month)].filter(Boolean).join("_");
-    return { unicode: unicode + unicodeTail, ascii: ascii + asciiTail };
+    return named([BRAND.name, firstNameOf(input.firstName), formatMonth(input.monthStart, lang)]);
   }
 
   // Catalogue programme or saved day (and a client programme without a month).
   const fallback = t(lang, kind === "template" ? "ed.fallback.savedDay" : "ed.fallback.programme");
-  const title = nameSegment(input.title) || fallback;
-  const tag = lang.toUpperCase();
-  return {
-    unicode: `${brand} - ${title} (${tag})${unicodeTail}`,
-    ascii: `${brandSlug}_${asciiSlug(title) || asciiSlug(fallback)}_${lang}${asciiTail}`,
-  };
+  const typed = nameSegment(input.title);
+  const title = hasWords(typed) ? typed : fallback;
+  const asciiTitle = hasWords(asciiSegment(title)) ? title : fallback;
+  const names = named([BRAND.name, title], ` (${lang.toUpperCase()})`);
+  // A title with no ASCII letters (another script) falls back in the ASCII name only.
+  return asciiTitle === title ? names : { ...names, ascii: named([BRAND.name, asciiTitle], ` (${lang.toUpperCase()})`).ascii };
 }

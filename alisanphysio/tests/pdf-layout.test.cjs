@@ -113,13 +113,14 @@ test("formatted cues reach the PDF layer: labels, bullets (incl. legacy '* '), m
     "Goal: Improve cervical strength and stability.\r\n\r\nCues:\r\n\r\n* Keep your head and neck **neutral** throughout.\n* Gently rotate *into* your hand.\n- You can use a towel 💪\n\n1 Set × 8 Reps Each Side — 3–5 sec hold\n\n🔥🔥";
   const blocks = pdfRichBlocks(cues);
   assert.deepEqual(blocks, [
-    { type: "paragraph", lines: [{ label: "Goal", inline: [{ type: "text", text: "Improve cervical strength and stability." }] }] },
-    { type: "paragraph", lines: [{ label: "Cues", inline: [] }] },
+    { type: "paragraph", lines: [{ label: "Goal:", labelKey: "goal", inline: [{ type: "text", text: "Improve cervical strength and stability." }] }] },
+    { type: "paragraph", lines: [{ label: "Cues:", labelKey: "cues", inline: [] }] },
     {
       type: "list",
       items: [
         {
           label: null,
+          labelKey: null,
           inline: [
             { type: "text", text: "Keep your head and neck " },
             { type: "bold", children: [{ type: "text", text: "neutral" }] },
@@ -128,6 +129,7 @@ test("formatted cues reach the PDF layer: labels, bullets (incl. legacy '* '), m
         },
         {
           label: null,
+          labelKey: null,
           inline: [
             { type: "text", text: "Gently rotate " },
             { type: "italic", children: [{ type: "text", text: "into" }] },
@@ -135,14 +137,14 @@ test("formatted cues reach the PDF layer: labels, bullets (incl. legacy '* '), m
           ],
         },
         // The emoji is dropped and the line's trailing space trimmed.
-        { label: null, inline: [{ type: "text", text: "You can use a towel" }] },
+        { label: null, labelKey: null, inline: [{ type: "text", text: "You can use a towel" }] },
       ],
     },
-    { type: "paragraph", lines: [{ label: null, inline: [{ type: "text", text: "1 Set × 8 Reps Each Side — 3–5 sec hold" }] }] },
+    { type: "paragraph", lines: [{ label: null, labelKey: null, inline: [{ type: "text", text: "1 Set × 8 Reps Each Side — 3–5 sec hold" }] }] },
     // "🔥🔥" alone draws nothing, so its paragraph is gone.
   ]);
   // Turkish labels.
-  assert.deepEqual(pdfRichBlocks("Hedef: Boyun kaslarını güçlendirmek.")[0].lines[0].label, "Hedef");
+  assert.deepEqual(pdfRichBlocks("Hedef: Boyun kaslarını güçlendirmek.")[0].lines[0].label, "Hedef:");
   assert.deepEqual(pdfRichBlocks(null), []);
   // The inline cleaner keeps the spaces between marks; pdfSafe (whole strings) trims.
   assert.equal(pdfSafeInline(" text 💪 ", "Inter"), " text  ");

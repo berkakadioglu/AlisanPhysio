@@ -4,6 +4,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
@@ -24,7 +25,7 @@ import {
 import type { ExerciseCategory, LibraryExercise } from "@/lib/types";
 import { t as translate, type Lang } from "@/lib/i18n";
 import { hasLibraryDiff, libraryDiff } from "@/lib/library-sync";
-import { isRichTextEmpty, richTextExcerpt } from "@/lib/rich-text";
+import { richTextExcerpt } from "@/lib/rich-text";
 import { effectiveVideoId, externalVideoUrl, parseYouTubeId, youtubeThumb } from "@/lib/youtube";
 import { useI18n } from "@/app/i18n-provider";
 import YouTubeEmbed from "@/components/youtube-embed";
@@ -32,7 +33,8 @@ import RichTextEditor from "@/components/rich-text-editor";
 import LibraryCombobox from "../library-combobox";
 import type { ExerciseDraft } from "./drafts";
 import { appendChip, doseParts, doseText, libraryEntryHref, singleLine, videoSource } from "./dose";
-import SetsStepper from "./sets-stepper";
+import SetsPicker from "./sets-picker";
+import { swapExercise, type SwapChoice } from "./swap";
 
 /** Who a per-exercise video override is for (only changes the wording):
  *  "client" in a client's programme, "generic" in catalogue programmes and
@@ -42,12 +44,24 @@ export type VideoAudience = "client" | "generic";
 /** Quick chips under Reps/time; their text is read in the programme's language. */
 const CHIPS = ["eachSide", "eachLeg", "secHold", "toFailure", "amrap"] as const;
 
+/** One-tap doses for the most common prescriptions. */
+const QUICK_FILL = [
+  { sets: 3, reps: "8" },
+  { sets: 3, reps: "12" },
+] as const;
+
 /** The hatched "no video" surface (tokens only, so it re-themes). */
 export const HATCH =
   "border border-border bg-[repeating-linear-gradient(135deg,var(--pill)_0_5px,var(--surface)_5px_10px)]";
 
 const inputClass =
   "w-full rounded-lg border border-border bg-surface px-3 text-base text-foreground shadow-sm outline-none transition placeholder:text-subtle-foreground focus:border-brand/40 focus:ring-2 focus:ring-brand/15 sm:text-sm";
+
+/** The keep / use buttons of the inline choice after swapping the exercise. */
+const swapBase =
+  "inline-flex min-h-11 items-center rounded-full border px-3.5 font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
+const swapButton = `${swapBase} border-border bg-surface text-foreground hover:border-brand/40 hover:text-brand`;
+const swapPrimary = `${swapBase} border-transparent bg-brand-solid text-brand-solid-fg hover:bg-brand-solid-hover`;
 
 /** The small text-link buttons under the name ("Update library exercise", "Add to library"). */
 const linkButton =
@@ -139,9 +153,11 @@ export interface HandleProps {
  * One exercise in the selected day. Collapsed it is a single line — drag
  * handle, index, video thumbnail (hatched when there's none), name + cue
  * excerpt, dose pill, chevron — with the interactive parts as siblings (no
- * nested buttons). Expanded it shows the exercise picker and prescription
- * (sets stepper, reps/time + quick chips, WYSIWYG cues) on the left and the
- * inline video with its source and the per-exercise override on the right.
+ * nested buttons). Expanded it shows the exercise picker (picking another
+ * exercise offers to keep or replace edited cues / an own video), the
+ * prescription (quick fill, one-tap sets 1–5 plus "6+", reps/time + quick
+ * chips, WYSIWYG cues) on the left and the inline video with its source and
+ * the per-exercise override on the right.
  */
 export default function ExerciseRow({
   exercise,
@@ -211,6 +227,10 @@ export default function ExerciseRow({
   const overrideId = `${uid}-video`;
   const overrideHintId = `${uid}-video-hint`;
   const addHintId = `${uid}-add-hint`;
+  const quickFillId = `${uid}-quick`;
+  const swapId = `${uid}-swap`;
+  /** After picking a different exercise: the edited text / own video to keep or replace. */
+  const [swap, setSwap] = useState<SwapChoice | null>(null);
 
   const open = playNonce !== undefined;
   const name = exercise.name.trim();
@@ -236,14 +256,20 @@ export default function ExerciseRow({
   const diff = linked ? libraryDiff(exercise, linked) : null;
 
   function pick(item: LibraryExercise) {
-    onPatch({
-      name: item.name,
-      library_id: item.id,
-      saveToLibrary: false,
-      // Pre-fill the cues from the library only when the coach hasn't written any.
-      instructions: isRichTextEmpty(exercise.instructions)
-        ? (item.default_instructions ?? exercise.instructions)
-        : exercise.instructions,
+    // Untouched cues and the old exercise's own video follow the new exercise;
+    // edited cues and a video of his own stay until Alişan chooses (swap.ts).
+    const { patch, choice } = swapExercise(exercise, linked, item);
+    onPatch({ name: item.name, library_id: item.id, saveToLibrary: false, ...patch });
+    setSwap(choice);
+  }
+
+  /** Settle one part of the swap choice; the box closes when nothing is left. */
+  function settle(part: "text" | "video", patch?: Partial<ExerciseDraft>) {
+    if (patch) onPatch(patch);
+    setSwap((current) => {
+      if (!current) return null;
+      const next = { ...current, text: part === "text" ? null : current.text, video: part === "video" ? false : current.video };
+      return next.text === null && !next.video ? null : next;
     });
   }
 
@@ -291,7 +317,7 @@ export default function ExerciseRow({
             // The button is a full 44px tall touch target around the 16:9 thumbnail.
             className="group/thumb flex h-11 w-12 flex-none items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 @md:w-16"
           >
-            <span className="relative block aspect-video w-full overflow-hidden rounded-md bg-pill">
+            <span className="relative block aspect-video w-full overflow-hidden rounded-md bg-video-tile">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={youtubeThumb(videoId)}
@@ -300,7 +326,7 @@ export default function ExerciseRow({
                 className="h-full w-full object-cover"
               />
               <span className="absolute inset-0 flex items-center justify-center bg-scrim transition group-hover/thumb:bg-transparent">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-solid text-brand-solid-fg shadow-soft">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-play-badge text-play-badge-fg shadow-soft">
                   <Play className="ml-px h-2.5 w-2.5 fill-current" aria-hidden />
                 </span>
               </span>
@@ -384,8 +410,52 @@ export default function ExerciseRow({
                   value={exercise.name}
                   linked={Boolean(exercise.library_id)}
                   onPick={pick}
-                  onType={(value) => onPatch({ name: value, library_id: null })}
+                  onType={(value) => {
+                    setSwap(null);
+                    onPatch({ name: value, library_id: null });
+                  }}
                 />
+                {swap && (
+                  <div
+                    role="group"
+                    aria-labelledby={swapId}
+                    className="space-y-2 rounded-lg border border-brand/25 bg-brand-tint px-3 py-2.5 text-xs"
+                  >
+                    <p id={swapId} className="font-semibold text-foreground">
+                      {t("ed.swap.title", { name: swap.name })}
+                    </p>
+                    {swap.text !== null && (
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="min-w-0 text-muted-foreground">{t("ed.swap.textPrompt")}</span>
+                        <button type="button" onClick={() => settle("text")} className={swapButton}>
+                          {t("ed.swap.keepText")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => settle("text", { instructions: swap.text ?? "" })}
+                          className={swapPrimary}
+                        >
+                          {t("ed.swap.useText", { name: swap.name })}
+                        </button>
+                      </div>
+                    )}
+                    {swap.video && (
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="min-w-0 text-muted-foreground">{t("ed.swap.videoPrompt")}</span>
+                        <button type="button" onClick={() => settle("video")} className={swapButton}>
+                          {t("ed.swap.keepVideo")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => settle("video", { media_url: null })}
+                          className={swapPrimary}
+                        >
+                          {t(libraryHasVideo ? "ed.swap.useLibraryVideo" : "ed.swap.removeVideo")}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {duplicate && (
                   <p className="flex items-center gap-1.5 px-0.5 text-xs font-medium text-warning">
                     <TriangleAlert className="h-3.5 w-3.5 flex-none" aria-hidden />
@@ -424,20 +494,34 @@ export default function ExerciseRow({
                 )}
               </div>
 
-              <fieldset className="min-w-0 space-y-2.5">
+              <fieldset className="min-w-0 space-y-3">
                 <legend className={`${sectionLabel} mb-1.5`}>{t("ed.row.prescription")}</legend>
-                <div className="grid items-start gap-3 @md/rx:grid-cols-[auto_minmax(0,1fr)]">
+                <div role="group" aria-labelledby={quickFillId} className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span id={quickFillId} className="mr-1 text-xs font-medium text-muted-foreground">
+                    {t("ed.row.quickFill")}
+                  </span>
+                  {QUICK_FILL.map(({ sets, reps }) => (
+                    <button
+                      key={`${sets}x${reps}`}
+                      type="button"
+                      aria-pressed={exercise.sets === sets && (exercise.reps ?? "").trim() === reps}
+                      onClick={() => onPatch({ sets, reps })}
+                      className="inline-flex min-h-11 min-w-[4.5rem] items-center justify-center rounded-full border border-border bg-surface px-3.5 text-sm font-semibold tabular-nums text-foreground shadow-sm transition hover:border-brand/40 hover:bg-brand-tint hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-pressed:border-transparent aria-pressed:bg-brand-solid aria-pressed:text-brand-solid-fg aria-pressed:hover:bg-brand-solid-hover"
+                    >
+                      {sets} × {reps}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid items-start gap-3 @xl/rx:grid-cols-[auto_minmax(0,1fr)]">
                   <div className="space-y-1">
                     <span id={setsLabelId} className="block text-xs font-medium text-muted-foreground">
                       {t("ed.row.sets")}
                     </span>
-                    <SetsStepper
+                    <SetsPicker
                       value={exercise.sets}
                       onChange={(sets) => onPatch({ sets })}
                       labelledBy={setsLabelId}
-                      inputLabel={t("ed.row.sets")}
-                      decrementLabel={t("ed.row.fewerSets")}
-                      incrementLabel={t("ed.row.moreSets")}
+                      moreLabel={t("ed.row.setsMore")}
                     />
                   </div>
                   <div className="min-w-0 space-y-1">

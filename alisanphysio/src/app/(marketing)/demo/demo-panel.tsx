@@ -42,8 +42,9 @@ const VIEW_ICONS: Record<(typeof DEMO_DATA.views)[number]["icon"], LucideIcon> =
   calendar: CalendarDays,
 };
 
+/** "ink" is a video tile: dark in both themes, with the khaki play badge. */
 const THUMBNAIL_TONE: Record<DemoExercise["tone"], string> = {
-  ink: "bg-brand-solid text-brand-solid-fg",
+  ink: "bg-video-tile text-video-tile-fg",
   sage: "bg-brand-tint text-brand",
   clay: "bg-[var(--warning-tint)] text-[var(--warning)]",
 };
@@ -217,7 +218,13 @@ function ExerciseCard({
         className="flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition hover:bg-brand-tint/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
       >
         <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ${THUMBNAIL_TONE[exercise.tone]}`}>
-          <Play className="h-4 w-4" aria-hidden />
+          {exercise.tone === "ink" ? (
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-play-badge text-play-badge-fg">
+              <Play className="ml-px h-3 w-3 fill-current" aria-hidden />
+            </span>
+          ) : (
+            <Play className="h-4 w-4" aria-hidden />
+          )}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-semibold text-foreground">
@@ -246,7 +253,13 @@ function ExerciseCard({
             <span className="absolute left-4 top-4 text-[10px] font-bold uppercase tracking-[0.14em] opacity-80">
               {copy(lang, common.videoPreview)}
             </span>
-            <Dumbbell className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2" aria-hidden />
+            {exercise.tone === "ink" ? (
+              <span className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-play-badge text-play-badge-fg shadow-lift">
+                <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden />
+              </span>
+            ) : (
+              <Dumbbell className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2" aria-hidden />
+            )}
             <span className="absolute inset-x-4 bottom-4 text-xs font-semibold">
               {copy(lang, common.designedThumbnail)}
             </span>

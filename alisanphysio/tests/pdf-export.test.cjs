@@ -438,13 +438,13 @@ test("editor export: an absurdly long title and client name are capped and the c
   const buf = Buffer.from(await huge.arrayBuffer());
   assert.equal(pageCount(buf), shortPages, "the cover did not spill onto extra pages");
   // A client month is named after the first word of the (huge) name and the month.
-  assert.match(huge.headers.get("content-disposition"), /^attachment; filename="train-with-alisan_test_october-2026\.pdf"; /);
+  assert.match(huge.headers.get("content-disposition"), /^attachment; filename="Train with Alisan - Test - October 2026\.pdf"; /);
 
   // A catalogue programme (no month) is named after its title, capped so the name stays short.
   const catalogue = await post({ monthStart: null, clientName: null, title: `${"Shoulder rehabilitation programme ".repeat(80)}${"W".repeat(2000)}` });
   assert.equal(catalogue.status, 200);
   const header = catalogue.headers.get("content-disposition");
-  assert.match(header, /filename="train-with-alisan_shoulder-rehabilitation-programme-[a-z-]*_en\.pdf"/);
+  assert.match(header, /filename="Train with Alisan - Shoulder rehabilitation programme [^"]* \(EN\)\.pdf"/);
   assert.ok(header.length < 600, `short header (${header.length})`);
   assert.match(protocol.filenameFromDisposition(header), /^Train with Alisan - Shoulder rehabilitation programme .* \(EN\)\.pdf$/);
 });

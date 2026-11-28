@@ -29,13 +29,13 @@ import {
 } from "react";
 import { Bold, Code, Italic, List, Strikethrough, Type } from "lucide-react";
 import { useI18n } from "@/app/i18n-provider";
-import { normalizeLineBreaks, parseLines, type RichLine } from "@/lib/rich-text";
+import { parseLines, type RichLine } from "@/lib/rich-text";
 import {
   domToLines,
+  editorChange,
   htmlToLines,
   linesToDom,
   plainTextPaste,
-  serializeLinesPreserving,
 } from "@/lib/rich-text-dom";
 
 type Command = "bold" | "italic" | "strikeThrough" | "insertUnorderedList";
@@ -121,14 +121,16 @@ export default function RichTextEditor({
     baseRef.current = markdown;
   }, []);
 
-  /** Read the DOM back; report it only when the Markdown actually changed. */
+  /** Read the DOM back; report it only when the Markdown actually changed.
+   *  What is reported has no empty bullets or trailing blank lines (a save
+   *  would otherwise store "- a
+-"); the DOM keeps them while Alişan types
+   *  and the blur rebuild tidies it. Untouched text is never rewritten. */
   const emit = useCallback(() => {
     const el = editorRef.current;
     if (!el) return;
-    const markdown = serializeLinesPreserving(domToLines(el, { collapseWhitespace: false }), baseRef.current);
-    const shown = shownRef.current;
-    // Same text (legacy CRLF line breaks aside): nothing was edited.
-    if (shown !== null && (markdown === shown || markdown === normalizeLineBreaks(shown))) return;
+    const markdown = editorChange(domToLines(el, { collapseWhitespace: false }), baseRef.current, shownRef.current);
+    if (markdown === null) return;
     shownRef.current = markdown;
     onChangeRef.current(markdown);
   }, []);

@@ -83,6 +83,8 @@ const C = {
   /** Video play badge: khaki disc with an ink icon. */
   playBadge: "#C2BB93",
   playIcon: "#111111",
+  /** The dark tile a video thumbnail sits on (also when it could not be fetched). */
+  videoTile: "#1A1A18",
 };
 
 // ---------------------------------------------------------------------------
@@ -295,7 +297,7 @@ const styles = StyleSheet.create({
     borderStyle: "solid",
   },
   tileImg: { width: THUMB_W, height: THUMB_H, objectFit: "cover" },
-  tilePlaceholder: { width: THUMB_W, height: THUMB_H, backgroundColor: C.tint },
+  tilePlaceholder: { width: THUMB_W, height: THUMB_H, backgroundColor: C.videoTile },
   playOverlay: {
     position: "absolute",
     top: 0,

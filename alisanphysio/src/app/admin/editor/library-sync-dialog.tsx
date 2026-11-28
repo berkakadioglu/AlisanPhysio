@@ -49,7 +49,7 @@ function VideoPreview({ videoId, emptyLabel }: { videoId: string | null; emptyLa
     );
   }
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-pill">
+    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-video-tile">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={youtubeThumb(videoId)} alt="" loading="lazy" className="h-full w-full object-cover" />
     </div>
