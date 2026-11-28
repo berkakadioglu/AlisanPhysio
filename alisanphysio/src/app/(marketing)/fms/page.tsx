@@ -1,13 +1,26 @@
+import type { Metadata } from "next";
 import { getLang } from "@/lib/i18n-server";
 import { fmsCopy } from "@/lib/fms-copy";
-import FmsForm from "./fms-form";
-export async function generateMetadata() {
+import { pageTitle } from "@/lib/marketing-content";
+import FreeCallBooking from "@/components/free-call-booking";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getLang();
   return {
-    title: `${fmsCopy(await getLang()).title} · Train with Alisan`,
+    title: pageTitle(fmsCopy(lang).book.pageTitle),
+    description: fmsCopy(lang).book.intro,
     alternates: { canonical: "/fms" },
   };
 }
+
+/** The standalone free-call page (the link Alişan shares); the home page books the same way in #book. */
 export default async function FmsPage() {
   const lang = await getLang();
-  return <main id="main-content" className="mx-auto min-w-0 max-w-3xl px-5 pb-12 pt-28 sm:px-8 sm:pb-16 sm:pt-32"><FmsForm lang={lang} /></main>;
+  return (
+    <main id="main-content" className="twa-book-page">
+      <div className="twa-container twa-book-page__inner">
+        <FreeCallBooking lang={lang} variant="page" />
+      </div>
+    </main>
+  );
 }

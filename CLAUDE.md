@@ -23,8 +23,11 @@ subdirectory — run all commands from there.
   `.marketing-container` and similar); also avoid ad/ads/banner/promo/
   sponsor/popup/advert. `tests/public-dom-names.test.cjs` enforces this.
 - Key dirs (under `alisanphysio/src`):
-  - `app/(marketing)` — public site: home, pricing, assessment request form,
-    free FMS booking, and `/demo` (static sample data from `lib/demo-data.ts`,
+  - `app/(marketing)` — public site: the home page funnel (hero, plans band
+    with the free-call booking inline at `#book`, how it works, coach, FAQ;
+    `/pricing` permanently redirects to `/#plans`), the standalone free-call
+    page `/fms` (same `components/free-call-booking.tsx`), the assessment
+    request form, and `/demo` (static sample data from `lib/demo-data.ts`,
     no database access).
   - `app/dashboard` — client-facing (this-month programme, past/upcoming,
     programme detail, nutrition, progress, appointments, profile, monthly
@@ -64,8 +67,11 @@ subdirectory — run all commands from there.
   re-surface it.
 - **RLS everywhere**, isolating client data: a client reads only their own rows;
   staff get broad access via `is_staff()`. This is the security core.
-- **Public site:** EN/TR marketing pages, pricing, assessment request form, free
-  FMS booking (no account, visitor's time zone), and the `/demo` dashboard.
+- **Public site:** EN/TR home funnel (plans + free 30-minute call booked inline,
+  no account, visitor's time zone), `/fms`, the assessment request form, and the
+  `/demo` dashboard. Public copy: no em dashes, titles "<Page> | Train with
+  Alisan" (home: exactly "Train with Alisan"), Turkish uses "sen"
+  (`tests/public-copy.test.cjs`).
 - **Client side:** dashboard (this-month programme + past/upcoming), programme
   detail with embedded youtube-nocookie players and rich-text cues, progress
   (weight/BMI chart + circumference measurements), profile (personal info,

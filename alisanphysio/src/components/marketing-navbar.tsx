@@ -50,6 +50,7 @@ export default function MarketingNavbar({
       label: marketingText(lang, link.label),
     })),
   ];
+  const book = MARKETING.nav.book;
 
   return (
     <header
@@ -78,10 +79,17 @@ export default function MarketingNavbar({
           <div className="twa-navbar__desktop-controls">
             <LanguageToggle />
             <ThemeToggle />
-            <Link href={portalHref} className="twa-portal-link">
+            <Link href={portalHref} className="twa-navbar__login">
               {portalLabel}
             </Link>
+            <Link href={book.href} className="twa-portal-link">
+              {marketingText(lang, book.label)}
+            </Link>
           </div>
+          {/* Phones: the booking stays one tap away next to the menu. */}
+          <Link href={book.href} className="twa-portal-link twa-navbar__book-phone">
+            {marketingText(lang, book.short)}
+          </Link>
           <MobileNav
             homeHref="/"
             links={links}

@@ -7,7 +7,7 @@ import LanguageToggle from "@/app/language-toggle";
 import ThemeToggle from "@/app/theme-toggle";
 
 export const metadata: Metadata = {
-  title: `Sign in · ${BRAND_NAME}`,
+  title: `Sign in | ${BRAND_NAME}`,
   robots: { index: false, follow: false },
 };
 

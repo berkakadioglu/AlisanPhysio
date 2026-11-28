@@ -18,7 +18,6 @@ export const SITE_URL = "https://www.trainwithalisan.com";
 /** Public pages that search engines may index (sitemap + canonical links). */
 export const INDEXABLE_PATHS = [
   "/",
-  "/pricing",
   "/assessment",
   "/fms",
   "/demo",

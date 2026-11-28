@@ -102,7 +102,6 @@ async function resolve(node) {
 
 const ROUTES = {
   "/": () => [app("(marketing)/page.tsx"), {}],
-  "/pricing": () => [app("(marketing)/pricing/layout.tsx"), app("(marketing)/pricing/page.tsx"), {}],
   "/fms": () => [app("(marketing)/fms/layout.tsx"), app("(marketing)/fms/page.tsx"), {}],
   "/assessment": () => [app("(marketing)/assessment/layout.tsx"), app("(marketing)/assessment/page.tsx"), { searchParams: Promise.resolve({}) }],
   "/demo": () => [app("(marketing)/demo/layout.tsx"), app("(marketing)/demo/page.tsx"), {}],
@@ -197,14 +196,56 @@ for (const pathname of Object.keys(ROUTES)) {
   });
 }
 
-test("the inline init script uses the twa- names", async () => {
+test("the inline init script uses the twa- names and keeps the visibility watchdog", async () => {
   const html = await renderRoute("/", "en");
   const init = html.match(/<script id="twa-init">([\s\S]*?)<\/script>/);
   assert.ok(init, "inline init script missing or renamed");
   assert.doesNotMatch(init[1], /marketing/i);
-  for (const name of ["twa-veil-show", "twa-veil-skip", "twa-motion-enabled", "twa-reveal-armed", "twaMotionReady"]) {
+  for (const name of ["twa-motion-enabled", "twa-reveal-armed", "twaMotionReady"]) {
     assert.ok(init[1].includes(name), `init script no longer touches ${name}`);
   }
+  // Content must stay visible when the motion script never runs (commit 8fe9af3):
+  // without the runtime's ready flag, everything armed is released.
+  assert.match(init[1], /setTimeout\(\(\) => \{\s*if \(root\.dataset\.twaMotionReady !== "true"\) releaseMotion\(\);/);
+  // The loading veil is gone (it cost seconds on every first visit).
+  assert.doesNotMatch(init[1], /veil/i);
+  assert.doesNotMatch(html, /twa-loading-veil/);
+});
+
+test("server HTML never hides content: reveal styles apply only once the runtime arms a node", () => {
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  const hiding = [];
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/opacity:\s*0(?![.\d])|visibility:\s*hidden/.test(body)) continue;
+    for (const part of selector.split(",").map((p) => p.trim())) {
+      if (/data-twa-reveal|twa-hero h1|twa-hero__intro/.test(part) && !part.includes("twa-reveal-armed")) hiding.push(part);
+    }
+  }
+  assert.deepEqual(hiding, []);
+});
+
+test("the home page is the funnel: sections, booking in place, no pricing page or assessment CTA", async () => {
+  for (const lang of ["en", "tr"]) {
+    const html = await renderRoute("/", lang);
+    for (const id of ["hero", "plans", "book", "how", "coach", "faq"]) {
+      assert.match(html, new RegExp(`id="${id}"`), `${lang}: #${id} missing`);
+    }
+    assert.doesNotMatch(html, /href="\/pricing/, `${lang}: a link still points at /pricing`);
+    assert.doesNotMatch(html, /href="\/assessment/, `${lang}: a public CTA still points at /assessment`);
+    for (const gone of ["twa-ticker", "twa-benefit", "twa-next", "twa-loading-veil"]) {
+      assert.doesNotMatch(html, new RegExp(gone), `${lang}: ${gone} is back`);
+    }
+    // The section rail has the five home sections.
+    const rail = html.match(/<nav class="twa-section-rail"[\s\S]*?<\/nav>/);
+    assert.ok(rail, `${lang}: section rail missing`);
+    assert.deepEqual([...rail[0].matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]), ["hero", "plans", "how", "coach", "faq"]);
+    // Header: plans, how it works, demo, and the booking button.
+    assert.match(html, /href="\/#plans"/);
+    assert.match(html, /href="\/#how"/);
+    assert.match(html, /href="\/#book"/);
+  }
+  const en = await renderRoute("/", "en");
+  assert.match(en, /Plans from CAD 120/);
 });
 
 test("source never reintroduces marketing- DOM names (CSS, selectors, dataset keys)", () => {

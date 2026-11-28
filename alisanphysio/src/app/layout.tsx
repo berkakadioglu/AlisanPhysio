@@ -11,11 +11,7 @@ import { I18nProvider } from "./i18n-provider";
 import { ToastProvider } from "./toast";
 
 const MARKETING_INIT_SCRIPT = `(() => {
-  if (
-    location.pathname !== "/" &&
-    location.pathname !== "/pricing" &&
-    location.pathname !== "/assessment"
-  ) return;
+  if (location.pathname !== "/" && location.pathname !== "/assessment") return;
   const root = document.documentElement;
   const releaseMotion = () => {
     delete root.dataset.twaMotionReady;
@@ -27,13 +23,6 @@ const MARKETING_INIT_SCRIPT = `(() => {
       item.classList.remove("twa-reveal-armed");
     });
   };
-  const clearVeil = () => {
-    root.classList.remove("twa-veil-show", "twa-veil-leave");
-  };
-
-  // CSS also has a deadline, but this timer releases the root scroll lock in
-  // normal browsers even when the load event never arrives.
-  setTimeout(clearVeil, 900);
 
   let reduced = false;
   try {
@@ -41,49 +30,16 @@ const MARKETING_INIT_SCRIPT = `(() => {
   } catch {}
   if (reduced) {
     releaseMotion();
-    clearVeil();
-    root.classList.add("twa-veil-skip");
     return;
   }
 
   // Server content stays visible by default. The client motion controller is
   // the only code allowed to arm reveal elements, and this runtime-only flag
-  // is set only after its observers are attached.
+  // is set only after its observers are attached. If it never arrives (script
+  // blocked, hydration failed), everything armed is released.
   setTimeout(() => {
     if (root.dataset.twaMotionReady !== "true") releaseMotion();
   }, 1200);
-
-  const key = "twa-veil-seen";
-  let show = true;
-  try {
-    show = !sessionStorage.getItem(key);
-    if (show) sessionStorage.setItem(key, "1");
-  } catch {}
-
-  if (!show) {
-    clearVeil();
-    root.classList.add("twa-veil-skip");
-    return;
-  }
-
-  let finished = false;
-  const leave = () => {
-    if (finished) return;
-    finished = true;
-    root.classList.add("twa-veil-leave");
-    setTimeout(clearVeil, 180);
-  };
-
-  try {
-    root.dataset.twaVeilStart = String(performance.now());
-    root.classList.add("twa-veil-show");
-    setTimeout(leave, 500);
-    if (document.readyState === "complete") leave();
-    else addEventListener("load", leave, { once: true });
-  } catch {
-    clearVeil();
-    root.classList.add("twa-veil-skip");
-  }
 })();`;
 
 // Body / UI type.

@@ -862,7 +862,7 @@ export default function DemoPanel({ lang }: { lang: Lang }) {
                 {copy(lang, DEMO_DATA.closing.body)}
               </p>
               <Link
-                href="/assessment"
+                href="/#book"
                 prefetch={false}
                 className={`${primaryButton} mt-6 w-full sm:w-auto`}
               >
@@ -907,11 +907,11 @@ export default function DemoPanel({ lang }: { lang: Lang }) {
               {copy(lang, DEMO_DATA.common.close)}
             </button>
             <Link
-              href="/assessment"
+              href="/#book"
               prefetch={false}
               className={primaryButton}
             >
-              {copy(lang, DEMO_DATA.actionDialog.assessment)}
+              {copy(lang, DEMO_DATA.actionDialog.action)}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </div>

@@ -12,7 +12,7 @@ export async function getFmsSlots() {
 export async function bookFms(input: FmsSubmission): Promise<
   { ok: true; booking: FmsConfirmation } | { ok: false; taken: boolean; error: string }
 > {
-  const lang = await getLang(), copy = fmsCopy(lang);
+  const lang = await getLang(), copy = fmsCopy(lang).book;
   if (!validFmsSubmission(input)) return { ok: false, taken: false, error: copy.invalid };
   try {
     const { slots } = await loadFmsAvailability();

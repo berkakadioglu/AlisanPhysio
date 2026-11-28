@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/admin/export/**": ["./src/lib/pdf/fonts/**"],
   },
+  // The pricing page became the home page's plans band (with the booking).
+  async redirects() {
+    return [{ source: "/pricing", destination: "/#plans", permanent: true }];
+  },
 };
 
 export default nextConfig;

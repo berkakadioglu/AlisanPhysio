@@ -83,8 +83,8 @@ export function fmsCalendar(booking: FmsConfirmation, lang: Lang, now = new Date
   const start = new Date(booking.starts_at), end = new Date(start.getTime() + booking.duration_min * 60_000);
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Train with Alisan//FMS//EN", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
     `UID:${booking.id}@trainwithalisan`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
-    `SUMMARY:${lang === "tr" ? "Alişan ile FMS görüşmesi" : "FMS screening with Alisan"}`,
-    `DESCRIPTION:${lang === "tr" ? "Alişan görüşmeden önce Google Meet bağlantısını e-posta ile paylaşacak." : "Alisan will email a Google Meet link before the call."}`,
+    `SUMMARY:${lang === "tr" ? "Alişan ile ücretsiz görüşme" : "Free call with Alisan"}`,
+    `DESCRIPTION:${lang === "tr" ? "Alişan görüşmeden önce Google Meet bağlantısını sana e-postayla gönderecek." : "Alisan will email you a Google Meet link before the call."}`,
     "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR"];
   // RFC 5545 folding counts UTF-8 bytes, not JavaScript characters.
   return lines.map(line => {

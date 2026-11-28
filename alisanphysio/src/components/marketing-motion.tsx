@@ -2,34 +2,8 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import {
-  Activity,
-  AlarmClock,
-  Apple,
-  Dumbbell,
-  Droplets,
-  Flame,
-  Footprints,
-  HeartPulse,
-  Timer,
-  Waves,
-  type LucideIcon,
-} from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { MARKETING, marketingText } from "@/lib/marketing-content";
-
-const veilIcons: LucideIcon[] = [
-  Dumbbell,
-  Apple,
-  HeartPulse,
-  AlarmClock,
-  Droplets,
-  Footprints,
-  Timer,
-  Flame,
-  Activity,
-  Waves,
-];
 
 const completedCounterKeys = new Set<string>();
 const REVEAL_SETTLE_MS = 1800;
@@ -75,24 +49,6 @@ function animateCounter(element: HTMLElement) {
   element.textContent = `0${suffix}`;
   frame = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(frame);
-}
-
-function prepareBenefitIcons(root: HTMLElement, finish = false) {
-  const selector = root.matches(".twa-benefit")
-    ? "svg *"
-    : ".twa-benefit > svg *";
-  root
-    .querySelectorAll<SVGGeometryElement>(selector)
-    .forEach((geometry) => {
-      if (typeof geometry.getTotalLength !== "function") return;
-      try {
-        const length = Math.max(1, geometry.getTotalLength());
-        geometry.style.strokeDasharray = String(length);
-        geometry.style.strokeDashoffset = finish ? "0" : String(length);
-      } catch {
-        geometry.style.strokeDashoffset = "0";
-      }
-    });
 }
 
 function isWithinViewport(element: HTMLElement) {
@@ -153,7 +109,6 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       root
         .querySelectorAll<HTMLElement>("[data-twa-count]")
         .forEach(finishCounter);
-      prepareBenefitIcons(root, true);
     };
 
     const stopObservers = () => {
@@ -191,12 +146,10 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       // Only a node the runtime has registered can ever be hidden. If the
       // following frame stalls, this per-node watchdog removes the armed state.
       item.classList.add("twa-reveal-armed");
-      prepareBenefitIcons(item);
       const timeout = window.setTimeout(() => {
         revealTimeouts.delete(timeout);
         item.classList.remove("twa-reveal-armed");
         item.classList.add("is-visible");
-        prepareBenefitIcons(item, true);
       }, 700);
       revealTimeouts.add(timeout);
 
@@ -209,11 +162,10 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
 
         // The armed class exists only for the finite animation window. Once
         // that window closes, remove every hidden starting-state selector so
-        // canceled CSS animations cannot strand nested headline or SVG parts.
+        // canceled CSS animations cannot strand nested headline parts.
         const settleTimeout = window.setTimeout(() => {
           revealTimeouts.delete(settleTimeout);
           item.classList.remove("twa-reveal-armed");
-          prepareBenefitIcons(item, true);
         }, REVEAL_SETTLE_MS);
         revealTimeouts.add(settleTimeout);
       });
@@ -349,7 +301,6 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       revealItems.forEach((item) =>
         item.classList.remove("twa-reveal-armed"),
       );
-      prepareBenefitIcons(root, true);
       delete html.dataset.twaMotionReady;
       html.classList.remove("twa-motion-enabled");
       root.classList.remove("twa-motion-ready");
@@ -378,15 +329,6 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
 
   return (
     <>
-      <div className="twa-loading-veil" aria-hidden>
-        <div className="twa-loading-veil__icons">
-          {veilIcons.map((Icon, index) => (
-            <Icon key={index} />
-          ))}
-        </div>
-        <span>{MARKETING.brand.name}</span>
-      </div>
-
       {pathname === "/" && (
         <nav
           className="twa-section-rail"
