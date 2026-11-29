@@ -10,7 +10,7 @@ const ROLES: Role[] = ["client", "admin"];
 
 /**
  * Admin-only segmented role selector (Client / Admin). Mirrors the
- * membership/language selectors' styling. Disabled when editing your own row
+ * language selector's styling. Disabled when editing your own row
  * (prevents self-lockout — the server also rejects it).
  */
 export default function RoleSelect({

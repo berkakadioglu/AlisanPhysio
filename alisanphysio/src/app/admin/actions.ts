@@ -5,7 +5,7 @@ import { requireAdmin, requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isLang, t, type Lang } from "@/lib/i18n";
-import { isMembership, type Membership } from "@/lib/membership";
+import { membershipUpdateFields } from "@/lib/membership";
 import { isMonthStart } from "@/lib/month";
 import { getLang } from "@/lib/i18n-server";
 import type { Role } from "@/lib/types";
@@ -185,11 +185,13 @@ export async function resetClientPassword(input: {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Update a client's name, email, language, height, and membership tier.
+ * Update a client's name, email, language and height.
  * Changing the auth email needs the service-role admin client (server-only);
  * the profile fields go through the admin's own session (RLS *_admin_all).
- * Never touches role. Admin-gated — membership is admin-only by design
- * (see the profiles guard trigger in migration 0006).
+ * Never touches role. Membership is optional and hidden from the UI: when the
+ * input carries no membership fields, the update leaves membership and
+ * membership_end_date untouched (see membershipUpdateFields). Membership
+ * writes stay admin-only in SQL (profiles guard trigger, migration 0006).
  */
 export async function updateClient(input: {
   clientId: string;
@@ -221,22 +223,11 @@ export async function updateClient(input: {
     height = n;
   }
 
-  // Membership: only the four tiers, else null (= no membership).
-  const membership: Membership | null = isMembership(input.membership)
-    ? input.membership
-    : null;
-
-  // Membership end date: blank → null; otherwise a valid YYYY-MM-DD.
-  const endRaw = (input.membershipEndDate ?? "").trim();
-  let membershipEndDate: string | null = null;
-  if (endRaw !== "") {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(endRaw) || Number.isNaN(Date.parse(endRaw))) {
-      return { ok: false, error: t(lang, "err.endDate") };
-    }
-    membershipEndDate = endRaw;
+  // Membership: written only when the caller sends it (the UI never does).
+  const membershipFields = membershipUpdateFields(input);
+  if (!membershipFields) {
+    return { ok: false, error: t(lang, "err.endDate") };
   }
-  // No expiry without a tier — clearing membership clears its end date too.
-  if (membership === null) membershipEndDate = null;
 
   // Email lives in the auth schema → service-role, server-only.
   const admin = createAdminClient();
@@ -259,8 +250,7 @@ export async function updateClient(input: {
       full_name: fullName || null,
       language,
       height_cm: height,
-      membership,
-      membership_end_date: membershipEndDate,
+      ...membershipFields,
     })
     .eq("id", input.clientId);
   if (profileErr) return { ok: false, error: profileErr.message };

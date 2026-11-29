@@ -3,13 +3,10 @@
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Complaint, Measurement } from "@/lib/types";
-import type { Membership } from "@/lib/membership";
-import { formatDay } from "@/lib/i18n";
 import { bmiCategory, computeBmi, type BmiCategory } from "@/lib/bmi";
 import { detectBrowserTimeZone } from "@/lib/scheduling";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
-import MembershipBadge from "@/components/membership-badge";
 import MeasurementChart from "./measurement-chart";
 import {
   addComplaint,
@@ -34,8 +31,6 @@ export interface ProfileData {
   id: string;
   full_name: string | null;
   height_cm: number | null;
-  membership: Membership | null;
-  membership_end_date: string | null;
   timezone: string | null;
 }
 
@@ -82,7 +77,7 @@ function PersonalInfoSection({
   email: string;
   readOnly: boolean;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
   const router = useRouter();
   const [name, setName] = useState(profile.full_name ?? "");
@@ -234,33 +229,6 @@ function PersonalInfoSection({
         </form>
       )}
 
-      {/* Membership — admin-set, always read-only here. Client sees it near
-          their details; the admin sets it from the Manage modal. */}
-      {(profile.membership || readOnly) && (
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-border/60 pt-4">
-          <span className="text-sm font-medium text-muted-foreground">
-            {readOnly ? t("membership.label") : t("membership.your")}
-          </span>
-          {profile.membership ? (
-            <span className="flex flex-wrap items-center justify-end gap-2">
-              <MembershipBadge membership={profile.membership} />
-              {(profile.membership_end_date || readOnly) && (
-                <span className="text-xs text-subtle-foreground">
-                  {profile.membership_end_date
-                    ? t("membership.until", {
-                        date: formatDay(profile.membership_end_date, lang),
-                      })
-                    : t("membership.noExpiry")}
-                </span>
-              )}
-            </span>
-          ) : (
-            <span className="text-xs text-subtle-foreground">
-              {t("membership.none")}
-            </span>
-          )}
-        </div>
-      )}
     </section>
   );
 }

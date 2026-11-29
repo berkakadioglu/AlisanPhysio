@@ -9,7 +9,7 @@ import {
  * runtime). It must live at the SAME LEVEL as the `app` directory — since this
  * project uses `src/app`, the file belongs at `src/proxy.ts` (a `proxy.ts` at
  * the project root is silently ignored). Runs on every matched request to keep
- * the Supabase session fresh and guard routes (admin area + membership gate).
+ * the Supabase session fresh and guard routes (sign-in + staff-only admin area).
  */
 export async function proxy(request: NextRequest) {
   const isReadRequest = request.method === "GET" || request.method === "HEAD";

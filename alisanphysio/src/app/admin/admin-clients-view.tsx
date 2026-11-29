@@ -3,12 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatDay, reviewsCount, type Lang } from "@/lib/i18n";
-import type { Membership } from "@/lib/membership";
+import { reviewsCount, type Lang } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
-import MembershipBadge from "@/components/membership-badge";
 import LanguageSelect from "./language-select";
 import { createClientAccount } from "./actions";
 
@@ -18,8 +16,6 @@ export interface AdminUser {
   email: string;
   role: Role;
   reviewCount: number;
-  membership: Membership | null;
-  membershipEndDate: string | null;
 }
 
 // Manager is intentionally hidden while that feature is postponed — only the
@@ -139,9 +135,6 @@ export default function AdminUsersView({ users }: { users: AdminUser[] }) {
 
                 {/* Mobile: meta stacks under the name so it can't be crowded */}
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:hidden">
-                  {u.role === "client" && u.membership && (
-                    <MembershipBadge membership={u.membership} size="sm" />
-                  )}
                   {u.reviewCount > 0 && (
                     <span className="rounded-full bg-brand-tint px-2.5 py-0.5 text-xs font-medium text-brand tabular-nums">
                       {reviewsCount(lang, u.reviewCount)}
@@ -152,16 +145,6 @@ export default function AdminUsersView({ users }: { users: AdminUser[] }) {
 
               {/* Desktop: meta inline on the right */}
               <div className="hidden flex-none items-center gap-1.5 sm:flex">
-                {u.role === "client" && u.membership && (
-                  <span className="flex items-center gap-1.5">
-                    <MembershipBadge membership={u.membership} size="sm" />
-                    {u.membershipEndDate && (
-                      <span className="text-[11px] text-subtle-foreground">
-                        {formatDay(u.membershipEndDate, lang)}
-                      </span>
-                    )}
-                  </span>
-                )}
                 {u.reviewCount > 0 && (
                   <span className="rounded-full bg-brand-tint px-2.5 py-0.5 text-xs font-medium text-brand tabular-nums">
                     {reviewsCount(lang, u.reviewCount)}

@@ -4,9 +4,14 @@ export type RouteAccessInput = {
   pathname: string;
   authenticated: boolean;
   role: AccessRole;
-  membershipIsActive: boolean;
   publicPaths: readonly string[];
 };
+
+/**
+ * The old blocked screen. Membership no longer gates anything, so the page is
+ * gone; old links and bookmarks still land somewhere sensible.
+ */
+export const LEGACY_MEMBERSHIP_INACTIVE_PATH = "/membership-inactive";
 
 export function portalPathForRole(
   role: unknown,
@@ -28,14 +33,20 @@ export function isPublicPath(
 /**
  * Pure redirect decision used by the live proxy and by decision-trace tests.
  * Returning null means the request continues unchanged.
+ *
+ * Only two gates: sign-in for non-public routes, and staff-only /admin.
+ * Membership is never checked: every signed-in client reaches the dashboard.
  */
 export function routeRedirect({
   pathname,
   authenticated,
   role,
-  membershipIsActive,
   publicPaths,
 }: RouteAccessInput): string | null {
+  if (pathname === LEGACY_MEMBERSHIP_INACTIVE_PATH) {
+    return authenticated && role === "client" ? "/dashboard" : "/";
+  }
+
   const isPublic = isPublicPath(pathname, publicPaths);
 
   if (!authenticated) {
@@ -50,21 +61,6 @@ export function routeRedirect({
 
   if (pathname.startsWith("/admin") && !isStaff) {
     return "/dashboard";
-  }
-
-  if (pathname === "/membership-inactive") {
-    if (role === "client") {
-      return membershipIsActive ? "/dashboard" : null;
-    }
-    return "/";
-  }
-
-  // Public marketing routes remain public for every signed-in state, including
-  // clients whose membership is inactive.
-  if (isPublic) return null;
-
-  if (role === "client" && !membershipIsActive) {
-    return "/membership-inactive";
   }
 
   return null;

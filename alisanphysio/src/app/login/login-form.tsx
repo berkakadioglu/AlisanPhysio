@@ -35,7 +35,7 @@ export default function LoginForm() {
 
     // Seed the language cookie and resolve the portal destination from the
     // user's profile. A missing/unreadable profile safely falls back to the
-    // client dashboard; the proxy remains responsible for membership access.
+    // client dashboard; the proxy still re-checks the route on arrival.
     const { data: profile } = await supabase
       .from("profiles")
       .select("language, role")

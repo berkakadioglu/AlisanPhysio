@@ -1,15 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { thisMonthISO, isReviewDue } from "@/lib/month";
-import { todayISO } from "@/lib/membership";
-import { formatDay, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-
-/** Whole-day difference b - a for two YYYY-MM-DD strings (UTC, no drift). */
-function daysBetween(a: string, b: string): number {
-  const [ay, am, ad] = a.split("-").map(Number);
-  const [by, bm, bd] = b.split("-").map(Number);
-  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86_400_000);
-}
 
 interface NewNotif {
   type: string;
@@ -65,20 +57,17 @@ export async function generateSystemNotifications(
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, role, timezone, height_cm, membership, membership_end_date")
+    .select("id, role, timezone, height_cm")
     .eq("id", user.id)
     .single<{
       id: string;
       role: string;
       timezone: string | null;
       height_cm: number | null;
-      membership: string | null;
-      membership_end_date: string | null;
     }>();
   if (!profile) return;
 
   const lang = await getLang();
-  const today = todayISO();
   const isClient = profile.role === "client";
 
   const toInsert: NewNotif[] = [];
@@ -99,20 +88,8 @@ export async function generateSystemNotifications(
     }
   }
 
-  // --- membership_expiry (clients only): within ~7 days or past -------------
-  if (isClient && profile.membership && profile.membership_end_date) {
-    const end = profile.membership_end_date;
-    if (daysBetween(today, end) <= 7) {
-      const ended = end < today;
-      toInsert.push({
-        type: "membership_expiry",
-        title: t(lang, ended ? "notif.expiry.titleEnded" : "notif.expiry.titleSoon"),
-        body: t(lang, "notif.expiry.body", { date: formatDay(end, lang) }),
-        link: null,
-        dedupe_key: `membership_expiry:${end}`,
-      });
-    }
-  }
+  // membership_expiry notices are no longer generated: membership is not in
+  // use. The bell still renders any old rows of that type (text is stored).
 
   // Monthly review prompt, only during the final seven local calendar dates.
   const now = new Date();

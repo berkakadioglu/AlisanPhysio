@@ -6,10 +6,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { BRAND_NAME } from "@/lib/constants";
 import type { Profile, ClientProgram, ProgramReview } from "@/lib/types";
 import { bucketForMonthStart, type Bucket } from "@/lib/month";
-import { formatDay, isLang, t, type Lang } from "@/lib/i18n";
+import { isLang, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import AdminHeader from "@/app/admin/admin-header";
-import MembershipBadge from "@/components/membership-badge";
 import ProgramExportButton from "@/components/program-export-button";
 import ShareButton from "@/app/admin/share-dialog";
 import { SHARE_UNAVAILABLE, loadShareStates } from "@/lib/share-state";
@@ -56,7 +55,7 @@ export default async function AdminClientDetailPage({
 
   const { data: client } = await supabase
     .from("profiles")
-    .select("id, full_name, role, created_at, timezone, height_cm, membership, membership_end_date, nutrition_enabled")
+    .select("id, full_name, role, created_at, timezone, height_cm, nutrition_enabled")
     .eq("id", id)
     .maybeSingle<Profile>();
 
@@ -125,23 +124,10 @@ export default async function AdminClientDetailPage({
               <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-foreground break-words sm:text-3xl">
                 {displayName}
               </h1>
-              {client.role !== "client" ? (
+              {client.role !== "client" && (
                 <span className="rounded-full border border-brand/30 bg-brand-tint px-2.5 py-0.5 text-xs font-semibold text-brand">
                   {t(lang, `role.${client.role}`)}
                 </span>
-              ) : (
-                client.membership && (
-                  <span className="inline-flex items-center gap-2">
-                    <MembershipBadge membership={client.membership} />
-                    <span className="text-xs text-subtle-foreground">
-                      {client.membership_end_date
-                        ? t(lang, "membership.until", {
-                            date: formatDay(client.membership_end_date, lang),
-                          })
-                        : t(lang, "membership.noExpiry")}
-                    </span>
-                  </span>
-                )
               )}
             </div>
             {client.full_name?.trim() && email && (
@@ -170,8 +156,6 @@ export default async function AdminClientDetailPage({
               email={email}
               language={clientLang}
               height={client.height_cm}
-              membership={client.membership}
-              membershipEndDate={client.membership_end_date}
               role={client.role}
               isAdmin={isAdmin}
               isSelf={viewer.id === id}

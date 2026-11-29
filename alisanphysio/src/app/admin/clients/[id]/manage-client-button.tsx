@@ -3,12 +3,10 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Lang } from "@/lib/i18n";
-import type { Membership } from "@/lib/membership";
 import type { Role } from "@/lib/types";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import LanguageSelect from "@/app/admin/language-select";
-import MembershipSelect from "@/app/admin/membership-select";
 import RoleSelect from "@/app/admin/role-select";
 import { assignRole, deleteClient, updateClient } from "@/app/admin/actions";
 
@@ -21,8 +19,6 @@ export default function ManageClientButton({
   email,
   language,
   height,
-  membership,
-  membershipEndDate,
   role,
   isAdmin,
   isSelf,
@@ -33,8 +29,6 @@ export default function ManageClientButton({
   email: string;
   language: Lang;
   height: number | null;
-  membership: Membership | null;
-  membershipEndDate: string | null;
   role: Role;
   isAdmin: boolean;
   isSelf: boolean;
@@ -66,8 +60,6 @@ export default function ManageClientButton({
           initialEmail={email}
           initialLang={language}
           initialHeight={height != null ? String(height) : ""}
-          initialMembership={membership}
-          initialEndDate={membershipEndDate ?? ""}
           initialRole={role}
           isAdmin={isAdmin}
           isSelf={isSelf}
@@ -84,8 +76,6 @@ function ManageModal({
   initialEmail,
   initialLang,
   initialHeight,
-  initialMembership,
-  initialEndDate,
   initialRole,
   isAdmin,
   isSelf,
@@ -96,8 +86,6 @@ function ManageModal({
   initialEmail: string;
   initialLang: Lang;
   initialHeight: string;
-  initialMembership: Membership | null;
-  initialEndDate: string;
   initialRole: Role;
   isAdmin: boolean;
   isSelf: boolean;
@@ -110,8 +98,6 @@ function ManageModal({
   const [email, setEmail] = useState(initialEmail);
   const [language, setLanguage] = useState<Lang>(initialLang);
   const [height, setHeight] = useState(initialHeight);
-  const [membership, setMembership] = useState<Membership | null>(initialMembership);
-  const [endDate, setEndDate] = useState(initialEndDate);
   const [role, setRole] = useState<Role>(initialRole);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -132,8 +118,6 @@ function ManageModal({
       email,
       language,
       height,
-      membership,
-      membershipEndDate: endDate,
     });
     if (!res.ok) {
       setError(res.error);
@@ -249,29 +233,6 @@ function ManageModal({
               )}
             </div>
           )}
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-foreground">
-              {t("membership.label")}
-            </label>
-            <MembershipSelect value={membership} onChange={setMembership} />
-          </div>
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-foreground">
-              {t("membership.endDate")}
-            </label>
-            <input
-              type="date"
-              name="membership-end-date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              disabled={membership === null}
-              className={`${inputClass} max-w-52 disabled:cursor-not-allowed disabled:opacity-50`}
-            />
-            <p className="text-xs text-subtle-foreground">
-              {t("membership.endDateHint")}
-            </p>
-          </div>
-
           {error && (
             <p
               role="alert"

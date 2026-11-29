@@ -52,7 +52,7 @@ test("FMS: consent, honeypot, 2.5 second delay and anonymous route allowlist", (
   const now=Date.now();const input={full_name:"Visitor",email:"visitor@example.com",visitor_timezone:"America/Toronto",starts_at:"2026-09-07T12:00Z",consent:true,website:"",started_at:now-2500};
   assert.ok(validFmsSubmission(input,now));
   for(const bad of [{consent:false},{website:"spam"},{started_at:now},{email:"bad"},{visitor_timezone:"made/up"},{full_name:" "}]) assert.equal(validFmsSubmission({...input,...bad},now),false);
-  assert.equal(routeRedirect({pathname:"/fms",authenticated:false,role:null,membershipIsActive:false,publicPaths:PUBLIC_PATHS}),null);
+  assert.equal(routeRedirect({pathname:"/fms",authenticated:false,role:null,publicPaths:PUBLIC_PATHS}),null);
 });
 test("Assessment requires expectation, caps length, stores trimmed value", () => {
   const input=Object.fromEntries(["phone","country","city","birth_year","sex","height_cm","weight_kg","training_experience","days_per_week","equipment_access","injury_history","medical_notes","selected_plan","message"].map(k=>[k,""]));

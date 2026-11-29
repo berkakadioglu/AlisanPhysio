@@ -29,7 +29,7 @@ export default async function ClientViewProfilePage({
   // Admin reads the client's rows via the admin SELECT RLS policies.
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, full_name, height_cm, membership, membership_end_date, timezone")
+    .select("id, full_name, height_cm, timezone")
     .eq("id", id)
     .maybeSingle<ProfileData>();
   if (!profile) notFound();

@@ -1,7 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { PUBLIC_PATHS } from "@/lib/constants";
-import { membershipActive, todayISO } from "@/lib/membership";
 import { routeRedirect } from "@/lib/route-access";
 import { DEMO_REQUEST_HEADER } from "@/lib/demo-route";
 
@@ -10,11 +9,10 @@ import { DEMO_REQUEST_HEADER } from "@/lib/demo-route";
  * protected routes. Called from the root `proxy.ts` (Next.js 16 renamed the
  * `middleware` convention to `proxy`).
  *
- * Two route gates:
- *   1. Admin area (/admin) — staff roles only; pages/actions also re-check.
- *   2. Membership — a role='client' with no active membership is sent to the
- *      blocked screen. This proxy is its enforcement point. Staff and public
- *      marketing routes are never gated by membership.
+ * Route gates: sign-in for non-public routes, and the admin area (/admin) for
+ * staff roles only (pages/actions also re-check). Membership is not a gate:
+ * every signed-in client reaches the dashboard. The old /membership-inactive
+ * URL redirects (see routeRedirect).
  */
 export async function updateSession(request: NextRequest) {
   const responseForApp = () => {
@@ -60,27 +58,15 @@ export async function updateSession(request: NextRequest) {
   };
 
   let role: string | null = null;
-  let activeMembership = false;
   if (user) {
     // One read of the caller's own row (RLS lets a user read their own profile).
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, membership, membership_end_date")
+      .select("role")
       .eq("id", user.id)
-      .single<{
-        role: string | null;
-        membership: string | null;
-        membership_end_date: string | null;
-      }>();
+      .single<{ role: string | null }>();
 
     role = profile?.role ?? null;
-    if (role === "client") {
-      activeMembership = membershipActive(
-        profile?.membership,
-        profile?.membership_end_date,
-        todayISO(),
-      );
-    }
   }
 
   const redirectPath = routeRedirect({
@@ -88,7 +74,6 @@ export async function updateSession(request: NextRequest) {
     authenticated: Boolean(user),
     role:
       role === "admin" || role === "manager" || role === "client" ? role : null,
-    membershipIsActive: activeMembership,
     publicPaths: PUBLIC_PATHS,
   });
 

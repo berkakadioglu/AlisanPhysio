@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { requireStaff } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BRAND_NAME } from "@/lib/constants";
-import { isMembership, type Membership } from "@/lib/membership";
 import type { Role } from "@/lib/types";
 import AdminHeader from "./admin-header";
 import AdminUsersView, { type AdminUser } from "./admin-clients-view";
@@ -16,8 +15,6 @@ type ProfileRow = {
   full_name: string | null;
   role: Role;
   created_at: string;
-  membership: string | null;
-  membership_end_date: string | null;
   program_reviews: { count: number }[];
 };
 
@@ -30,7 +27,7 @@ export default async function AdminHomePage() {
   const { data: profiles } = await supabase
     .from("profiles")
     .select(
-      "id, full_name, role, created_at, membership, membership_end_date, program_reviews(count)",
+      "id, full_name, role, created_at, program_reviews(count)",
     )
     .order("created_at", { ascending: true })
     .returns<ProfileRow[]>();
@@ -47,8 +44,6 @@ export default async function AdminHomePage() {
     email: emailById.get(p.id) ?? "",
     role: p.role,
     reviewCount: p.program_reviews[0]?.count ?? 0,
-    membership: isMembership(p.membership) ? (p.membership as Membership) : null,
-    membershipEndDate: p.membership_end_date,
   }));
 
   return (

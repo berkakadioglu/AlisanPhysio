@@ -819,22 +819,6 @@ const en: Dict = {
   "bmi.context":
     "BMI is one planning signal among many; training history, strength, energy and how you feel also matter.",
 
-  // Membership
-  "membership.label": "Membership",
-  "membership.your": "Your membership",
-  "membership.none": "No membership set",
-  "membership.optionNone": "None",
-  "membership.endDate": "Membership end date",
-  "membership.endDateHint": "Optional — leave blank for no expiry.",
-  "membership.until": "Valid until {date}",
-  "membership.expired": "Expired {date}",
-  "membership.noExpiry": "No expiry",
-
-  // Membership-inactive (blocked) screen
-  "inactive.title": "Your membership isn't active",
-  "inactive.body":
-    "Alişan hasn't set an active membership for you. Please contact him to get started.",
-
   // Role (admin-only)
   "manage.role": "Role",
   "manage.roleHint": "Only an admin can change roles.",
@@ -862,9 +846,6 @@ const en: Dict = {
   "notif.missingInfo.title": "Add your height",
   "notif.missingInfo.body":
     "Please add your height so we can track your BMI.",
-  "notif.expiry.titleSoon": "Your membership ends soon",
-  "notif.expiry.titleEnded": "Your membership has ended",
-  "notif.expiry.body": "Ends {date} — contact Alişan to renew.",
   "notif.review.title": "Your monthly review is ready",
   "notif.review.body": "Tell Alişan how this month went before the month ends.",
 
@@ -2314,22 +2295,6 @@ const tr: Dict = {
   "bmi.context":
     "VKİ, planlamadaki birçok göstergeden yalnızca biridir; antrenman geçmişiniz, gücünüz, enerji düzeyiniz ve nasıl hissettiğiniz de önemlidir.",
 
-  // Membership
-  "membership.label": "Üyelik",
-  "membership.your": "Üyeliğiniz",
-  "membership.none": "Üyelik tanımlı değil",
-  "membership.optionNone": "Yok",
-  "membership.endDate": "Üyelik bitiş tarihi",
-  "membership.endDateHint": "İsteğe bağlı — süresiz için boş bırakın.",
-  "membership.until": "{date} tarihine kadar geçerli",
-  "membership.expired": "{date} tarihinde sona erdi",
-  "membership.noExpiry": "Süresiz",
-
-  // Membership-inactive (blocked) screen
-  "inactive.title": "Üyeliğiniz aktif değil",
-  "inactive.body":
-    "Alişan sizin için aktif bir üyelik tanımlamadı. Başlamak için lütfen onunla iletişime geçin.",
-
   // Role (admin-only)
   "manage.role": "Rol",
   "manage.roleHint": "Rolleri yalnızca bir yönetici değiştirebilir.",
@@ -2357,9 +2322,6 @@ const tr: Dict = {
   "notif.missingInfo.title": "Boyunuzu ekleyin",
   "notif.missingInfo.body":
     "Vücut kitle indeksinizi (VKİ) takip edebilmemiz için lütfen boyunuzu ekleyin.",
-  "notif.expiry.titleSoon": "Üyeliğiniz yakında sona eriyor",
-  "notif.expiry.titleEnded": "Üyeliğiniz sona erdi",
-  "notif.expiry.body": "{date} tarihinde bitiyor — yenilemek için Alişan ile iletişime geçin.",
   "notif.review.title": "Aylık değerlendirmeniz hazır",
   "notif.review.body": "Ay bitmeden bu ayın nasıl geçtiğini Alişan’a anlatın.",
 

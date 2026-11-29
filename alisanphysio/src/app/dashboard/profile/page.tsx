@@ -23,7 +23,7 @@ export default async function ProfilePage() {
   const [{ data: profile }, { data: complaints }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, height_cm, membership, membership_end_date, timezone")
+      .select("id, full_name, height_cm, timezone")
       .eq("id", user.id)
       .single<ProfileData>(),
     supabase
@@ -38,8 +38,6 @@ export default async function ProfilePage() {
     id: user.id,
     full_name: null,
     height_cm: null,
-    membership: null,
-    membership_end_date: null,
     timezone: null,
   };
 
