@@ -102,12 +102,13 @@ export function youtubePlayerUrl(id: string): string {
  * The player in "muted-loop" mode (the programme list and the workout): the
  * same tap-to-play URL, plus muted autoplay (iOS allows autoplay in an iframe
  * only when muted, so the first tap plays without a second tap on YouTube's own
- * button), an endless loop of the one video (`loop` needs `playlist=<id>`), and
- * the IFrame API over postMessage (`enablejsapi`, `origin`) for the sound
- * button. `origin` is the page's own origin, never a path.
+ * button), no YouTube control bar (`controls=0`: our Pause / Sound row sits
+ * BELOW the player, never over it), an endless loop of the one video (`loop`
+ * needs `playlist=<id>`), and the IFrame API over postMessage (`enablejsapi`,
+ * `origin`) for that row. `origin` is the page's own origin, never a path.
  */
 export function youtubeMutedLoopUrl(id: string, origin: string): string {
-  return `${youtubePlayerUrl(id)}&mute=1&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+  return `${youtubePlayerUrl(id)}&mute=1&controls=0&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
 }
 
 /** The origin the nocookie player posts from, and the only one we post to. */
@@ -169,6 +170,30 @@ export function parseYouTubeMessage(data: unknown): YouTubePlayerUpdate | null {
   return update;
 }
 
+/** What the muted-loop row shows: the sound and the play state the player last reported. */
+export type YouTubeLoopState = { muted: boolean; playing: boolean };
+
+/** Before the player reports anything: it autoplays muted. */
+export const YOUTUBE_LOOP_START: YouTubeLoopState = { muted: true, playing: true };
+
+/**
+ * Folds one player update into the row's state. playerState 1 (playing),
+ * 3 (buffering) and 0 (ended: loop=1 restarts it by itself) count as playing,
+ * 2 as paused; -1 (unstarted) and 5 (cued) say nothing, since the player
+ * passes through them while it starts or loops. A refusal while muted means
+ * even muted autoplay was blocked (e.g. Low Power Mode), so the video stands
+ * still; a refusal after "Sound on" is not a pause: linkYouTubePlayer falls
+ * back to muted playback and the player's next reports say so.
+ */
+export function reduceYouTubeLoop(state: YouTubeLoopState, update: YouTubePlayerUpdate): YouTubeLoopState {
+  const muted = typeof update.muted === "boolean" ? update.muted : state.muted;
+  let playing = state.playing;
+  if (update.playerState === 1 || update.playerState === 3 || update.playerState === 0) playing = true;
+  else if (update.playerState === 2) playing = false;
+  if (update.autoplayBlocked && muted) playing = false;
+  return muted === state.muted && playing === state.playing ? state : { muted, playing };
+}
+
 /** Our id in the widget protocol (each iframe is its own window, so one id is enough). */
 const WIDGET_ID = 1;
 const LISTEN_EVERY_MS = 250;
@@ -179,6 +204,9 @@ export type YouTubePlayerLink = {
   /** Mute, or turn the sound on (unMute + full volume + play). Sent now if the
    *  player listens, otherwise the latest choice is sent once it does. */
   setMuted(muted: boolean): void;
+  /** Play or pause (playVideo / pauseVideo). Queued like setMuted: the latest
+   *  choice is sent once the player listens (a later "Sound on" also plays). */
+  setPlaying(playing: boolean): void;
   disconnect(): void;
 };
 
@@ -194,6 +222,9 @@ export type YouTubePlayerLink = {
  * muted:false and fires onAutoplayBlocked), we go back to muted playback once
  * (mute + playVideo, always allowed), so the video keeps looping and the
  * player's muted:true report turns the button back to "Sound on".
+ * Play / pause = playVideo / pauseVideo; a pause made before the player
+ * listens is sent after any pending sound choice, so "Sound on, then Pause"
+ * ends paused with sound, while "Pause, then Sound on" plays (sound on plays).
  * `win` is injectable for tests.
  */
 export function linkYouTubePlayer(
@@ -203,6 +234,7 @@ export function linkYouTubePlayer(
 ): YouTubePlayerLink {
   let ready = false;
   let pending: boolean | null = null; // the viewer's latest sound choice, not yet sent
+  let pendingPlay: boolean | null = null; // the viewer's latest play / pause, not yet sent
   let soundAsked = false; // sound on was sent and not yet refused or muted again
   let timer: number | undefined; // win.setInterval's id
   let tries = 0;
@@ -222,6 +254,7 @@ export function linkYouTubePlayer(
     // with sound or makes the player report onAutoplayBlocked.
     command("playVideo");
   };
+  const applyPlay = (playing: boolean) => command(playing ? "playVideo" : "pauseVideo");
   const stop = () => {
     if (timer !== undefined) win.clearInterval(timer);
     timer = undefined;
@@ -250,7 +283,9 @@ export function linkYouTubePlayer(
       // Events are opt-in; the refusal is the one the muted flag does not show.
       command("addEventListener", ["onAutoplayBlocked"]);
       if (pending !== null) apply(pending);
+      if (pendingPlay !== null) applyPlay(pendingPlay);
       pending = null;
+      pendingPlay = null;
     }
     if (update.autoplayBlocked && soundAsked) {
       soundAsked = false; // once: never loop if even muted playback is blocked
@@ -269,8 +304,13 @@ export function linkYouTubePlayer(
 
   return {
     setMuted(muted) {
-      if (ready) apply(muted);
-      else pending = muted;
+      if (ready) return apply(muted);
+      pending = muted;
+      if (!muted) pendingPlay = null; // sound on plays: an earlier pause is overridden
+    },
+    setPlaying(playing) {
+      if (ready) applyPlay(playing);
+      else pendingPlay = playing;
     },
     disconnect() {
       stop();

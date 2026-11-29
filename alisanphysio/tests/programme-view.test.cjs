@@ -35,9 +35,23 @@ test("no total exercise count anywhere in the view; days by number, never by id"
   assert.match(view, /replaceState\(null/);
   assert.doesNotMatch(view, /day\.id|searchParams\.set\("day", d/);
   assert.doesNotMatch(view, /data-twa-slot="start-workout"/, "the reserved slot became the real entry");
-  assert.match(view, /from "@\/components\/workout\/workout-entry"/);
-  assert.match(view, /<WorkoutEntry[\s\S]*?dayNumber=\{dayIndex \+ 1\}[\s\S]*?scope=\{workoutScope \?\? null\}/, "Start workout under the day heading, by day NUMBER");
-  assert.match(view, /\(max-width: 767px\)/, "one open row at a time on phones");
+  assert.doesNotMatch(view, /workout-entry|WorkoutEntry|workout-overlay/, "round 1's entry and overlay are gone");
+  // Workout mode lives in the list: the hook, the sticky strip and the day status under the heading.
+  assert.match(view, /from "@\/components\/workout\/use-programme-workout"/);
+  assert.match(view, /useProgrammeWorkout\(\{ days, scope: workoutScope \?\? null \}\)/, "the storage scope reaches the hook");
+  assert.match(view, /from "@\/components\/workout\/workout-strip"/);
+  assert.match(view, /from "@\/components\/workout\/day-status"/);
+  assert.match(view, /<WorkoutStrip[\s\S]*?onFinish=\{workout\.askFinish\}/);
+  assert.match(view, /<TrainingNow lang=\{lang\} onStart=\{startWorkout\}/, "Training now? under the day heading");
+  assert.match(view, /className=\{`\$\{here \? "" : "sticky top-0 z-20"\}/, "the day tabs stop being sticky in workout mode");
+  // Days by NUMBER in storage and in the log (dayIndex + 1), never by id.
+  const hook = read("components/workout/use-programme-workout.ts");
+  assert.match(hook, /readStoredWorkout\(scope, i \+ 1, /);
+  assert.match(hook, /writeStoredWorkout\(scope, run\.dayIndex \+ 1, /);
+  assert.match(hook, /dayNumber: dayIndex \+ 1/);
+  assert.doesNotMatch(hook, /day\.id|exercise\.id/);
+  assert.match(view, /\(max-width: 767px\)/, "one open row at a time on phones (browse mode)");
+  assert.match(view, /const keys = isPhone\(\) \? \[key\]/);
 });
 
 test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click-to-load kept", () => {

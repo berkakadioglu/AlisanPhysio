@@ -1,18 +1,32 @@
 /**
  * The ONLY place workout mode touches localStorage (tests/workout-ui.test.cjs
- * guards this). The session stays on the client's own phone; nothing is sent
- * to the server.
+ * guards this). Sessions and the log stay on the client's own phone; nothing
+ * is sent to the server (round 3 uploads the log entries as they are).
  *
  * - A null (or empty) scope is the staff "view as client" preview: storage is
- *   never touched at all, the session lives in memory only.
- * - The key is lib/workout's `twa-workout:v1:<scope>:<day>`, where the scope is
- *   the program id (dashboard) or a hash of the link token (lib/workout-scope),
- *   never the token itself. The value holds positions only (serializeSession).
+ *   never touched at all, everything lives in memory only.
+ * - Keys come from lib/workout: `twa-workout:v2:<scope>:<day>` (one running
+ *   session per day) and `twa-workout-log:v1:<scope>` (the finished workouts,
+ *   newest first, at most 30). The scope is the program id (dashboard) or a
+ *   hash of the link token (lib/workout-scope), never the token itself. The
+ *   session value holds positions only (serializeSession).
+ * - Round 1's `twa-workout:v1:` sessions are ignored and removed.
  * - Every call is wrapped: Safari private mode, a full quota or blocked site
- *   data only mean nothing is kept. An entry that can't be used (another
- *   version, another day, too old, broken, finished) is removed silently.
+ *   data only mean nothing is kept. A session that can't be used (another
+ *   version, another day, broken, finished) is removed silently.
  */
-import { parseStoredSession, serializeSession, workoutStorageKey, type WorkoutSession } from "@/lib/workout";
+import {
+  LEGACY_WORKOUT_PREFIX,
+  parseLog,
+  parseStoredSession,
+  serializeLog,
+  serializeSession,
+  workoutLogKey,
+  workoutStorageKey,
+  type ExerciseAsk,
+  type WorkoutLogEntry,
+  type WorkoutSession,
+} from "@/lib/workout";
 
 /** The browser's localStorage, or null (server, blocked, or the accessor throws). */
 function storage(): Storage | null {
@@ -23,11 +37,12 @@ function storage(): Storage | null {
   }
 }
 
-/** The stored session for this day, or null. Never throws. */
-export function readStoredSession(
+/** The stored session for this day, or null (an unusable one is removed). Never throws. */
+export function readStoredWorkout(
   scope: string | null,
   dayNumber: number,
-  check: { fingerprint: string; total: number; now: number },
+  fingerprint: string,
+  asks: readonly ExerciseAsk[],
 ): WorkoutSession | null {
   if (!scope) return null;
   const store = storage();
@@ -36,7 +51,7 @@ export function readStoredSession(
   try {
     const raw = store.getItem(key);
     if (raw === null) return null;
-    const session = parseStoredSession(raw, check);
+    const session = parseStoredSession(raw, fingerprint, asks);
     if (!session) store.removeItem(key);
     return session;
   } catch {
@@ -44,13 +59,8 @@ export function readStoredSession(
   }
 }
 
-/** Keep the session for this day (positions only). Never throws. */
-export function writeStoredSession(
-  scope: string | null,
-  dayNumber: number,
-  session: WorkoutSession,
-  fingerprint: string,
-): void {
+/** Keep this day's running session (positions only). Never throws. */
+export function writeStoredWorkout(scope: string | null, dayNumber: number, session: WorkoutSession, fingerprint: string): void {
   if (!scope) return;
   const store = storage();
   if (!store) return;
@@ -61,13 +71,57 @@ export function writeStoredSession(
   }
 }
 
-/** Forget this day's session (Start over, or the finish screen). Never throws. */
-export function removeStoredSession(scope: string | null, dayNumber: number): void {
+/** Forget this day's session (Finish, Discard, auto-close). Never throws. */
+export function removeStoredWorkout(scope: string | null, dayNumber: number): void {
   if (!scope) return;
   const store = storage();
   if (!store) return;
   try {
     store.removeItem(workoutStorageKey(scope, dayNumber));
+  } catch {
+    /* nothing to do */
+  }
+}
+
+/** The program's log, newest first ([] when there is none or it is broken). Never throws. */
+export function readWorkoutLog(scope: string | null): WorkoutLogEntry[] {
+  if (!scope) return [];
+  const store = storage();
+  if (!store) return [];
+  try {
+    return parseLog(store.getItem(workoutLogKey(scope)));
+  } catch {
+    return [];
+  }
+}
+
+/** Keep the program's log (the caller builds it with lib/workout's addLogEntry). Never throws. */
+export function writeWorkoutLog(scope: string | null, log: readonly WorkoutLogEntry[]): void {
+  if (!scope) return;
+  const store = storage();
+  if (!store) return;
+  try {
+    store.setItem(workoutLogKey(scope), serializeLog(log));
+  } catch {
+    /* quota or private mode: the entry just isn't kept */
+  }
+}
+
+/**
+ * Remove every round 1 (`twa-workout:v1:`) session, of any scope. Not for a
+ * null scope: view-as-client changes nothing in storage. Never throws.
+ */
+export function removeLegacyWorkouts(scope: string | null): void {
+  if (!scope) return;
+  const store = storage();
+  if (!store) return;
+  try {
+    const legacy: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (key && key.startsWith(LEGACY_WORKOUT_PREFIX)) legacy.push(key);
+    }
+    for (const key of legacy) store.removeItem(key);
   } catch {
     /* nothing to do */
   }
