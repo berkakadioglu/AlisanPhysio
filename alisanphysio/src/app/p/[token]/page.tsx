@@ -6,6 +6,7 @@ import { getLang } from "@/lib/i18n-server";
 import { titleIsMonth } from "@/lib/program-detail";
 import { dayIndexFromParam, sharedPageTitle } from "@/lib/share-link";
 import { loadSharedProgram } from "@/lib/shared-program-server";
+import { workoutScopeForToken } from "@/lib/workout-scope";
 import ProgrammeView from "@/components/programme-view/programme-view";
 import StudioCredit from "@/components/studio-credit";
 import SharedHeader from "./shared-header";
@@ -78,6 +79,7 @@ export default async function SharedProgrammePage({ params, searchParams }: Prop
           days={program.days}
           initialDay={dayIndexFromParam(query.day, program.days.length)}
           bleed
+          workoutScope={workoutScopeForToken(token)}
         />
 
         <section className="mt-8 rounded-2xl border border-border bg-surface p-4 sm:p-5" aria-labelledby="save-copy">

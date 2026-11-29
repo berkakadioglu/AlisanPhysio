@@ -16,6 +16,21 @@ export const BRAND = {
 export const SITE_URL = "https://www.trainwithalisan.com";
 
 /**
+ * Alişan's WhatsApp number for the client's "Tell Alişan" (after a workout)
+ * and "Message Alişan" (Does it hurt?) buttons: digits only, international,
+ * no "+" or spaces (e.g. "905xxxxxxxxx"). EMPTY until Alişan confirms the
+ * number: while empty (or not 8-15 digits) those buttons are not rendered.
+ */
+export const COACH_WHATSAPP: string = "";
+
+/** https://wa.me/<digits>?text=<encoded>, or null when no valid number is set. */
+export function coachWhatsAppUrl(text: string, number: string = COACH_WHATSAPP): string | null {
+  const digits = number.trim();
+  if (!/^\d{8,15}$/.test(digits)) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/**
  * Public pages that search engines may index (sitemap + canonical links).
  * /demo is not here: it stays reachable by URL but is noindex.
  */

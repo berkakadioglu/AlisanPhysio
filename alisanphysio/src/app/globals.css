@@ -33,6 +33,9 @@
   --brand-solid: #111111;
   --brand-solid-hover: #2b2b29;
   --brand-solid-fg: #ffffff;
+  /* The Up next button's 5 s fill, drawn over --brand-solid; --brand-solid-fg
+     stays readable on both (white on warm grey here, ink on khaki in dark). */
+  --brand-solid-fill: #4a4943;
 
   /* Play badge on video thumbnails: khaki disc + ink icon in both themes
      (it sits on a photo, not on the canvas). Same pair as the PDF. */
@@ -115,6 +118,7 @@
   --brand-solid: #f2f1ec;
   --brand-solid-hover: #dedcd3;
   --brand-solid-fg: #111111;
+  --brand-solid-fill: #c2bb93;
 
   /* Text — off-white → warm greys */
   --text: #f2f1ec;
@@ -181,6 +185,7 @@
   --color-brand-solid: var(--brand-solid);
   --color-brand-solid-hover: var(--brand-solid-hover);
   --color-brand-solid-fg: var(--brand-solid-fg);
+  --color-brand-solid-fill: var(--brand-solid-fill);
   --color-play-badge: var(--play-badge);
   --color-play-badge-fg: var(--play-badge-fg);
   --color-video-tile: var(--video-tile);
