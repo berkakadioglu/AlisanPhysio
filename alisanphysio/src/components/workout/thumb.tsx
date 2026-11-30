@@ -1,17 +1,41 @@
+"use client";
+
 /**
  * A row's 16:9 video thumbnail (the programme list, browse and workout mode)
  * and the Up next card's small one. With a video and `onPlay` it is the play
  * button; a finished row (workout mode) shows a check on a dark scrim instead
- * of the play badge. Without a video: a neutral tile with a muted
- * three-lines icon, never a button. No hooks: server and client.
+ * of the play badge. Without a video, or when its thumbnail does not load
+ * (broken, or YouTube's 120×90 grey "no thumbnail" placeholder): a neutral
+ * tile with a muted three-lines icon, never a button.
  */
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AlignLeft, Check } from "lucide-react";
-import { youtubeListThumb } from "@/lib/youtube";
+import { isMissingYouTubeThumb, youtubeListThumb } from "@/lib/youtube";
 
 /** 112×63 on phones, 144×81 from sm up (the same with or without a video). */
 const ROW_TILE = "relative aspect-video w-[112px] flex-none overflow-hidden rounded-[10px] sm:w-[144px]";
 /** The Up next card: 80×45. */
 const CARD_TILE = "relative h-[45px] w-20 flex-none overflow-hidden rounded-lg";
+
+/**
+ * Videos whose thumbnail did not load, for the page's lifetime: a row that
+ * closes again (its thumbnail remounts) and the Up next card show the tile at
+ * once. Read through useSyncExternalStore with a server snapshot of "loads",
+ * so the server render and hydration always show the picture.
+ */
+const missingThumbs = new Set<string>();
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function markMissing(videoId: string) {
+  if (missingThumbs.has(videoId)) return;
+  missingThumbs.add(videoId);
+  for (const listener of listeners) listener();
+}
 
 function CheckDisc() {
   return (
@@ -37,8 +61,21 @@ export default function ExerciseThumb({
   playLabel?: string;
 }) {
   const tile = size === "card" ? CARD_TILE : ROW_TILE;
+  const imgRef = useRef<HTMLImageElement>(null);
+  const missing = useSyncExternalStore(
+    subscribe,
+    () => videoId !== null && missingThumbs.has(videoId),
+    () => false,
+  );
 
-  if (!videoId) {
+  // The image may have failed (or loaded the placeholder) before hydration,
+  // when React was not listening yet: check the finished image once mounted.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (videoId && img?.complete && isMissingYouTubeThumb(img.naturalWidth)) markMissing(videoId);
+  }, [videoId]);
+
+  if (!videoId || missing) {
     return (
       <span aria-hidden className={`${tile} flex items-center justify-center bg-pill`} data-twa-no-video>
         {complete ? (
@@ -53,7 +90,20 @@ export default function ExerciseThumb({
   const picture = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={youtubeListThumb(videoId)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+      <img
+        ref={imgRef}
+        src={youtubeListThumb(videoId)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        // No Referer to YouTube's image host from any page (the private link's token never leaves).
+        referrerPolicy="no-referrer"
+        onLoad={(e) => {
+          if (isMissingYouTubeThumb(e.currentTarget.naturalWidth)) markMissing(videoId);
+        }}
+        onError={() => markMissing(videoId)}
+        className="h-full w-full object-cover"
+      />
       {complete ? (
         <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-video-tile/60">
           <CheckDisc />
@@ -82,7 +132,7 @@ export default function ExerciseThumb({
   }
 
   return (
-    // One tap opens the row and plays the video (muted, so iOS needs no second tap).
+    // One tap opens the row; its video mounts and plays muted at once.
     <button
       type="button"
       onClick={onPlay}

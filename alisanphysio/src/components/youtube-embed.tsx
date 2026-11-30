@@ -1,251 +1,299 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { VideoOff } from "lucide-react";
 import { DEFAULT_LANG, t } from "@/lib/i18n";
 import {
-  YOUTUBE_LOOP_START,
+  createYouTubeLoopCoordinator,
+  isYouTubeId,
   linkYouTubePlayer,
-  reduceYouTubeLoop,
   youtubeMutedLoopUrl,
   youtubePlayerUrl,
   youtubeThumb,
-  type YouTubeLoopState,
+  youtubeWatchUrl,
+  type YouTubeLoopHandle,
   type YouTubePlayerLink,
 } from "@/lib/youtube";
 
 const PLAYER_ALLOW =
-  "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+  "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share";
 
 const noSubscribe = () => () => {};
 
-/** The muted-loop control row's translated texts (the callers pass i18n strings). */
+/** The muted-loop player's translated texts (the callers pass i18n strings). */
 export type YouTubeLoopLabels = {
-  /** Sound button while muted (t("wo.soundOn")). */
-  soundOn: string;
-  /** Sound button while the sound is on (t("wo.mute")). */
-  mute: string;
-  /** Play button while paused (t("wo.player.play")). */
-  play: string;
-  /** Pause button while playing (t("wo.player.pause")). */
-  pause: string;
-  /** Status while playing muted (t("wo.player.muted")). */
-  playingMuted: string;
-  /** Status while playing with sound (t("wo.player.sound")). */
-  playingSound: string;
-  /** Status while paused (t("wo.player.paused")). */
-  paused: string;
+  /** The calm box shown when the video cannot play (t("view.video.unavailable")). */
+  unavailable: string;
+  /** Its link to the video's page (t("view.video.watch")). */
+  watchOnYouTube: string;
 };
 
-/** Only if a caller forgot `labels`: the English catalog, never empty buttons. */
+/** Only if a caller forgot `labels`: the English catalog, never an empty box. */
 const FALLBACK_LABEL_KEYS: Record<keyof YouTubeLoopLabels, string> = {
-  soundOn: "wo.soundOn",
-  mute: "wo.mute",
-  play: "wo.player.play",
-  pause: "wo.player.pause",
-  playingMuted: "wo.player.muted",
-  playingSound: "wo.player.sound",
-  paused: "wo.player.paused",
+  unavailable: "view.video.unavailable",
+  watchOnYouTube: "view.video.watch",
 };
 
-/** One pill button of the control row: 44 px tall, token colours, visible focus. */
-const ROW_BUTTON =
-  "inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3.5 text-sm font-bold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
-/**
- * Responsive 16:9 YouTube player with a click-to-load facade: we show the
- * lightweight thumbnail and only load the (privacy-friendly nocookie) iframe
- * once the viewer taps play, so the page stays fast. The player plays inline
- * on iPhone (playsinline=1, see youtubePlayerUrl), never fullscreen-only. Used on the client
- * program page, the admin library preview and the programme editor.
- * `autoplay` starts straight in the playing state (the editor's thumbnail
- * click already was the "play" tap); key the embed by video id so a new video
- * gets a fresh facade.
- */
-export default function YouTubeEmbed({
-  id,
-  title,
-  playLabel,
-  autoplay = false,
-  mode = "default",
-  labels,
-  flush = false,
-  className,
-  controlsClassName,
-}: {
+/** One video at a time across the page (see createYouTubeLoopCoordinator). */
+const loops = createYouTubeLoopCoordinator();
+
+type EmbedBase = {
   id: string;
   title: string;
-  /** Translated accessible name of the play button (e.g. t("prog.playVideo", { name })). */
-  playLabel: string;
-  autoplay?: boolean;
-  /**
-   * "default": today's tap-to-play player (admin editor, library).
-   * "muted-loop": the programme list and the workout. The tap plays MUTED
-   * (no second tap on iOS), loops the one video without YouTube's control
-   * bar, and a row BELOW the video (status, Pause / Play, Sound on / Mute)
-   * drives it over the IFrame API. Nothing sits on top of the live player.
-   */
-  mode?: "default" | "muted-loop";
-  /** muted-loop: the control row's translated texts. */
-  labels?: YouTubeLoopLabels;
   /** No rounded corners (the video runs edge to edge). */
   flush?: boolean;
   /** Appended to the 16:9 box (e.g. "sm:rounded-xl" with `flush`). */
   className?: string;
-  /** muted-loop: appended to the control row below the video (e.g. a side
-   *  gutter when the video runs edge to edge but the row should not). */
-  controlsClassName?: string;
-}) {
-  const [play, setPlay] = useState(autoplay);
-  // The page's origin for the IFrame API: null on the server and while
-  // hydrating (same markup both sides), the real origin right after.
-  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => null);
-  const mutedLoop = mode === "muted-loop";
+};
+
+type DefaultProps = EmbedBase & {
+  /** "default": the tap-to-play player (admin editor, library). */
+  mode?: "default";
+  /** Translated accessible name of the play button (e.g. t("prog.playVideo", { name })). */
+  playLabel: string;
+  /** Start straight in the playing state (the editor's thumbnail click already was the tap). */
+  autoplay?: boolean;
+  labels?: never;
+};
+
+type MutedLoopProps = EmbedBase & {
+  /**
+   * "muted-loop": the programme list and the workout. The player mounts at
+   * once (no facade), autoplays muted and loops, with YouTube's own controls;
+   * it plays while at least half of it is on screen and the page is visible,
+   * one video at a time. Nothing sits on top of the live player.
+   */
+  mode: "muted-loop";
+  /** The unavailable box's translated texts. */
+  labels?: YouTubeLoopLabels;
+  playLabel?: never;
+  autoplay?: never;
+};
+
+/**
+ * Responsive 16:9 YouTube player (privacy-friendly nocookie iframe). It plays
+ * inline on iPhone (playsinline=1), never fullscreen-only.
+ * - "default" (admin library preview, programme editor): a click-to-load
+ *   facade, the lightweight thumbnail until the viewer taps play, so the page
+ *   stays fast; key the embed by video id so a new video gets a fresh facade.
+ * - "muted-loop" (the client's programme list and workout): see MutedLoopPlayer.
+ */
+export default function YouTubeEmbed(props: DefaultProps | MutedLoopProps) {
+  const { id, title, flush = false, className } = props;
+  const mutedLoop = props.mode === "muted-loop";
   // muted-loop: at least 200 px tall (YouTube's minimum player size) on very
   // narrow screens; the player letterboxes inside.
-  const box = `relative aspect-video w-full overflow-hidden bg-video-tile${mutedLoop ? " min-h-[200px]" : ""}${
-    flush ? "" : " rounded-xl"
-  }${className ? ` ${className}` : ""}`;
+  const box = (background: string) =>
+    `relative aspect-video w-full overflow-hidden ${background}${mutedLoop ? " min-h-[200px]" : ""}${
+      flush ? "" : " rounded-xl"
+    }${className ? ` ${className}` : ""}`;
 
-  const facade = (
-    <button
-      type="button"
-      onClick={() => setPlay(true)}
-      aria-label={playLabel}
-      className="group relative block h-full w-full"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={youtubeThumb(id)}
-        alt=""
-        loading="lazy"
-        className="h-full w-full object-cover"
-      />
-      <span className="absolute inset-0 flex items-center justify-center bg-black/20 transition group-hover:bg-black/30">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-play-badge shadow-lg transition group-hover:scale-105">
-          <svg
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="ml-0.5 h-6 w-6 text-play-badge-fg"
-          >
-            <path d="M8 5v14l11-7z" />
-          </svg>
-        </span>
-      </span>
-    </button>
-  );
+  if (props.mode === "muted-loop") return <MutedLoopPlayer id={id} title={title} box={box} labels={props.labels} />;
+  return <TapToPlayPlayer id={id} title={title} box={box("bg-video-tile")} playLabel={props.playLabel} autoplay={props.autoplay ?? false} />;
+}
 
-  if (!mutedLoop) {
-    return (
-      <div className={box}>
-        {play ? (
-          <iframe
-            src={youtubePlayerUrl(id)}
-            title={title}
-            className="h-full w-full"
-            allow={PLAYER_ALLOW}
-            allowFullScreen
-            // YouTube refuses to play without a Referer ("Error 153"). The private
-            // link page sends none (Referrer-Policy: no-referrer), so the player
-            // gets the site's ORIGIN only, never the path with the token.
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
-        ) : (
-          facade
-        )}
-      </div>
-    );
-  }
-
+/** The default player: the thumbnail facade, then the iframe once tapped. */
+function TapToPlayPlayer({
+  id,
+  title,
+  box,
+  playLabel,
+  autoplay,
+}: {
+  id: string;
+  title: string;
+  box: string;
+  playLabel: string;
+  autoplay: boolean;
+}) {
+  const [play, setPlay] = useState(autoplay);
   return (
-    <div className="w-full">
-      {play && origin ? (
-        <MutedLoopPlayer
-          id={id}
+    <div className={box}>
+      {play ? (
+        <iframe
+          src={youtubePlayerUrl(id)}
           title={title}
-          origin={origin}
-          boxClassName={box}
-          labels={labels}
-          controlsClassName={controlsClassName}
+          className="h-full w-full"
+          allow={PLAYER_ALLOW}
+          allowFullScreen
+          // YouTube refuses to play without a Referer ("Error 153"). The private
+          // link page sends none (Referrer-Policy: no-referrer), so the player
+          // gets the site's ORIGIN only, never the path with the token.
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       ) : (
-        <div className={box}>
-          {play ? (
-            // Server render of an autoplaying embed: the poster until hydrated.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={youtubeThumb(id)} alt="" className="h-full w-full object-cover" />
-          ) : (
-            facade
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => setPlay(true)}
+          aria-label={playLabel}
+          className="group relative block h-full w-full"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={youtubeThumb(id)}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <span className="absolute inset-0 flex items-center justify-center bg-black/20 transition group-hover:bg-black/30">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-play-badge shadow-lg transition group-hover:scale-105">
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="ml-0.5 h-6 w-6 text-play-badge-fg"
+              >
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </span>
+          </span>
+        </button>
       )}
     </div>
   );
 }
 
 /**
- * The muted-loop player: iOS lets an iframe autoplay only when muted, so the
- * one facade tap starts the video muted and looping (controls=0: no YouTube
- * control bar), and the row below it pauses / plays and turns the sound on
- * over the IFrame API (postMessage, no YouTube script). YouTube's rules allow
- * nothing in front of a live player, so the 16:9 box holds the iframe alone.
- * The row follows the PLAYER's reports (reduceYouTubeLoop), after an
- * optimistic update on each tap; a refused unmute falls back to muted playback
- * (see linkYouTubePlayer), so it never claims sound that is not playing.
+ * Reports the box's share on screen (IntersectionObserver at 0 and 0.5) to the
+ * coordinator. While the player is fullscreen (YouTube's own button, the
+ * Fullscreen API) it counts as fully on screen, so a relayout behind it never
+ * pauses it. Without IntersectionObserver nothing is reported: the player
+ * counts as on screen.
+ */
+function watchShare(box: HTMLElement, handle: YouTubeLoopHandle): () => void {
+  if (typeof IntersectionObserver === "undefined") return () => {};
+  let ratio = 1;
+  const fullscreen = () => {
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    const el = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+    return el !== null && box.contains(el);
+  };
+  const push = () => handle.setVisibility(fullscreen() ? 1 : ratio);
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      ratio = entry.isIntersecting ? entry.intersectionRatio : 0;
+      push();
+    },
+    { threshold: [0, 0.5] },
+  );
+  observer.observe(box);
+  document.addEventListener("fullscreenchange", push);
+  document.addEventListener("webkitfullscreenchange", push);
+  return () => {
+    observer.disconnect();
+    document.removeEventListener("fullscreenchange", push);
+    document.removeEventListener("webkitfullscreenchange", push);
+  };
+}
+
+/**
+ * The muted-loop player. Mounted as soon as its row opens: the iframe
+ * autoplays muted (iOS allows that in an iframe with allow="autoplay" and
+ * mute=1) and loops, with YouTube's own controls (controls=1: fullscreen,
+ * sound, seeking). The page-wide coordinator pauses it while less than half of
+ * it is on screen, while the page is hidden, or while a more recently opened
+ * player plays, and plays it again when the rule says so, over the IFrame API
+ * (postMessage playVideo / pauseVideo, no YouTube script). YouTube's rules
+ * allow nothing in front of a live player, so the 16:9 box holds the iframe
+ * alone. When the id is not a valid video id, or the player reports an error
+ * (onError), the box turns into a calm "Video unavailable" with a "Watch on
+ * YouTube" link (valid ids only; the link sends no Referer).
  */
 function MutedLoopPlayer({
   id,
   title,
-  origin,
-  boxClassName,
+  box,
   labels,
-  controlsClassName,
 }: {
   id: string;
   title: string;
-  origin: string;
-  boxClassName: string;
+  box: (background: string) => string;
   labels?: YouTubeLoopLabels;
-  controlsClassName?: string;
 }) {
+  // The page's origin for the IFrame API: null on the server and while
+  // hydrating (same markup both sides), the real origin right after.
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const linkRef = useRef<YouTubePlayerLink | null>(null);
-  const [state, setState] = useState<YouTubeLoopState>(YOUTUBE_LOOP_START);
+  const handleRef = useRef<YouTubeLoopHandle | null>(null);
+  // The coordinator's latest choice; the URL autoplays, so "play" until told otherwise.
+  const wantRef = useRef(true);
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const valid = isYouTubeId(id);
+  const unavailable = !valid || failedId === id;
+  const live = origin !== null && !unavailable;
   const label = (key: keyof YouTubeLoopLabels) => labels?.[key] ?? t(DEFAULT_LANG, FALLBACK_LABEL_KEYS[key]);
 
+  // One video at a time: register with the coordinator for as long as the
+  // box is mounted (an unavailable box still counts as the row the viewer
+  // opened last, so an older video does not start again behind it).
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const onPage = () => loops.setPageVisible(document.visibilityState !== "hidden");
+    onPage();
+    document.addEventListener("visibilitychange", onPage);
+    wantRef.current = true; // a (re)registered player starts as "asked to play" (the URL autoplays)
+    const handle = loops.register((play) => {
+      wantRef.current = play;
+      linkRef.current?.setPlaying(play);
+    });
+    handleRef.current = handle;
+    const stopWatching = watchShare(el, handle);
+    return () => {
+      stopWatching();
+      document.removeEventListener("visibilitychange", onPage);
+      handle.unregister();
+      handleRef.current = null;
+    };
+  }, []);
+
+  // The postMessage link while the iframe is there.
   useEffect(() => {
     const iframe = iframeRef.current;
-    if (!iframe) return;
-    const link = linkYouTubePlayer(iframe, (update) => setState((s) => reduceYouTubeLoop(s, update)));
+    if (!live || !iframe) return;
+    const link = linkYouTubePlayer(iframe, (update) => {
+      if (update.error !== undefined) setFailedId(id);
+      else handleRef.current?.report(update);
+    });
     linkRef.current = link;
+    // Told to pause before the iframe existed: sent once the player listens.
+    if (!wantRef.current) link.setPlaying(false);
     return () => {
       link.disconnect();
       linkRef.current = null;
     };
-  }, []);
+  }, [live, id]);
 
-  // Optimistic; the player's next report confirms or corrects it.
-  const togglePlay = () => {
-    const next = !state.playing;
-    setState((s) => ({ ...s, playing: next }));
-    linkRef.current?.setPlaying(next);
-  };
-  const toggleSound = () => {
-    const next = !state.muted;
-    // Sound on also plays (unMute + playVideo); Mute leaves a pause alone.
-    setState((s) => ({ muted: next, playing: next ? s.playing : true }));
-    linkRef.current?.setMuted(next);
-  };
-
-  const status = !state.playing
-    ? label("paused")
-    : state.muted
-      ? label("playingMuted")
-      : label("playingSound");
+  if (unavailable) {
+    return (
+      <div ref={boxRef} className={box("bg-pill")} role="group" aria-label={title} data-twa-video-unavailable>
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-4 text-center">
+          <VideoOff aria-hidden className="h-6 w-6 text-muted-foreground" strokeWidth={1.8} />
+          <p className="text-sm font-semibold text-muted-foreground">{label("unavailable")}</p>
+          {valid && (
+            <a
+              href={youtubeWatchUrl(id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand ${FOCUS}`}
+            >
+              {label("watchOnYouTube")} <span aria-hidden>↗</span>
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <div className={boxClassName}>
+    <div ref={boxRef} className={box("bg-video-tile")}>
+      {live ? (
         <iframe
           ref={iframeRef}
           src={youtubeMutedLoopUrl(id, origin)}
@@ -256,33 +304,12 @@ function MutedLoopPlayer({
           // Origin-only Referer, as above (Error 153 without one).
           referrerPolicy="strict-origin-when-cross-origin"
         />
-      </div>
-      <div
-        className={`flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 pt-1.5${
-          controlsClassName ? ` ${controlsClassName}` : ""
-        }`}
-        data-twa-player-controls
-      >
-        <p className="min-w-0 text-[13px] leading-snug text-muted-foreground">{status}</p>
-        <div className="ml-auto flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={togglePlay} className={ROW_BUTTON}>
-            {state.playing ? (
-              <Pause aria-hidden className="h-[18px] w-[18px]" />
-            ) : (
-              <Play aria-hidden className="h-[18px] w-[18px]" />
-            )}
-            {state.playing ? label("pause") : label("play")}
-          </button>
-          <button type="button" onClick={toggleSound} className={ROW_BUTTON}>
-            {state.muted ? (
-              <Volume2 aria-hidden className="h-[18px] w-[18px]" />
-            ) : (
-              <VolumeX aria-hidden className="h-[18px] w-[18px]" />
-            )}
-            {state.muted ? label("soundOn") : label("mute")}
-          </button>
-        </div>
-      </div>
-    </>
+      ) : (
+        // Server render: the poster until hydrated (no origin yet, so no
+        // iframe and no hydration mismatch); the player comes right after.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={youtubeThumb(id)} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+      )}
+    </div>
   );
 }

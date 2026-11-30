@@ -81,14 +81,14 @@ test("a day with several exercises: Training now? and Start workout under the he
     ["en", "Training now?", "Start workout"],
     ["tr", "Antrenmandasın mı?", "Antrenmana başla"],
   ]) {
-    const html = view({ lang, days: [LOWER, DAILY] });
+    const html = view({ lang, days: [LOWER, DAILY], initialDay: 0 });
     assert.ok(html.includes(title), `${lang}: ${title}`);
     assert.ok(html.includes(start), `${lang}: ${start}`);
     assert.match(html, /data-twa-now/);
     assert.doesNotMatch(html, /data-twa-strip|role="progressbar"/, "no strip before Start");
     assert.doesNotMatch(html, /data-twa-done|data-twa-busy/);
     assert.doesNotMatch(html, /Last done|Son yapılış/, "the log is read after mount only");
-    assert.match(tagWith(html, 'aria-label="' + (lang === "en" ? "Training days" : "Antrenman günleri") + '"'), /sticky top-0/, "the day tabs are sticky in browse mode");
+    assert.match(tagWith(html, 'aria-label="' + (lang === "en" ? "Training days" : "Antrenman günleri") + '"'), /sticky top-0/, "the day bar is sticky in browse mode");
     assert.ok(html.indexOf(title) > html.indexOf("Lower body</h2>"), "under the day heading");
   }
 });
@@ -218,8 +218,9 @@ const card = (props) =>
       leftoverName: null,
       fraction: 0,
       counting: false,
-      held: false,
-      onHold() {},
+      onNotYet() {},
+      onPause() {},
+      onResume() {},
       onNext() {},
       onFinish() {},
       onSkipOptional() {},
@@ -229,54 +230,83 @@ const card = (props) =>
     }),
   );
 
-test("the Up next card: next (Not yet + a filling Next exercise), held, optional-next, last-done, leftover", () => {
+test("the Up next card: a tinted Not yet, Next exercise with its label drawn twice (the copy clipped to the fill)", () => {
   const next = card({ kind: "next", target, fraction: 0.4, counting: true });
   assert.ok(next.includes(">Up next<") && next.includes("Leg Curl") && next.includes("3 × 8–12"));
-  assert.ok(next.includes(">Not yet<"));
-  assert.match(next, /bg-\[var\(--brand-solid-fill\)\][^"]*" style="width:40%"/, "the fill layer under the label");
-  assert.match(next, /<span class="relative">Next exercise<\/span>/, "the label stays readable over the fill");
   assert.match(next, /data-twa-upnext="next"/);
 
-  const held = card({ kind: "next", target, held: true });
-  assert.doesNotMatch(held, /Not yet/, "held: Not yet goes");
-  assert.ok(held.includes("Next exercise"), "the main button stays");
-  assert.match(held, /style="width:0%"/);
+  // Not yet: its own tinted style (brand tint background, brand text), never the main button's.
+  const notYet = tagWith(next, "data-twa-notyet");
+  assert.match(notYet, /^<button type="button"/);
+  assert.match(notYet, /\bbg-brand-tint\b/);
+  assert.match(notYet, /\btext-brand\b(?!-)/);
+  assert.doesNotMatch(notYet, /bg-brand-solid|border-border|text-foreground/, "not the main button, not the outline button");
+  assert.match(notYet, /min-h-\[54px\]/, "a big target");
+  assert.ok(next.includes(">Not yet<"));
 
-  const optional = card({ kind: "optional-next", target });
+  // The main button: the real label in the button's colours, then an aria-hidden copy on the fill, clipped to 40 %.
+  assert.match(next, /<button type="button" class="relative [^"]*\bbg-brand-solid\b[^"]*\btext-brand-solid-fg\b[^"]*"><span>Next exercise<\/span>/);
+  assert.equal((next.match(/>Next exercise</g) || []).length, 2, "the label is drawn twice");
+  const fill = tagWith(next, "data-twa-fill");
+  assert.match(fill, /^<span aria-hidden="true" class="absolute inset-0 [^"]*bg-\[var\(--brand-solid-fill\)\] text-\[var\(--brand-solid-fill-fg\)\]/, "the khaki fill, ink label");
+  assert.match(fill, /style="clip-path:inset\(0 60% 0 0\);-webkit-clip-path:inset\(0 60% 0 0\)"/, "clipped to the fill width");
+  assert.match(fill, /motion-safe:transition-\[clip-path\]/, "no motion with reduced motion");
+  assert.doesNotMatch(next, /style="width:/, "no width-animated layer under the label any more");
+
+  // Paused (off screen, page hidden): it still counts, Not yet stays, the fill keeps its width.
+  const paused = card({ kind: "next", target, fraction: 0.4, counting: true });
+  assert.equal(paused, next);
+
+  // Held (or reduced motion): no Not yet, nothing filled, the label still once for screen readers.
+  const held = card({ kind: "next", target, fraction: 0, counting: false });
+  assert.doesNotMatch(held, /Not yet|data-twa-notyet/, "held: Not yet goes");
+  assert.match(tagWith(held, "data-twa-fill"), /clip-path:inset\(0 100% 0 0\)/, "nothing filled");
+  assert.equal((held.match(/aria-hidden="true"[^>]*data-twa-fill/g) || []).length, 1);
+  assert.equal(card({ kind: "next", target, fraction: 1.7, counting: true }).includes("clip-path:inset(0 0% 0 0)"), true, "clamped");
+
+  const optional = card({ kind: "optional-next", target, counting: false });
   assert.ok(optional.includes("Up next · optional"));
   assert.ok(optional.includes("Optional today. Skipping doesn’t count as missed."));
   assert.ok(optional.includes(">Skip today<") && optional.includes(">Do it<"));
-  assert.doesNotMatch(optional, /brand-solid-fill|Not yet/, "no fill");
+  assert.doesNotMatch(optional, /data-twa-fill|Not yet/, "no fill");
 
-  const last = card({ kind: "last-done", counting: true });
-  assert.ok(last.includes("Last one done. Nice work.") && last.includes("Not yet") && last.includes("Finish and save"));
-  assert.match(last, /brand-solid-fill/);
+  const last = card({ kind: "last-done", counting: true, fraction: 0.25 });
+  assert.ok(last.includes("Last one done. Nice work.") && last.includes("Not yet"));
+  assert.equal((last.match(/>Finish and save</g) || []).length, 2, "the label twice");
+  assert.match(tagWith(last, "data-twa-fill"), /clip-path:inset\(0 75% 0 0\)/);
 
   const leftover = card({ kind: "leftover", leftoverName: "Spanish Squat" });
   assert.ok(leftover.includes("That was the last one in the list."));
   assert.ok(leftover.includes("Go back to Spanish Squat"));
-  assert.ok(leftover.includes("Finish and save"));
-  assert.doesNotMatch(leftover, /brand-solid-fill|Not yet/, "no fill, no Not yet");
+  assert.equal((leftover.match(/>Finish and save</g) || []).length, 1);
+  assert.doesNotMatch(leftover, /data-twa-fill|Not yet/, "no fill, no Not yet");
+
+  const tr = card({ lang: "tr", kind: "next", target, fraction: 0.5, counting: true });
+  assert.ok(tr.includes(">Henüz değil<"));
+  assert.equal((tr.match(/>Sıradaki hareket</g) || []).length, 2);
 });
 
+const strip = (panel, props = {}) =>
+  render(
+    h(WorkoutStrip, {
+      lang: "en",
+      dayTitle: "Lower body",
+      minutes: 24,
+      progress: 0.5,
+      panel,
+      markCount: 0,
+      onJump() {},
+      onFinish() {},
+      onPanel() {},
+      onFinishSave() {},
+      onDiscard() {},
+      edgeClassName: "-mx-5",
+      padClassName: "px-5",
+      ...props,
+    }),
+  );
+
 test("the strip: '<Day> · N min', Finish, a labelled progress line without numbers, the inline panels", () => {
-  const strip = (panel) =>
-    render(
-      h(WorkoutStrip, {
-        lang: "en",
-        dayTitle: "Lower body",
-        minutes: 24,
-        progress: 0.5,
-        panel,
-        onJump() {},
-        onFinish() {},
-        onPanel() {},
-        onFinishSave() {},
-        onDiscard() {},
-        edgeClassName: "-mx-5",
-        padClassName: "px-5",
-      }),
-    );
   const html = strip(null);
   assert.match(html, /^<div class="sticky top-0/);
   assert.ok(html.includes("Lower body · 24 min"));
@@ -285,11 +315,105 @@ test("the strip: '<Day> · N min', Finish, a labelled progress line without numb
   assert.doesNotMatch(html, /Cancel/);
   assert.match(html, /role="progressbar" aria-label="Workout progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"/);
   assert.doesNotMatch(html, /50%</, "no numbers on screen");
+  assert.doesNotMatch(html, /data-twa-all-days|All days/, "no ‹ without onAllDays (a one-day program)");
   const finish = strip("finish");
   for (const s of ["Finish here?", "What you ticked is saved.", "Keep going", "Finish and save", "Discard instead"]) assert.ok(finish.includes(s), s);
   assert.doesNotMatch(finish, /role="dialog"/, "inline, not a dialog");
+  assert.doesNotMatch(finish, /type="checkbox"/, "nothing to mark: no checkbox");
   const discard = strip("discard");
   for (const s of ["Discard this workout?", "Your ticks are cleared and nothing is saved.", "Keep going", "Discard workout"]) assert.ok(discard.includes(s), s);
+  assert.doesNotMatch(strip("discard", { markCount: 3 }), /type="checkbox"/, "the checkbox is the Finish panel's only");
+});
+
+test("the strip on a program with 2+ days: a 44 px '‹' at its left, labelled All days (EN and TR)", () => {
+  const html = strip(null, { onAllDays() {} });
+  const back = tagWith(html, "data-twa-all-days");
+  assert.match(back, /^<button type="button"/);
+  assert.match(back, /aria-label="All days"/);
+  assert.match(back, /\bh-11 w-11\b/, "a 44 px target");
+  assert.ok(html.indexOf("data-twa-all-days") < html.indexOf('aria-label="Go to the current exercise"'), "at the strip's left");
+  assert.match(html, /<span aria-hidden="true" class="-mt-1">‹<\/span>/);
+  assert.match(strip(null, { lang: "tr", onAllDays() {} }), /aria-label="Tüm günler"/);
+  // Everything else as before.
+  assert.ok(html.includes("Lower body · 24 min") && html.includes(">Finish<"));
+});
+
+test("the Finish panel: an unchecked 'Also mark the other N as done' above Finish and save, only when N > 0", () => {
+  const three = strip("finish", { markCount: 3 });
+  const box = tagWith(three, 'type="checkbox"');
+  assert.match(box, /^<input /);
+  assert.doesNotMatch(box, /checked/, "unchecked");
+  const id = box.match(/id="([^"]+)"/)[1];
+  assert.match(three, new RegExp(`<label for="${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}" class="[^"]*min-h-11`), "a real label, a 44 px row");
+  assert.ok(three.includes(">Also mark the other 3 as done<"));
+  assert.ok(three.indexOf('type="checkbox"') < three.indexOf(">Finish and save<"), "above Finish and save");
+  assert.ok(strip("finish", { markCount: 1 }).includes(">Also mark the other one as done<"), "a natural singular");
+  const tr = strip("finish", { lang: "tr", markCount: 2 });
+  assert.ok(tr.includes(">Kalan 2 hareketi de yapıldı olarak işaretle<"));
+  assert.ok(strip("finish", { lang: "tr", markCount: 1 }).includes(">Kalan hareketi de yapıldı olarak işaretle<"));
+  const { markRestLabel } = require("../src/components/workout/workout-strip.tsx");
+  assert.equal(markRestLabel("en", 4), "Also mark the other 4 as done");
+});
+
+/** No <button> inside another one (the quick tick circle is the head button's sibling). */
+function assertNoNestedButtons(html) {
+  let depth = 0;
+  for (const m of html.matchAll(/<(\/?)button\b/g)) {
+    depth += m[1] ? -1 : 1;
+    assert.ok(depth <= 1, "a button inside a button");
+  }
+  assert.equal(depth, 0);
+}
+
+test("workout rows: collapsed rows end in a 44 px quick tick circle (empty / filled), the open row keeps its chevron", () => {
+  const WorkoutRows = require("../src/components/workout/workout-rows.tsx").default;
+  const QuickTick = require("../src/components/workout/quick-tick.tsx").default;
+  const day = {
+    title: "Lower body",
+    exercises: [
+      ex("r-1", "Clamshell", { videoId: null, sets: 3, reps: "10", dose: "3 × 10" }),
+      ex("r-2", "Bridge", { videoId: null, sets: 2, reps: "10", dose: "2 × 10" }),
+      ex("r-3", "Plank", { sets: 1, reps: "30 sec", dose: "30 sec" }),
+      ex("r-4", "Side Lying Lift", { videoId: null, sets: 3, reps: "10", dose: "3 × 10" }),
+      ex("r-5", "Copenhagen", { videoId: null, sets: 2, reps: "8", dose: "2 × 8", instructions: "Optional" }),
+    ],
+  };
+  const asks = day.exercises.map(W.exerciseAsk);
+  const T0 = 1_700_000_000_000;
+  let s = W.newSession(asks, T0); // row 0 open
+  s = W.workoutStep(s, { type: "quickTick", position: 2, now: T0 + 1000 }, asks); // Plank: done from its circle
+  s = W.workoutStep(s, { type: "tick", position: 3, box: 0, now: T0 + 2000 }, asks); // Side Lying: 1 of 3
+  s = W.workoutStep(s, { type: "skipOptional", position: 4, now: T0 + 3000 }, asks); // Copenhagen: skipped
+  const noop = () => {};
+  const workout = { asks: [asks], now: T0 + 4000, reducedMotion: false, act: noop, toggle: noop, open: noop, quickTick: noop, tick: noop, ring: noop, next: noop, notYet: noop, pauseUpNext: noop, resumeUpNext: noop };
+  const html = render(
+    h("ol", null, h(WorkoutRows, { lang: "en", day, dayIndex: 0, run: { dayIndex: 0, fp: "x", session: s }, workout, gutter: { pad: "px-4", bleed: "-mx-4" }, registerRow: noop })),
+  );
+  assertNoNestedButtons(html);
+  const circles = [...html.matchAll(/<button[^>]*data-twa-quick-tick[^>]*>/g)].map((m) => m[0]);
+  assert.equal(circles.length, 3, "Bridge, Plank and Side Lying Lift: not the open row, not the skipped one");
+  assert.match(tagWith(html, 'aria-label="Mark Bridge as done"'), /aria-pressed="false"/);
+  assert.match(tagWith(html, 'aria-label="Mark Plank as done"'), /aria-pressed="true"/, "filled: done from its circle");
+  assert.match(tagWith(html, 'aria-label="Mark Side Lying Lift as done"'), /aria-pressed="false"/, "partly ticked shows empty");
+  assert.ok(html.includes(">1 of 3 done<"), "the partial line stays");
+  assert.doesNotMatch(html, /Mark Clamshell as done/, "the open row has no circle");
+  assert.doesNotMatch(html, /Mark Copenhagen as done/, "a skipped row is unchanged");
+  assert.ok(html.includes("Skipped today: Copenhagen"));
+  for (const tag of circles) assert.match(tag, /\bh-11 w-11\b/, "a 44 px target");
+  assert.equal((html.match(/lucide-chevron-down/g) || []).length, 1, "one chevron: the open row's");
+  // Each circle is the head button's sibling: the head button closes right before it.
+  for (const m of html.matchAll(/<button[^>]*data-twa-quick-tick/g)) assert.equal(html.slice(m.index - 9, m.index), "</button>");
+  // The thumbnails of collapsed rows still open their row.
+  assert.ok(html.includes('aria-label="Play Plank video"'));
+
+  // The circle on its own: an empty ring vs a filled accent circle with a check, tokens only.
+  const empty = render(h(QuickTick, { lang: "en", name: "Bridge", done: false, onPress: noop }));
+  assert.match(empty, /border-2 border-muted-foreground/);
+  assert.doesNotMatch(empty, /<svg/, "no check");
+  const full = render(h(QuickTick, { lang: "en", name: "Bridge", done: true, onPress: noop }));
+  assert.match(full, /bg-brand text-background/);
+  assert.match(full, /<svg/, "a check");
+  assert.match(render(h(QuickTick, { lang: "tr", name: "Köprü", done: false, onPress: noop })), /aria-label="Köprü hareketini yapıldı olarak işaretle"/);
 });
 
 test("the done card and Does it hurt?: WhatsApp buttons only when a number is set", () => {
@@ -354,6 +478,22 @@ test("the done summary and the WhatsApp texts", () => {
   assert.equal(text.doneSummary("en", { ...entry, done: 24 }), "41 min · partial. Kept on this phone for now.");
   assert.equal(text.doneSummary("en", { ...entry, minutes: null, done: 1, total: 1 }), "Everything ticked. Kept on this phone for now.");
   assert.equal(text.doneSummary("tr", entry), "41 dk · hepsi tiklendi. Şimdilik bu telefonda duruyor.");
+  // The Finish panel marked the rest: everything is done, though not all of it was ticked.
+  const marked = { ...entry, done: 22, marked: 3 };
+  assert.equal(text.doneSummary("en", marked), "41 min · everything done. Kept on this phone for now.");
+  assert.equal(text.doneSummary("tr", marked), "41 dk · hepsi tamam. Şimdilik bu telefonda duruyor.");
+  assert.equal(text.doneSummary("en", { ...marked, minutes: null }), "Everything done. Kept on this phone for now.");
+  assert.equal(text.doneSummary("en", { ...entry, done: 22, marked: 0 }), "41 min · partial. Kept on this phone for now.");
+  assert.equal(text.doneSummary("en", { ...entry, marked: 0 }), "41 min · everything ticked. Kept on this phone for now.", "all ticked stays 'ticked'");
+  assert.equal(text.doneMessage("en", { ...marked, leftOut: [] }), "Lower body done, 41 min.", "nothing left out");
+  // A real finish with the checkbox: lib's finishEntry → the summary, and "Last done" counts it like any other.
+  const asks = ["A", "B", "C"].map((name) => W.exerciseAsk({ name, sets: 1, reps: "10", instructions: null }));
+  const T0 = 1_700_000_000_000;
+  const s = W.workoutStep(W.newSession(asks, T0), { type: "tick", position: 0, box: 0, now: T0 + 120_000 }, asks);
+  const real = W.finishEntry(s, asks, { dayNumber: 1, dayTitle: "Lower body" }, T0 + 180_000, { markRest: true });
+  assert.deepEqual([real.done, real.marked, real.total, real.leftOut], [1, 2, 3, []]);
+  assert.equal(text.doneSummary("en", real), "2 min · everything done. Kept on this phone for now.");
+  assert.equal(text.lastDoneText("en", real, T0 + 200_000), `Last done ${text.lastDoneWhen("en", real.finishedAt, T0 + 200_000)} · 2 min`);
   assert.equal(text.doneMessage("en", entry), "Lower body done, 41 min.");
   assert.equal(text.doneMessage("en", { ...entry, done: 23, leftOut: ["Spanish Squat", "Leg Curl"] }), "Lower body done, 41 min. Left out: Spanish Squat, Leg Curl.");
   assert.equal(text.doneMessage("en", { ...entry, dayTitle: "Daily Physiotherapy Routine", minutes: null }), "Daily Physiotherapy Routine done.");

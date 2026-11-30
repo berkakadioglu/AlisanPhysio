@@ -4,7 +4,7 @@ import type { Bucket } from "@/lib/month";
 import type { ClientProgram, ProgramDay } from "@/lib/types";
 import { titleIsMonth, trainingDays, type ExerciseWithVideo } from "@/lib/program-detail";
 import { viewDaysFromTraining } from "@/lib/programme-view";
-import { dayIndexFromParam } from "@/lib/share-link";
+import { dayIndexOrList } from "@/lib/day-list";
 import ProgrammeView from "@/components/programme-view/programme-view";
 import ReviewAction from "../review-action";
 
@@ -17,8 +17,10 @@ const BADGE: Record<Bucket, { key: string; className: string }> = {
 /**
  * One programme's detail page. Shared by the client's own programme route and the
  * staff "view as client" preview; `readOnly` hides the review action and `base`
- * sets the back link. The notes, day tabs and exercise list are THE programme
- * view (components/programme-view), the same one the private link page shows.
+ * sets the back link. The notes, the day list / day screens and the exercise
+ * list are THE programme view (components/programme-view), the same one the
+ * private link page shows. The page heading goes in as the view's `header`:
+ * shown with the day list, not on a day screen (which starts with its bar).
  */
 export default function ProgrammeDetailContent({
   lang,
@@ -49,34 +51,41 @@ export default function ProgrammeDetailContent({
   const monthLabel = formatMonth(program.month_start_date, lang);
   const monthOnlyTitle = titleIsMonth(program.title, program.month_start_date);
 
+  // Keyed: a server element handed to the client view (React warns otherwise).
+  const header = (
+    <div key="header" className="min-w-0">
+      <Link
+        href={base}
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-brand"
+      >
+        <span aria-hidden>←</span> {t(lang, "prog.back")}
+      </Link>
+
+      <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-brand">{t(lang, "dash.programmeEyebrow")}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="min-w-0 break-words font-display text-2xl font-extrabold leading-tight tracking-tight text-foreground [overflow-wrap:anywhere] sm:text-3xl">
+          {monthOnlyTitle ? monthLabel : program.title}
+        </h1>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-medium ${badgeStyle.className}`}
+        >
+          {t(lang, badgeStyle.key)}
+        </span>
+      </div>
+      {!monthOnlyTitle && <p className="mt-2 text-base text-muted-foreground">{monthLabel}</p>}
+    </div>
+  );
+
   return (
       <main id="main-content" className="mx-auto min-w-0 max-w-4xl">
-        <Link
-          href={base}
-          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-brand"
-        >
-          <span aria-hidden>←</span> {t(lang, "prog.back")}
-        </Link>
-
-        <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-brand">{t(lang, "dash.programmeEyebrow")}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="min-w-0 break-words font-display text-2xl font-extrabold leading-tight tracking-tight text-foreground [overflow-wrap:anywhere] sm:text-3xl">
-            {monthOnlyTitle ? monthLabel : program.title}
-          </h1>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${badgeStyle.className}`}
-          >
-            {t(lang, badgeStyle.key)}
-          </span>
-        </div>
-        {!monthOnlyTitle && <p className="mt-2 text-base text-muted-foreground">{monthLabel}</p>}
-
         <ProgrammeView
           key={program.id}
           lang={lang}
           notes={program.notes}
           days={days}
-          initialDay={dayIndexFromParam(dayParam, days.length)}
+          // No ?day (or a day that isn't there): the day list.
+          initialDay={dayIndexOrList(dayParam, days.length)}
+          header={header}
           // Staff "view as client" keeps the workout in memory only (never in the browser's storage).
           workoutScope={readOnly ? null : program.id}
           beforeDays={

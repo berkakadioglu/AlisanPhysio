@@ -3,45 +3,33 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { coachingContent } from "@/lib/coaching-blocks";
-import { dayParamFor } from "@/lib/share-link";
-import type { ViewDay, ViewExercise } from "@/lib/programme-view";
-import { isRichTextEmpty, richTextToPlain } from "@/lib/rich-text";
-import {
-  elapsedMinutes,
-  isComplete,
-  progressFraction,
-  timedUnit,
-  timerState,
-  upNextFraction,
-  upNextView,
-  type ExerciseAsk,
-} from "@/lib/workout";
-import RichText from "@/components/rich-text";
-import { useProgrammeWorkout, type ProgrammeWorkout, type WorkoutRun } from "@/components/workout/use-programme-workout";
+import { dayCardStatus, dayIndexOrList, notesHash, screenDay, screenHref } from "@/lib/day-list";
+import type { ViewDay } from "@/lib/programme-view";
+import { isRichTextEmpty } from "@/lib/rich-text";
+import { elapsedMinutes, progressFraction, unfinishedRequired } from "@/lib/workout";
+import { useProgrammeWorkout, type WorkoutRun } from "@/components/workout/use-programme-workout";
 import WorkoutStrip from "@/components/workout/workout-strip";
 import { BusyLine, DoneCard, LastDoneLine, TrainingNow } from "@/components/workout/day-status";
-import ExerciseThumb from "@/components/workout/thumb";
-import TickButtons from "@/components/workout/tick-buttons";
-import RingTimer from "@/components/workout/ring-timer";
-import UpNextCard from "@/components/workout/up-next-card";
-import { RowHeadText, RowShell, RowVideo, SkippedRow, WorkoutRowBody, type RowGutter } from "@/components/workout/workout-row";
-import { doseLine, lastDoneText } from "@/components/workout/workout-text";
-import CoachingView from "./coaching-view";
+import WorkoutRows from "@/components/workout/workout-rows";
+import type { RowGutter } from "@/components/workout/workout-row";
+import { lastDoneText } from "@/components/workout/workout-text";
+import { readNotesSeen, writeNotesSeen } from "@/components/workout/workout-storage";
+import { BrowseRow, SingleRow } from "./browse-rows";
+import DayBar from "./day-bar";
+import { DayCard } from "./day-cards";
+import ProgrammeNotes from "./programme-notes";
 
 /** Phones: only one exercise open at a time (browse mode). */
 const PHONE_QUERY = "(max-width: 767px)";
-/** Notes longer than this start folded to a few lines, with "Read more". */
-const NOTES_FOLD_CHARS = 320;
 
 /**
  * The side gutters. Phones (< 640 px): the list runs edge to edge (no outer
@@ -51,25 +39,25 @@ const NOTES_FOLD_CHARS = 320;
  */
 const GUTTERS: Record<
   "page" | "shell",
-  { list: string; row: RowGutter; navBleed: string; stripEdge: string; stripPad: string }
+  { list: string; row: RowGutter; barBleed: string; stripEdge: string; stripPad: string }
 > = {
   page: {
     list: "-mx-5 sm:mx-0",
-    row: { pad: "px-5 sm:px-3", bleed: "-mx-5 sm:mx-0", controls: "px-5 sm:px-0" },
-    navBleed: "-mx-5 px-5 sm:-mx-8 sm:px-8",
+    row: { pad: "px-5 sm:px-3", bleed: "-mx-5 sm:mx-0" },
+    barBleed: "-mx-5 px-5 sm:-mx-8 sm:px-8",
     stripEdge: "-mx-5 sm:-mx-8",
     stripPad: "px-5 sm:px-8",
   },
   shell: {
     list: "-mx-4 sm:mx-0",
-    row: { pad: "px-4 sm:px-3", bleed: "-mx-4 sm:mx-0", controls: "px-4 sm:px-0" },
-    navBleed: "",
+    row: { pad: "px-4 sm:px-3", bleed: "-mx-4 sm:mx-0" },
+    barBleed: "",
     stripEdge: "-mx-4 sm:mx-0",
     stripPad: "px-4 sm:px-0",
   },
 };
 
-/** scroll-margin-top = the live sticky height (strip or day tabs) + 8 px. */
+/** scroll-margin-top = the live sticky height (strip or day bar) + 8 px. */
 const SCROLL_MARGIN = "scroll-mt-[calc(var(--twa-sticky-h,0px)+8px)]";
 
 function isPhone(): boolean {
@@ -81,107 +69,215 @@ const openKeysFor = (day: ViewDay | undefined): string[] =>
   day && day.exercises.length === 1 ? [day.exercises[0].key] : [];
 
 /**
+ * A new day screen starts at the view's top: when the page sits below it,
+ * the view's top comes up to the screen's top (the page chrome above stays
+ * when it is in view).
+ */
+function scrollToTopOf(el: HTMLElement | null) {
+  if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  if (window.scrollY > top) window.scrollTo({ top, behavior: "instant" });
+}
+
+/**
+ * Back on the list: the card that opened the day sits where it was on the
+ * screen (the notes above may have folded meanwhile, so not by scrollY).
+ * Without one (a ?day=N link, then All days) the list starts at the top.
+ */
+function restoreListAt(card: HTMLElement | null | undefined, top: number | null) {
+  if (!card || top === null) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return;
+  }
+  const settle = () => {
+    const delta = card.getBoundingClientRect().top - top;
+    if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "instant" });
+  };
+  settle();
+  // After a back gesture the browser restores the entry's own scroll position
+  // too (iOS Safari has no scroll anchoring): settle once more before the paint.
+  window.requestAnimationFrame?.(settle);
+}
+
+/**
  * THE programme view, used in three places: the private link page
  * (/p/<token>), the client's own programme page and the staff "view as
- * client" preview. Notes in a khaki box, day tabs, a "video first" list (the
- * video's real thumbnail on every row: a tap opens the row and plays it,
- * muted), and workout mode INSIDE that list (components/workout,
- * useProgrammeWorkout): "Training now?" under the day heading starts it, one
- * sticky strip replaces the sticky tabs, the open row gets tick buttons, a
- * ring timer for timed rows and the Up next card, and Finish leaves a
- * "<Day> done" card. A day with one exercise has no workout mode: its row
- * starts open with one "Mark as done today". No exercise totals anywhere. The
- * selected day lives in the URL as a NUMBER (?day=2), never as an id: day ids
- * change on every Save.
+ * client" preview.
+ *
+ * A programme with 2+ days opens on its DAY LIST (the page's header, Alişan's
+ * notes, `beforeDays`, "Which day today?" and one card per day with its
+ * status line). A card opens that day's SCREEN: a sticky bar with "‹ All
+ * days" (and the day title once the heading has scrolled away), the day
+ * heading, the status block ("Training now?", the done card, the busy line,
+ * Last done), the rows, then "Other days". The address says which screen:
+ * no `day` = the list, ?day=N = day N (a NUMBER, never an id: day ids change
+ * on every Save). Opening a day from the list pushes a history entry, so the
+ * phone's back gesture returns to the list; switching days replaces it. A
+ * programme with one day has no list and no bar: header, notes and its day.
+ *
+ * The rows are "video first" (the video's real thumbnail on every row: a tap
+ * opens the row and plays it) and workout mode runs INSIDE them
+ * (components/workout, useProgrammeWorkout): Start under the heading, the
+ * sticky strip replaces the bar (with its own "‹"), the open row gets tick
+ * buttons, a ring timer and the Up next card, Finish leaves a "<Day> done"
+ * card. Leaving for the list keeps the run (its card says In progress). A day
+ * with one exercise has no workout mode: its row starts open with one "Mark
+ * as done today". No exercise counts or totals anywhere.
  */
 export default function ProgrammeView({
   lang,
   notes,
   days,
-  initialDay = 0,
+  initialDay = null,
   syncUrl = true,
   bleed = false,
+  header,
   beforeDays,
   workoutScope,
 }: {
   lang: Lang;
   notes: string | null;
   days: ViewDay[];
-  /** From ?day=N (0-based here). */
-  initialDay?: number;
-  /** Keep ?day=N in the address bar as days change. */
+  /**
+   * The day ?day=N asked for (0-based here; lib/day-list dayIndexOrList).
+   * null, missing or out of range: the day list (a programme with 2+ days).
+   */
+  initialDay?: number | null;
+  /** Keep ?day=N in the address bar (and in the history) as screens change. */
   syncUrl?: boolean;
   /**
    * The link page's gutters (px-5 / sm:px-8): the sticky bars span them to the
    * screen edges. Without it, the dashboard shell's (p-4 on phones).
    */
   bleed?: boolean;
+  /**
+   * The page's own heading (month, title, back link): shown with the day list
+   * (and on a one-day programme), not on a day screen, which starts with its
+   * bar. The day heading is then the screen's h1.
+   */
+  header?: ReactNode;
   /** Rendered between the notes and the days (the dashboard's monthly review action). */
   beforeDays?: ReactNode;
   /**
    * Where the workout keeps its progress on this device: the program id on the
    * client's dashboard, a hash of the link token on the link page; null =
-   * staff view-as-client, kept in memory only.
+   * staff view-as-client, kept in memory only. The notes fold uses it too.
    */
   workoutScope?: string | null;
 }) {
-  const [dayIndex, setDayIndex] = useState(() => (initialDay >= 0 && initialDay < days.length ? initialDay : 0));
-  const [openKeys, setOpenKeys] = useState<string[]>(() => openKeysFor(days[dayIndex]));
+  const multi = days.length > 1;
+  const [screen, setScreen] = useState<number | null>(() => screenDay(days.length, initialDay));
+  /** The day on screen (0-based), or null: the day list (2+ days only). */
+  const dayIndex = screenDay(days.length, screen);
+  const [openKeys, setOpenKeys] = useState<string[]>(() => openKeysFor(dayIndex === null ? undefined : days[dayIndex]));
   const [lastOpened, setLastOpened] = useState<string | null>(null);
-  /** Browse mode: the row whose video plays (its thumbnail was tapped); closing that row stops it. */
-  const [playingKey, setPlayingKey] = useState<string | null>(null);
+  /** The bar shows the day title (the heading scrolled out of view). */
+  const [titleInBar, setTitleInBar] = useState(false);
+  /** The notes hash seen before a day was opened on this visit (memory; storage below). */
+  const [seenNotes, setSeenNotes] = useState<string | null>(null);
   const workout = useProgrammeWorkout({ days, scope: workoutScope ?? null });
+  const scope = workoutScope ?? null;
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
-  const navRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const barRef = useRef<HTMLElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const cardRefs = useRef(new Map<number, HTMLButtonElement>());
   const handledScroll = useRef(0);
-  const day = days[dayIndex] ?? days[0];
+  /** The day entry on screen was pushed by this view on top of the list's entry: "All days" goes back. */
+  const pushed = useRef(false);
+  const everPushed = useRef(false);
+  /** The list card that opened a day, and its top on the screen then. */
+  const listAnchor = useRef<{ index: number; top: number } | null>(null);
+  /** What the next screen change does once it is committed (scroll, focus). */
+  const pendingNav = useRef<{ scroll: "top" | "list" | null; focus: "heading" | number | null } | null>(null);
+  const day = dayIndex === null ? undefined : days[dayIndex];
   const gutters = GUTTERS[bleed ? "page" : "shell"];
   /** Workout mode on the shown day (its session), or null. */
-  const here: WorkoutRun | null = workout.run && workout.run.dayIndex === dayIndex ? workout.run : null;
+  const here: WorkoutRun | null = workout.run && dayIndex !== null && workout.run.dayIndex === dayIndex ? workout.run : null;
   /** A workout running on another day. */
   const elsewhere: WorkoutRun | null = workout.run && !here ? workout.run : null;
+  const listScreen = multi && dayIndex === null;
+  /** A day screen of a 2+ day programme in browse mode: the bar (workout mode: the strip). */
+  const showBar = multi && day !== undefined && here === null;
+
+  // --- Alişan's notes: in full until a day was opened, then one line ---------
+
+  const hasNotes = !isRichTextEmpty(notes);
+  const notesKey = useMemo(() => notesHash(notes), [notes]);
+  // Read once, when the workout has read the phone's storage (after mount):
+  // the server render and the first paint show the notes in full.
+  const storedNotes = useMemo(() => (workout.ready ? readNotesSeen(scope) : null), [workout.ready, scope]);
+  const notesFoldable = hasNotes && (seenNotes === notesKey || storedNotes === notesKey);
+
+  function markNotesSeen() {
+    if (!hasNotes) return;
+    setSeenNotes(notesKey);
+    writeNotesSeen(scope, notesKey);
+  }
+
+  // A one-day programme has no list: this visit counts as opening its day, the next one starts folded.
+  useEffect(() => {
+    if (workout.ready && !multi && hasNotes && storedNotes !== notesKey) writeNotesSeen(scope, notesKey);
+  }, [workout.ready, multi, hasNotes, storedNotes, notesKey, scope]);
+
+  // --- sticky heights, scrolling ---------------------------------------------
 
   /**
    * Bring `el` back into view when its top sits above the screen or UNDER the
-   * stuck day tabs (the tab bar never covers the row or heading being read).
+   * stuck bar (the bar never covers the row or heading being read).
    */
-  function revealBelowTabs(el: HTMLElement | null | undefined) {
+  function revealBelowBar(el: HTMLElement | null | undefined) {
     if (!el) return;
-    const nav = navRef.current?.getBoundingClientRect();
+    const bar = (stripRef.current ?? barRef.current)?.getBoundingClientRect();
     // The bar only covers content while it is stuck at the top of the screen.
-    const covered = nav && nav.top <= 1 ? nav.bottom : 0;
+    const covered = bar && bar.top <= 1 ? bar.bottom : 0;
     const top = el.getBoundingClientRect().top;
     if (top < covered + 4) window.scrollBy({ top: top - covered - 8 });
   }
 
   // Browse mode: after a tap opened a row (and on a phone closed the one above
-  // it), keep the tapped row where the finger was, fully visible below the tabs.
+  // it), keep the tapped row where the finger was, fully visible below the bar.
   useEffect(() => {
-    if (lastOpened) revealBelowTabs(rowRefs.current.get(lastOpened));
+    if (lastOpened) revealBelowBar(rowRefs.current.get(lastOpened));
   }, [lastOpened]);
 
-  /** --twa-sticky-h on the root: the sticky strip (workout mode) or the sticky day tabs, measured live. */
+  /** --twa-sticky-h on the root: the sticky strip (workout mode) or the day bar, measured live; 0 on the list. */
   const syncStickyHeight = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
-    const el = stripRef.current ?? (days.length > 1 ? navRef.current : null);
+    const el = stripRef.current ?? barRef.current;
     root.style.setProperty("--twa-sticky-h", `${el ? Math.ceil(el.getBoundingClientRect().height) : 0}px`);
-  }, [days.length]);
+  }, []);
 
   const inWorkoutHere = here !== null;
   useLayoutEffect(() => {
     syncStickyHeight();
-    const el = stripRef.current ?? (days.length > 1 ? navRef.current : null);
+    const el = stripRef.current ?? barRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     // The strip grows while its Finish / Discard panel is open.
     const observer = new ResizeObserver(() => syncStickyHeight());
     observer.observe(el);
     return () => observer.disconnect();
-  }, [syncStickyHeight, inWorkoutHere, dayIndex, days.length]);
+  }, [syncStickyHeight, inWorkoutHere, dayIndex]);
+
+  // A screen change, once committed: a new day starts at the top with focus on
+  // its heading; the list comes back where it was, focus on the day's card.
+  // (Before the workout's scroll below, which wins in the same commit.)
+  useLayoutEffect(() => {
+    const nav = pendingNav.current;
+    if (!nav) return;
+    pendingNav.current = null;
+    if (nav.scroll === "top") scrollToTopOf(rootRef.current);
+    else if (nav.scroll === "list") {
+      const anchor = listAnchor.current;
+      restoreListAt(anchor ? cardRefs.current.get(anchor.index) : null, anchor?.top ?? null);
+    }
+    if (nav.focus === "heading") headingRef.current?.focus({ preventScroll: true });
+    else if (nav.focus !== null) cardRefs.current.get(nav.focus)?.focus({ preventScroll: true });
+  }, [dayIndex]);
 
   // Workout mode's scroll: in the SAME commit as the row change (iOS Safari has
   // no scroll anchoring, so closing the row above would move the page).
@@ -209,79 +305,157 @@ export default function ProgrammeView({
     }
   }, [workout.scroll, dayIndex, days, syncStickyHeight]);
 
-  function selectDay(index: number, reveal = true) {
-    if (index === dayIndex) return;
-    setDayIndex(index);
-    setOpenKeys(openKeysFor(days[index]));
+  // The bar's title: only while the day heading is out of view (under the bar or above the screen).
+  useEffect(() => {
+    const heading = headingRef.current;
+    if (!showBar || !heading || typeof IntersectionObserver === "undefined") return;
+    const barHeight = Math.ceil(barRef.current?.getBoundingClientRect().height ?? 0);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry) setTitleInBar(!entry.isIntersecting && entry.boundingClientRect.top < barHeight);
+      },
+      { rootMargin: `-${barHeight}px 0px 0px 0px` },
+    );
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, [showBar, dayIndex]);
+
+  // --- screens and the address -------------------------------------------------
+
+  /** The screen change itself: rows closed, the strip's panel and video closed, the bar's title reset. */
+  function show(next: number | null) {
+    setScreen(next);
+    setOpenKeys(openKeysFor(next === null ? undefined : days[next]));
     setLastOpened(null);
-    setPlayingKey(null);
+    setTitleInBar(false);
     workout.resetUi();
-    if (syncUrl) {
-      try {
-        const url = new URL(window.location.href);
-        const param = dayParamFor(index);
-        if (param) url.searchParams.set("day", param);
-        else url.searchParams.delete("day");
-        // `null` state lets Next's patched replaceState adopt the new URL (a
-        // later router.refresh, e.g. the language toggle, keeps ?day).
-        window.history.replaceState(null, "", url);
-      } catch {
-        /* the tab still changes */
-      }
-    }
-    // Tabs stuck at the top while far down the list: start the new day at its heading, right below the tabs.
-    if (reveal) revealBelowTabs(panelRef.current);
   }
 
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const next =
-      event.key === "ArrowRight" ? (index + 1) % days.length
-        : event.key === "ArrowLeft" ? (index - 1 + days.length) % days.length
-          : event.key === "Home" ? 0
-            : event.key === "End" ? days.length - 1
-              : null;
-    if (next === null) return;
-    event.preventDefault();
-    selectDay(next);
-    document.getElementById(`${id}-tab-${next}`)?.focus();
+  /** ?day=N for a day, no `day` for the list; the other query parameters stay. True when the address changed. */
+  function writeUrl(index: number | null, mode: "push" | "replace"): boolean {
+    if (!syncUrl) return false;
+    try {
+      const href = screenHref(window.location.href, index);
+      // `null` state lets Next's patched History API adopt the new URL
+      // (useSearchParams, and a later router.refresh such as the language toggle, keep it).
+      if (mode === "push") window.history.pushState(null, "", href);
+      else window.history.replaceState(null, "", href);
+      return true;
+    } catch {
+      return false; // the screen still changes
+    }
+  }
+
+  /** A card of the list: a new history entry, so the phone's back gesture returns to the list. */
+  function openFromList(index: number) {
+    const card = cardRefs.current.get(index);
+    listAnchor.current = { index, top: card ? card.getBoundingClientRect().top : 0 };
+    markNotesSeen();
+    if (writeUrl(index, "push")) {
+      pushed.current = true;
+      everPushed.current = true;
+    }
+    pendingNav.current = { scroll: "top", focus: "heading" };
+    show(index);
+  }
+
+  /** "Other days" and "Go back to it": the same history entry, so back still returns to the list. */
+  function switchDay(index: number, toTop = true) {
+    if (index === dayIndex) return;
+    writeUrl(index, "replace");
+    pendingNav.current = toTop ? { scroll: "top", focus: "heading" } : null;
+    show(index);
+  }
+
+  /** Show the list, focus on the card of the day just left. */
+  function toList() {
+    pushed.current = false;
+    pendingNav.current = { scroll: "list", focus: dayIndex };
+    show(null);
+  }
+
+  /** "‹ All days" (the bar, the strip): back to the list entry this view pushed, else this entry becomes the list. */
+  function allDays() {
+    if (syncUrl && pushed.current) {
+      window.history.back(); // the popstate listener shows the list
+      return;
+    }
+    writeUrl(null, "replace");
+    toList();
   }
 
   /**
-   * Browse mode: open a row; `play` (its thumbnail was tapped) also starts its
-   * video. On a phone the previously open row closes, which unmounts (stops)
-   * its video; any row that stays open but is no longer the playing one falls
-   * back to its facade, so only one video ever plays.
+   * The address says which screen: back / forward between the list and a day
+   * (`moved`), and once on mount, when the page came back from the router's
+   * cache rendered for another address (back to this page from another one).
    */
-  function openRow(key: string, play: boolean) {
+  const followAddress = useEffectEvent((moved: boolean) => {
+    let asked: number | null;
+    try {
+      asked = dayIndexOrList(new URL(window.location.href).searchParams.get("day"), days.length);
+    } catch {
+      return;
+    }
+    if (asked === dayIndex) return;
+    if (!moved) {
+      show(asked); // the browser keeps its own scroll position for this entry
+      return;
+    }
+    if (asked === null) {
+      toList();
+      return;
+    }
+    if (dayIndex === null) markNotesSeen(); // forward again from the list
+    pushed.current = everPushed.current;
+    pendingNav.current = { scroll: "top", focus: "heading" };
+    show(asked);
+  });
+  useEffect(() => {
+    if (!multi || !syncUrl) return;
+    // The address bar is the external system here; nothing changes when it matches the server render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    followAddress(false);
+    const listener = () => followAddress(true);
+    window.addEventListener("popstate", listener);
+    return () => window.removeEventListener("popstate", listener);
+  }, [multi, syncUrl]);
+
+  // --- the day's rows and workout ----------------------------------------------
+
+  /**
+   * Browse mode: open a row (its name area or its thumbnail); its player mounts
+   * at once (components/youtube-embed decides which one plays). On a phone the
+   * previously open row closes, which unmounts its video.
+   */
+  function openRow(key: string) {
     const keys = isPhone() ? [key] : openKeys.includes(key) ? openKeys : [...openKeys, key];
     setOpenKeys(keys);
-    setPlayingKey((current) => (play ? key : current && keys.includes(current) ? current : null));
     setLastOpened(key);
   }
 
-  /** Browse mode, the name area: open (without playing) or close the row; closing stops its video. */
+  /** Browse mode, the name area: open or close the row; closing unmounts its video. */
   function toggle(key: string) {
     if (!openKeys.includes(key)) {
-      openRow(key, false);
+      openRow(key);
       return;
     }
     setOpenKeys((keys) => keys.filter((k) => k !== key));
-    setPlayingKey((current) => (current === key ? null : current));
     setLastOpened(null);
   }
 
   /** Start workout (and "Start this day again"): the wake lock is asked first, inside the tap. Browse rows close, their video stops. */
   function startWorkout() {
+    if (dayIndex === null) return;
     workout.start(dayIndex);
     setOpenKeys([]);
-    setPlayingKey(null);
     setLastOpened(null);
   }
 
   /** "Go back to it": the running day, its open row (or the current one), scrolled to. */
   function goBackToRun() {
     if (!elsewhere) return;
-    selectDay(elsewhere.dayIndex, false);
+    switchDay(elsewhere.dayIndex, false);
     workout.jump();
   }
 
@@ -291,9 +465,26 @@ export default function ProgrammeView({
     else rowRefs.current.delete(key);
   }
 
+  /** The list's cards by day index (the list's scroll anchor, focus on the way back). */
+  function registerCard(index: number, el: HTMLButtonElement | null) {
+    if (el) cardRefs.current.set(index, el);
+    else cardRefs.current.delete(index);
+  }
+
+  /** A day card's status line: the running day's progress wins over its last log entry. */
+  function cardStatus(index: number) {
+    const run = workout.run && workout.run.dayIndex === index ? workout.run : null;
+    return dayCardStatus({
+      ready: workout.ready,
+      running: run !== null,
+      fraction: run ? progressFraction(run.session, workout.asks[index] ?? []) : 0,
+      last: workout.ready ? workout.lastFor(index) : null,
+    });
+  }
+
   const single = day ? day.exercises.length === 1 : false;
-  const done = workout.doneFor(dayIndex);
-  const last = workout.ready ? workout.lastFor(dayIndex) : null;
+  const done = dayIndex === null ? null : workout.doneFor(dayIndex);
+  const last = workout.ready && dayIndex !== null ? workout.lastFor(dayIndex) : null;
   const lastText = last ? lastDoneText(lang, last, workout.now) : null;
 
   let status: ReactNode = null;
@@ -320,52 +511,59 @@ export default function ProgrammeView({
     }
   }
 
+  /** With the page's header hidden on a day screen, the day heading is the screen's h1. */
+  const DayHeading = header != null && multi ? "h1" : "h2";
+
   return (
-    <div ref={rootRef} className="min-w-0" data-twa-programme>
-      {!isRichTextEmpty(notes) && <Notes notes={notes} lang={lang} />}
+    <div ref={rootRef} className="min-w-0" data-twa-programme data-twa-screen={listScreen ? "list" : "day"}>
+      {!(multi && dayIndex !== null) && (
+        <>
+          {header}
+          {hasNotes && <ProgrammeNotes notes={notes} lang={lang} foldable={notesFoldable} />}
+          {beforeDays}
+        </>
+      )}
 
-      {beforeDays}
-
-      {!day ? (
+      {listScreen ? (
+        <section aria-labelledby={`${id}-days`} className="mt-7 min-w-0" data-twa-day-list>
+          <h2
+            id={`${id}-days`}
+            className="font-display text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-foreground"
+          >
+            {t(lang, "view.whichDay")}
+          </h2>
+          {/* Alişan's order. */}
+          <ul className="mt-3 flex flex-col gap-2.5">
+            {days.map((d, index) => (
+              <li key={index}>
+                <DayCard
+                  lang={lang}
+                  index={index}
+                  title={d.title}
+                  status={cardStatus(index)}
+                  now={workout.now}
+                  onOpen={() => openFromList(index)}
+                  cardRef={(el) => registerCard(index, el)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : !day || dayIndex === null ? (
         <p className="mt-8 rounded-2xl border border-dashed border-border bg-surface/40 px-5 py-10 text-center text-sm text-subtle-foreground">
           {t(lang, "prog.noExercises")}
         </p>
       ) : (
         <>
-          {days.length > 1 && (
-            <nav
-              ref={navRef}
-              aria-label={t(lang, "prog.days")}
-              // Fully opaque: nothing of the row scrolling underneath may show through.
-              // Workout mode: the strip below is the one sticky bar.
-              className={`${here ? "" : "sticky top-0 z-20"} mt-6 border-b border-border bg-background py-2.5 ${gutters.navBleed}`}
-            >
-              <div
-                role="tablist"
-                aria-label={t(lang, "prog.days")}
-                className="flex min-w-0 gap-1 overflow-x-auto rounded-xl bg-pill p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              >
-                {days.map((d, index) => (
-                  <button
-                    key={index}
-                    id={`${id}-tab-${index}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={index === dayIndex}
-                    aria-controls={`${id}-panel`}
-                    tabIndex={index === dayIndex ? 0 : -1}
-                    onClick={() => selectDay(index)}
-                    onKeyDown={(event) => onTabKeyDown(event, index)}
-                    className={`min-h-11 max-w-64 flex-none truncate rounded-lg px-3.5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                      index === dayIndex ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                    title={d.title}
-                  >
-                    {d.title}
-                  </button>
-                ))}
-              </div>
-            </nav>
+          {showBar && (
+            <DayBar
+              lang={lang}
+              title={day.title}
+              showTitle={titleInBar}
+              onAllDays={allDays}
+              barRef={barRef}
+              className={gutters.barBleed}
+            />
           )}
 
           {here && (
@@ -379,23 +577,33 @@ export default function ProgrammeView({
               onJump={workout.jump}
               onFinish={workout.askFinish}
               onPanel={workout.setPanel}
-              onFinishSave={() => workout.act({ type: "finish" })}
+              markCount={unfinishedRequired(here.session, workout.asks[dayIndex] ?? []).length}
+              onFinishSave={(markRest) => workout.finishSave(markRest)}
               onDiscard={workout.discard}
-              edgeClassName={`${days.length > 1 ? "" : "mt-6"} ${gutters.stripEdge}`}
+              onAllDays={multi ? allDays : undefined}
+              edgeClassName={`${multi ? "" : "mt-6"} ${gutters.stripEdge}`}
               padClassName={gutters.stripPad}
             />
           )}
 
           <section
             ref={panelRef}
-            id={`${id}-panel`}
-            role={days.length > 1 ? "tabpanel" : undefined}
-            aria-labelledby={days.length > 1 ? `${id}-tab-${dayIndex}` : undefined}
-            className={`mt-5 min-w-0 ${SCROLL_MARGIN}`}
+            aria-labelledby={`${id}-day`}
+            className={`${here ? "" : "mt-5"} min-w-0 ${SCROLL_MARGIN}`}
           >
-            <h2 className="break-words font-display text-2xl font-extrabold leading-[1.1] text-foreground [overflow-wrap:anywhere]">
+            {/* Workout mode: the strip names the day; the heading stays for screen readers. */}
+            <DayHeading
+              ref={headingRef}
+              id={`${id}-day`}
+              tabIndex={-1}
+              className={
+                here
+                  ? "sr-only"
+                  : "break-words font-display text-2xl font-extrabold leading-[1.1] text-foreground outline-none [overflow-wrap:anywhere]"
+              }
+            >
               {day.title}
-            </h2>
+            </DayHeading>
 
             {/* "Training now?", "A workout is running on …", "<Day> done", "Last done …". */}
             {status && <div className="mt-3.5 flex flex-col gap-3">{status}</div>}
@@ -424,24 +632,22 @@ export default function ProgrammeView({
                   exercise={day.exercises[0]}
                   ask={workout.asks[dayIndex]?.[0]}
                   open={openKeys.includes(day.exercises[0].key)}
-                  playing={playingKey === day.exercises[0].key && openKeys.includes(day.exercises[0].key)}
                   doneToday={workout.doneToday(dayIndex)}
                   onToggle={() => toggle(day.exercises[0].key)}
-                  onPlay={() => openRow(day.exercises[0].key, true)}
+                  onPlay={() => openRow(day.exercises[0].key)}
                   onMark={() => workout.toggleDoneToday(dayIndex)}
                   rowRef={(el) => registerRow(day.exercises[0].key, el)}
                   gutter={gutters.row}
                 />
               ) : (
                 day.exercises.map((exercise, index) => (
-                  <Row
+                  <BrowseRow
                     key={exercise.key}
                     exercise={exercise}
                     first={index === 0}
                     open={openKeys.includes(exercise.key)}
-                    playing={playingKey === exercise.key && openKeys.includes(exercise.key)}
                     onToggle={() => toggle(exercise.key)}
-                    onPlay={() => openRow(exercise.key, true)}
+                    onPlay={() => openRow(exercise.key)}
                     rowRef={(el) => registerRow(exercise.key, el)}
                     gutter={gutters.row}
                     lang={lang}
@@ -450,323 +656,36 @@ export default function ProgrammeView({
               )}
             </ol>
           </section>
+
+          {multi && (
+            <section aria-labelledby={`${id}-other`} className="mt-10 min-w-0" data-twa-other-days>
+              <h2
+                id={`${id}-other`}
+                className="font-display text-xl font-extrabold leading-tight tracking-[-0.01em] text-foreground"
+              >
+                {t(lang, "view.otherDays")}
+              </h2>
+              <ul className="mt-3 flex flex-col gap-2.5">
+                {days.map((d, index) =>
+                  index === dayIndex ? null : (
+                    <li key={index}>
+                      <DayCard
+                        lang={lang}
+                        index={index}
+                        title={d.title}
+                        status={cardStatus(index)}
+                        now={workout.now}
+                        compact
+                        onOpen={() => switchDay(index)}
+                      />
+                    </li>
+                  ),
+                )}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </div>
-  );
-}
-
-function Notes({ notes, lang }: { notes: string | null; lang: Lang }) {
-  const long = useMemo(() => richTextToPlain(notes).length > NOTES_FOLD_CHARS, [notes]);
-  const [expanded, setExpanded] = useState(false);
-  const bodyId = useId();
-  const folded = long && !expanded;
-  return (
-    <section className="mt-5 min-w-0 rounded-2xl bg-brand-tint p-4 sm:p-5" data-twa-notes>
-      <p className="text-sm font-bold text-brand">{t(lang, "prog.notesFrom")}</p>
-      <div
-        id={bodyId}
-        className={`relative mt-1.5 ${folded ? "max-h-[7.4rem] overflow-hidden" : ""}`}
-      >
-        <RichText value={notes} size="base" className="text-foreground" />
-        {folded && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-brand-tint to-transparent"
-          />
-        )}
-      </div>
-      {long && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={bodyId}
-          onClick={() => setExpanded((v) => !v)}
-          className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand"
-        >
-          {expanded ? t(lang, "view.showLess") : t(lang, "view.readMore")}
-        </button>
-      )}
-    </section>
-  );
-}
-
-/** Browse mode: a row as today (video facade + the full coaching text when open). */
-function Row({
-  exercise,
-  first,
-  open,
-  playing,
-  onToggle,
-  onPlay,
-  rowRef,
-  gutter,
-  lang,
-}: {
-  exercise: ViewExercise;
-  first: boolean;
-  open: boolean;
-  /** Open AND its thumbnail was tapped: the panel's player starts (muted) right away. */
-  playing: boolean;
-  /** The name area: open / close without playing. */
-  onToggle: () => void;
-  /** The thumbnail: open the row and play its video. */
-  onPlay: () => void;
-  rowRef: (el: HTMLLIElement | null) => void;
-  gutter: RowGutter;
-  lang: Lang;
-}) {
-  const content = useMemo(() => coachingContent(exercise.instructions), [exercise.instructions]);
-  const videoId = exercise.videoId;
-  const expandable = Boolean(videoId) || Boolean(exercise.externalUrl) || content.sections.length > 0;
-
-  return (
-    <RowShell
-      rowRef={rowRef}
-      first={first}
-      gutter={gutter}
-      expandable={expandable}
-      open={open}
-      onToggle={onToggle}
-      thumb={
-        <ExerciseThumb videoId={videoId} onPlay={onPlay} playLabel={t(lang, "prog.playVideo", { name: exercise.name })} />
-      }
-      head={<RowHeadText lang={lang} name={exercise.name} dose={doseLine(lang, exercise.dose)} optional={content.optional} />}
-    >
-      <div className={`space-y-3 pb-4 ${gutter.pad}`} data-twa-panel>
-        {videoId && (
-          <div className="space-y-1.5">
-            <RowVideo
-              // A thumbnail tap remounts the player straight into playing,
-              // and back to its facade when another row's video starts.
-              key={`${videoId}-${playing ? "play" : "facade"}`}
-              lang={lang}
-              exercise={exercise}
-              videoId={videoId}
-              autoplay={playing}
-              gutter={gutter}
-            />
-            <p className="text-xs text-muted-foreground">{t(lang, "view.playsInline")}</p>
-          </div>
-        )}
-        {exercise.externalUrl && (
-          <a
-            href={exercise.externalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            {t(lang, "prog.watchDemo")} <span aria-hidden>↗</span>
-          </a>
-        )}
-        <CoachingView content={content} lang={lang} />
-      </div>
-    </RowShell>
-  );
-}
-
-/** A day with one exercise: no workout mode; the row starts open with one "Mark as done today". */
-function SingleRow({
-  lang,
-  exercise,
-  ask,
-  open,
-  playing,
-  doneToday,
-  onToggle,
-  onPlay,
-  onMark,
-  rowRef,
-  gutter,
-}: {
-  lang: Lang;
-  exercise: ViewExercise;
-  ask: ExerciseAsk | undefined;
-  open: boolean;
-  playing: boolean;
-  doneToday: boolean;
-  onToggle: () => void;
-  onPlay: () => void;
-  onMark: () => void;
-  rowRef: (el: HTMLLIElement | null) => void;
-  gutter: RowGutter;
-}) {
-  if (!ask) return null;
-  return (
-    <RowShell
-      rowRef={rowRef}
-      first
-      gutter={gutter}
-      expandable
-      open={open}
-      onToggle={onToggle}
-      thumb={
-        <ExerciseThumb
-          videoId={exercise.videoId}
-          complete={doneToday}
-          onPlay={onPlay}
-          playLabel={t(lang, "prog.playVideo", { name: exercise.name })}
-        />
-      }
-      head={
-        <RowHeadText
-          lang={lang}
-          name={exercise.name}
-          dose={doseLine(lang, exercise.dose)}
-          optional={ask.optional}
-          complete={doneToday}
-        />
-      }
-    >
-      <WorkoutRowBody
-        lang={lang}
-        exercise={exercise}
-        ask={ask}
-        gutter={gutter}
-        playing={playing}
-        ticks={<TickButtons lang={lang} ask={ask} count={doneToday ? 1 : 0} oneExerciseDay onTick={onMark} />}
-      />
-    </RowShell>
-  );
-}
-
-/** Workout mode: the running day's rows (ticks, ring timer, Up next card, skipped optional rows). */
-function WorkoutRows({
-  lang,
-  day,
-  dayIndex,
-  run,
-  workout,
-  gutter,
-  registerRow,
-}: {
-  lang: Lang;
-  day: ViewDay;
-  dayIndex: number;
-  run: WorkoutRun;
-  workout: ProgrammeWorkout;
-  gutter: RowGutter;
-  registerRow: (key: string, el: HTMLLIElement | null) => void;
-}) {
-  const s = run.session;
-  const asks = workout.asks[dayIndex] ?? [];
-  const now = Math.max(workout.now, s.startedAt);
-  const card = upNextView(s, asks);
-
-  return (
-    <>
-      {day.exercises.map((exercise, i) => {
-        const ask = asks[i];
-        if (!ask) return null;
-        const first = i === 0;
-        if (s.hidden[i]) {
-          return (
-            <SkippedRow
-              key={exercise.key}
-              lang={lang}
-              name={exercise.name}
-              first={first}
-              gutter={gutter}
-              onUndo={() => workout.act({ type: "unhide", position: i })}
-            />
-          );
-        }
-        const count = s.ticks[i] ?? 0;
-        const complete = isComplete(s, asks, i);
-        const open = s.open === i;
-        const timer = ask.kind === "time" ? timerState(s, asks, i, now) : null;
-        const myCard = open && card && card.from === i ? card : null;
-        const target = myCard && myCard.target !== null ? (day.exercises[myCard.target] ?? null) : null;
-        const leftover = myCard && myCard.leftover !== null ? (day.exercises[myCard.leftover] ?? null) : null;
-        const held = s.upNext?.held ?? true;
-        return (
-          <RowShell
-            key={exercise.key}
-            rowRef={(el) => registerRow(exercise.key, el)}
-            first={first}
-            tinted={Boolean(myCard) || timer?.phase === "extra"}
-            gutter={gutter}
-            expandable
-            open={open}
-            onToggle={() => workout.toggle(i)}
-            thumb={
-              <ExerciseThumb
-                videoId={exercise.videoId}
-                complete={complete}
-                onPlay={() => workout.play(i)}
-                playLabel={t(lang, "prog.playVideo", { name: exercise.name })}
-              />
-            }
-            head={
-              <RowHeadText
-                lang={lang}
-                name={exercise.name}
-                dose={doseLine(lang, exercise.dose)}
-                optional={ask.optional}
-                complete={complete}
-                partial={!open && count > 0 && !complete ? t(lang, "wo.partial", { n: count, total: ask.units }) : null}
-              />
-            }
-          >
-            <WorkoutRowBody
-              lang={lang}
-              exercise={exercise}
-              ask={ask}
-              gutter={gutter}
-              playing={workout.playing === i}
-              ring={
-                timer && (
-                  <RingTimer
-                    lang={lang}
-                    ask={ask}
-                    state={timer}
-                    unit={timedUnit(s, asks, i)}
-                    ticks={count}
-                    onPress={() => workout.ring(i)}
-                  />
-                )
-              }
-              ticks={<TickButtons lang={lang} ask={ask} count={count} onTick={(box) => workout.tick(i, box)} />}
-              skip={
-                ask.optional && !complete && !myCard ? (
-                  <button
-                    type="button"
-                    onClick={() => workout.act({ type: "skipOptional", position: i })}
-                    className="-mt-1.5 inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                  >
-                    {t(lang, "wo.skipToday")}
-                  </button>
-                ) : null
-              }
-              card={
-                myCard && (
-                  <UpNextCard
-                    lang={lang}
-                    kind={myCard.kind}
-                    target={target}
-                    leftoverName={leftover?.name ?? null}
-                    fraction={workout.reducedMotion ? 0 : upNextFraction(s, asks, now)}
-                    counting={myCard.counts && !held && !workout.reducedMotion}
-                    held={held}
-                    onHold={workout.hold}
-                    onNext={workout.next}
-                    onFinish={() => workout.act({ type: "finish" })}
-                    onSkipOptional={() => {
-                      if (myCard.target !== null) workout.act({ type: "skipOptional", position: myCard.target });
-                    }}
-                    onDoIt={() => {
-                      if (myCard.target !== null) workout.act({ type: "acceptOptional", position: myCard.target });
-                    }}
-                    onGoBack={() => {
-                      if (myCard.leftover !== null) workout.act({ type: "open", position: myCard.leftover });
-                    }}
-                  />
-                )
-              }
-            />
-          </RowShell>
-        );
-      })}
-    </>
   );
 }

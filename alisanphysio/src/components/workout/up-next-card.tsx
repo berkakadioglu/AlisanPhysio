@@ -8,11 +8,22 @@
  * - last-done: "Last one done. Nice work." Not yet + Finish and save (fills).
  * - leftover: "That was the last one in the list.", "Go back to <name>" and
  *   Finish and save (no fill).
- * Any pointerdown outside the card, a wheel, a touchmove or a scroll key holds
- * it: the countdown stops for good, Not yet goes, the main button stays
- * unfilled. Never a 'scroll' listener (our own scrollIntoView fires those).
- * With reduced motion nothing fills and nothing moves by itself. The fill is
- * a layer under the label: the label reads even if the animation fails.
+ *
+ * The countdown runs only while the card is at least half on screen (below
+ * the sticky strip) and the page is visible; otherwise it pauses and later
+ * resumes where it was (onPause / onResume). Scrolling or touching the page
+ * never stops it: no document-wide pointer, wheel, touch or key listeners.
+ * It stops for good on Not yet (and How to do it, the Finish panel, another
+ * row, an untick: the hook's business). With reduced motion nothing fills and
+ * nothing moves by itself.
+ *
+ * The fill: a layer over the whole button with its own copy of the label,
+ * clipped to the filled width (clip-path), so the label reads in the button's
+ * text colour over the unfilled part and in the fill's text colour over the
+ * filled part (tests/workout-contrast.test.cjs checks FILL against the
+ * tokens: >= 3:1 against the button, >= 4.5:1 for both labels, light and
+ * dark). The first label is the real one; the copy is aria-hidden. Without
+ * clip-path the layer covers the whole button and its label still reads.
  */
 import { useEffect, useRef } from "react";
 import { t, type Lang } from "@/lib/i18n";
@@ -21,12 +32,33 @@ import type { UpNextKind } from "@/lib/workout";
 import ExerciseThumb from "./thumb";
 import { doseLine } from "./workout-text";
 
-const SCROLL_KEYS = new Set([" ", "Spacebar", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End"]);
+/** "At least half on screen". */
+const HALF = 0.5;
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const OUTLINE_BUTTON = `min-h-[54px] rounded-[14px] border border-border px-4 text-[15px] font-semibold text-foreground ${FOCUS}`;
 const SOLID_BUTTON = `relative min-h-[54px] flex-1 overflow-hidden rounded-[14px] bg-brand-solid px-4 text-[17px] font-bold text-brand-solid-fg ${FOCUS}`;
+/** Not yet: tinted, clearly not the main button. */
+const NOT_YET_BUTTON = `min-h-[54px] flex-none rounded-[14px] bg-brand-tint px-4 text-[15px] font-semibold text-brand ${FOCUS}`;
+/** The filled part of the main button and its label (tokens only; the contrast test reads them from this line). */
+const FILL = "bg-[var(--brand-solid-fill)] text-[var(--brand-solid-fill-fg)]";
 const LINK = `inline-flex min-h-11 items-center self-start text-sm font-semibold text-foreground underline underline-offset-[3px] ${FOCUS}`;
+
+/** `clip-path: inset(...)` that keeps the left `fraction` (0..1) of the layer. */
+function fillClip(fraction: number): string {
+  const rest = Math.round((1 - Math.min(1, Math.max(0, fraction))) * 1000) / 10;
+  return `inset(0 ${rest}% 0 0)`;
+}
+
+/** The sticky strip's height on the page (--twa-sticky-h, set by the programme view), in px. */
+function stickyHeight(el: Element): number {
+  try {
+    const value = parseFloat(getComputedStyle(el).getPropertyValue("--twa-sticky-h"));
+    return Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export default function UpNextCard({
   lang,
@@ -35,8 +67,9 @@ export default function UpNextCard({
   leftoverName,
   fraction,
   counting,
-  held,
-  onHold,
+  onNotYet,
+  onPause,
+  onResume,
   onNext,
   onFinish,
   onSkipOptional,
@@ -51,10 +84,14 @@ export default function UpNextCard({
   leftoverName: string | null;
   /** How far the main button is filled, 0..1. */
   fraction: number;
-  /** The countdown runs (not held, a counting kind, no reduced motion): listen for interactions. */
+  /**
+   * The countdown counts (a counting kind, not held, no reduced motion), running
+   * or paused: Not yet shows, and the card watches whether it is on screen.
+   */
   counting: boolean;
-  held: boolean;
-  onHold: (kind: "pointer" | "other") => void;
+  onNotYet: () => void;
+  onPause: () => void;
+  onResume: () => void;
   onNext: () => void;
   onFinish: () => void;
   onSkipOptional: () => void;
@@ -63,34 +100,44 @@ export default function UpNextCard({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // Pause while less than half on screen or the page is hidden; resume when both are back.
   useEffect(() => {
-    if (!counting) return;
-    const onPointer = (event: PointerEvent) => {
-      const card = ref.current;
-      if (card && event.target instanceof Node && card.contains(event.target)) return;
-      onHold("pointer");
+    const card = ref.current;
+    if (!counting || !card) return;
+    let onScreen = true;
+    const sync = () => {
+      if (onScreen && document.visibilityState !== "hidden") onResume();
+      else onPause();
     };
-    const onMove = () => onHold("other");
-    const onKey = (event: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key)) onHold("other");
-    };
-    const passive: AddEventListenerOptions = { capture: true, passive: true };
-    document.addEventListener("pointerdown", onPointer, true);
-    document.addEventListener("wheel", onMove, passive);
-    document.addEventListener("touchmove", onMove, passive);
-    document.addEventListener("keydown", onKey, true);
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver === "function") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          // A hair of tolerance: the ratio reported at the crossing can round just below it.
+          onScreen = entry.isIntersecting && entry.intersectionRatio >= HALF - 0.001;
+          sync();
+        },
+        // The sticky strip covers the top of the screen.
+        { threshold: HALF, rootMargin: `-${stickyHeight(card)}px 0px 0px 0px` },
+      );
+      observer.observe(card);
+    } else {
+      sync();
+    }
+    document.addEventListener("visibilitychange", sync);
     return () => {
-      document.removeEventListener("pointerdown", onPointer, true);
-      document.removeEventListener("wheel", onMove, passive);
-      document.removeEventListener("touchmove", onMove, passive);
-      document.removeEventListener("keydown", onKey, true);
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      // The card goes (another day's tab, say) while it still counts: keep its time.
+      onPause();
     };
-  }, [counting, onHold]);
+  }, [counting, onPause, onResume]);
 
   const showTarget = (kind === "next" || kind === "optional-next") && target;
-  // Not yet: only while a counting card still counts.
-  const canHold = (kind === "next" || kind === "last-done") && !held && counting;
   const fills = kind === "next" || kind === "last-done";
+  const mainLabel = t(lang, kind === "next" ? "wo.up.go" : "wo.finishSave");
 
   return (
     <div
@@ -142,20 +189,23 @@ export default function UpNextCard({
 
       {kind !== "optional-next" && (
         <div className="flex gap-2">
-          {canHold && (
-            <button type="button" onClick={() => onHold("other")} className={`${OUTLINE_BUTTON} flex-none`}>
+          {fills && counting && (
+            <button type="button" onClick={onNotYet} className={NOT_YET_BUTTON} data-twa-notyet>
               {t(lang, "wo.up.notYet")}
             </button>
           )}
           <button type="button" onClick={kind === "next" ? onNext : onFinish} className={SOLID_BUTTON}>
+            <span>{mainLabel}</span>
             {fills && (
               <span
                 aria-hidden
-                className="absolute inset-y-0 left-0 bg-[var(--brand-solid-fill)] motion-safe:transition-[width] motion-safe:duration-[250ms] motion-safe:ease-linear"
-                style={{ width: `${Math.round(Math.min(1, Math.max(0, fraction)) * 1000) / 10}%` }}
-              />
+                className={`absolute inset-0 flex select-none items-center justify-center px-4 text-center ${FILL} motion-safe:transition-[clip-path] motion-safe:duration-[250ms] motion-safe:ease-linear`}
+                style={{ clipPath: fillClip(fraction), WebkitClipPath: fillClip(fraction) }}
+                data-twa-fill
+              >
+                {mainLabel}
+              </span>
             )}
-            <span className="relative">{t(lang, kind === "next" ? "wo.up.go" : "wo.finishSave")}</span>
           </button>
         </div>
       )}

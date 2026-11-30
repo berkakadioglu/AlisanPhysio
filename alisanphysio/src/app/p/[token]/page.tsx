@@ -4,7 +4,8 @@ import { BRAND_NAME } from "@/lib/constants";
 import { formatMonth, t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { titleIsMonth } from "@/lib/program-detail";
-import { dayIndexFromParam, sharedPageTitle } from "@/lib/share-link";
+import { dayIndexOrList } from "@/lib/day-list";
+import { sharedPageTitle } from "@/lib/share-link";
 import { loadSharedProgram } from "@/lib/shared-program-server";
 import { workoutScopeForToken } from "@/lib/workout-scope";
 import ProgrammeView from "@/components/programme-view/programme-view";
@@ -59,25 +60,28 @@ export default async function SharedProgrammePage({ params, searchParams }: Prop
     <div className="min-h-screen w-full bg-background">
       <SharedHeader />
       <main id="main-content" className="mx-auto max-w-2xl px-5 pb-10 sm:px-8">
-        <section className="pt-6">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand">{t(lang, "view.eyebrow")}</p>
-          <h1 className="mt-1.5 break-words font-display text-[34px] font-extrabold leading-[1.05] tracking-tight text-foreground [overflow-wrap:anywhere]">
-            {heading}
-          </h1>
-          {(subtitle || program.firstName) && (
-            <p className="mt-2 text-[15px] text-muted-foreground">
-              {[subtitle, program.firstName ? t(lang, "view.for", { name: program.firstName }) : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          )}
-        </section>
-
         <ProgrammeView
           lang={lang}
           notes={program.notes}
           days={program.days}
-          initialDay={dayIndexFromParam(query.day, program.days.length)}
+          // No ?day (or a day that isn't there): the day list.
+          initialDay={dayIndexOrList(query.day, program.days.length)}
+          // Shown with the day list; a day screen starts with its bar instead.
+          header={
+            <section key="header" className="pt-6">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand">{t(lang, "view.eyebrow")}</p>
+              <h1 className="mt-1.5 break-words font-display text-[34px] font-extrabold leading-[1.05] tracking-tight text-foreground [overflow-wrap:anywhere]">
+                {heading}
+              </h1>
+              {(subtitle || program.firstName) && (
+                <p className="mt-2 text-[15px] text-muted-foreground">
+                  {[subtitle, program.firstName ? t(lang, "view.for", { name: program.firstName }) : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
+            </section>
+          }
           bleed
           workoutScope={workoutScopeForToken(token)}
         />

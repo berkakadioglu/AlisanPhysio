@@ -5,12 +5,14 @@
  * (thumbnail + head button + the open body), its head text, the open body in
  * workout mode and on a day with one exercise, and the "Skipped today" line.
  *
- * The open body, top to bottom: the video when its thumbnail was tapped (full
- * screen width on phones, rounded from sm up), Watch demo, "Hold 3-5 sec on
+ * The open body, top to bottom: the video, mounted as soon as the row opens
+ * (full screen width on phones, rounded from sm up), Watch demo, "Hold 3-5 sec on
  * every rep" or "At your own pace.", the ring timer, the tick buttons, "Skip
  * today", the Up next card, Tempo, the Goal (muted), How to do it (collapsed)
- * and Does it hurt?. No poster: the head's thumbnail plays the video. No
- * height animation (the scroll after a row change must land in one commit).
+ * and Does it hurt?. The open row's head drops its thumbnail (the video is
+ * right below it). No height animation (the scroll after a row change must
+ * land in one commit). In workout mode a collapsed row ends in the quick tick
+ * circle (./quick-tick) where the chevron would be.
  */
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
@@ -18,10 +20,10 @@ import { t, type Lang } from "@/lib/i18n";
 import type { ViewExercise } from "@/lib/programme-view";
 import { workoutCoaching, type ExerciseAsk } from "@/lib/workout";
 import { RichBlocks } from "@/components/rich-text";
-import YouTubeEmbed from "@/components/youtube-embed";
 import CoachingView from "@/components/programme-view/coaching-view";
 import HurtPanel from "./hurt-panel";
 import { holdLine } from "./workout-text";
+import { RowVideo } from "./row-video";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
@@ -35,52 +37,6 @@ export interface RowGutter {
   pad: string;
   /** Negative margins that take a video back to the list's edges on phones. */
   bleed: string;
-  /** The player's control row gutter while the video bleeds. */
-  controls: string;
-}
-
-/** The muted-loop player's translated texts. */
-export function playerLabels(lang: Lang) {
-  return {
-    soundOn: t(lang, "wo.soundOn"),
-    mute: t(lang, "wo.mute"),
-    play: t(lang, "wo.player.play"),
-    pause: t(lang, "wo.player.pause"),
-    playingMuted: t(lang, "wo.player.muted"),
-    playingSound: t(lang, "wo.player.sound"),
-    paused: t(lang, "wo.player.paused"),
-  };
-}
-
-/** The open row's video: edge to edge on phones (16:9, flush), rounded and at most max-w-xl from sm up. */
-export function RowVideo({
-  lang,
-  exercise,
-  videoId,
-  autoplay,
-  gutter,
-}: {
-  lang: Lang;
-  exercise: ViewExercise;
-  videoId: string;
-  autoplay: boolean;
-  gutter: RowGutter;
-}) {
-  return (
-    <div className={`${gutter.bleed} sm:max-w-xl`}>
-      <YouTubeEmbed
-        id={videoId}
-        title={exercise.name}
-        playLabel={t(lang, "prog.playVideo", { name: exercise.name })}
-        mode="muted-loop"
-        labels={playerLabels(lang)}
-        autoplay={autoplay}
-        flush
-        className="sm:rounded-xl"
-        controlsClassName={gutter.controls}
-      />
-    </div>
-  );
 }
 
 export function RowHeadText({
@@ -130,7 +86,11 @@ export function RowHeadText({
   );
 }
 
-/** The li: thumbnail + head (a toggle button when the row can open) + the body while open. */
+/**
+ * The li: thumbnail + head (a toggle button when the row can open) + the body
+ * while open. `trailing` (workout mode's quick tick circle on a collapsed row)
+ * takes the chevron's place as a SIBLING of the head button, never inside it.
+ */
 export function RowShell({
   rowRef,
   first,
@@ -141,6 +101,7 @@ export function RowShell({
   expandable,
   open,
   onToggle,
+  trailing,
   children,
 }: {
   rowRef: (el: HTMLLIElement | null) => void;
@@ -153,6 +114,8 @@ export function RowShell({
   expandable: boolean;
   open: boolean;
   onToggle: () => void;
+  /** Replaces the chevron (a button of its own, after the head button). */
+  trailing?: ReactNode;
   children?: ReactNode;
 }) {
   const panelId = useId();
@@ -165,7 +128,8 @@ export function RowShell({
       data-twa-row
     >
       <div className={`flex min-w-0 items-center gap-3 py-2.5 ${gutter.pad}`}>
-        {thumb}
+        {/* Open: no thumbnail, the video is right below the head. */}
+        {expandable && open ? null : thumb}
         {expandable ? (
           <button
             type="button"
@@ -175,14 +139,17 @@ export function RowShell({
             className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 self-stretch rounded-lg text-left ${FOCUS}`}
           >
             {head}
-            <ChevronDown
-              aria-hidden
-              className={`h-4 w-4 flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-            />
+            {!trailing && (
+              <ChevronDown
+                aria-hidden
+                className={`h-4 w-4 flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+              />
+            )}
           </button>
         ) : (
           <div className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 self-stretch">{head}</div>
         )}
+        {trailing}
       </div>
       {expandable && (
         <div id={panelId} hidden={!open}>
@@ -226,7 +193,16 @@ export function SkippedRow({
   );
 }
 
-function HowTo({ lang, content }: { lang: Lang; content: ReturnType<typeof workoutCoaching>["howTo"] }) {
+function HowTo({
+  lang,
+  content,
+  onOpen,
+}: {
+  lang: Lang;
+  content: ReturnType<typeof workoutCoaching>["howTo"];
+  /** Workout mode: expanding it stops the Up next countdown for good. */
+  onOpen?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   if (content.sections.length === 0) return null;
@@ -236,7 +212,10 @@ function HowTo({ lang, content }: { lang: Lang; content: ReturnType<typeof worko
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
         className={`flex min-h-[46px] w-full items-center justify-between gap-2 text-left text-[15px] font-bold text-foreground ${FOCUS}`}
       >
         {t(lang, "wo.howTo")}
@@ -258,29 +237,29 @@ export function WorkoutRowBody({
   exercise,
   ask,
   gutter,
-  playing,
   ring,
   ticks,
   skip,
   card,
+  onHowTo,
 }: {
   lang: Lang;
   exercise: ViewExercise;
   ask: ExerciseAsk;
   gutter: RowGutter;
-  /** The head's thumbnail was tapped: the video plays at the top. */
-  playing: boolean;
   ring?: ReactNode;
   ticks: ReactNode;
   skip?: ReactNode;
   card?: ReactNode;
+  /** Workout mode: How to do it was expanded (the Up next countdown stops). Optional: the one-exercise day has none. */
+  onHowTo?: () => void;
 }) {
   const coaching = useMemo(() => workoutCoaching(exercise.instructions), [exercise.instructions]);
   const line = holdLine(lang, ask);
   return (
     <div className={`flex flex-col gap-3.5 pb-[18px] ${gutter.pad}`} data-twa-panel>
-      {playing && exercise.videoId && (
-        <RowVideo key={exercise.videoId} lang={lang} exercise={exercise} videoId={exercise.videoId} autoplay gutter={gutter} />
+      {exercise.videoId && (
+        <RowVideo key={exercise.videoId} lang={lang} exercise={exercise} videoId={exercise.videoId} gutter={gutter} />
       )}
       {exercise.externalUrl && (
         <a
@@ -304,7 +283,7 @@ export function WorkoutRowBody({
         </p>
       )}
       {coaching.goal.length > 0 && <RichBlocks blocks={coaching.goal} size="base" className="text-muted-foreground" />}
-      <HowTo lang={lang} content={coaching.howTo} />
+      <HowTo lang={lang} content={coaching.howTo} onOpen={onHowTo} />
       <HurtPanel lang={lang} name={exercise.name} />
     </div>
   );

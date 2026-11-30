@@ -6,9 +6,20 @@
  * - the running workout (at most one per program: which day + its session),
  * - the program's log and the in-memory "<Day> done" card per day,
  * - a `now` clock for rendering, `ready` (storage was read),
- * - the strip's Finish / Discard panel and the one playing video of the run,
+ * - the strip's Finish / Discard panel,
  * - one scroll request per flow step (the view performs it in a layout effect,
  *   in the same commit as the row change: iOS has no scroll anchoring).
+ *
+ * The Up next countdown: the card pauses and resumes it (pauseUpNext /
+ * resumeUpNext: at least half on screen and the page visible); it stops for
+ * good on Not yet, How to do it, the Finish panel, another row or an untick.
+ * Scrolling or touching the page never stops it. A row's video mounts as soon
+ * as the row opens (components/youtube-embed plays and pauses itself).
+ *
+ * The double tap guard (DOUBLE_TAP_MS): a tap that changes what sits under the
+ * finger (a tick, a row head or thumbnail, the quick tick circle, Not yet,
+ * Next exercise, Start, the flow links) makes the next such tap within 600 ms
+ * a no-op. The card's pause / resume are not taps and never touch it.
  *
  * The server render and the first client render are browse mode: storage is
  * read in an effect after mount, only through ./workout-storage (a null scope,
@@ -89,14 +100,12 @@ interface State {
   /** The "<Day> done" card per day index, for this visit only. */
   done: Record<number, WorkoutLogEntry>;
   panel: WorkoutPanel;
-  /** The run day's row whose video plays (its thumbnail was tapped), or null. */
-  playing: number | null;
   scroll: WorkoutScrollRequest | null;
 }
 
-const INITIAL: State = { ready: false, now: 0, run: null, log: [], done: {}, panel: null, playing: null, scroll: null };
+const INITIAL: State = { ready: false, now: 0, run: null, log: [], done: {}, panel: null, scroll: null };
 
-/** A running timer or a counting Up next card re-renders 4× a second; otherwise the strip's minutes every 15 s. */
+/** A running timer or a running (not paused) Up next countdown re-renders 4× a second; otherwise the strip's minutes every 15 s. */
 const FAST_MS = 250;
 const SLOW_MS = 15_000;
 /** The ring vibrates only when its target was reached a moment ago (not on return to a hidden tab). */
@@ -142,7 +151,6 @@ export interface ProgrammeWorkout {
   run: WorkoutRun | null;
   log: WorkoutLogEntry[];
   panel: WorkoutPanel;
-  playing: number | null;
   scroll: WorkoutScrollRequest | null;
   /** prefers-reduced-motion: no fill, no automatic move. */
   reducedMotion: boolean;
@@ -156,26 +164,39 @@ export interface ProgrammeWorkout {
   doneToday: (dayIndex: number) => boolean;
   start: (dayIndex: number) => void;
   act: (input: WorkoutInput) => void;
-  /** A tick button (ignored within DOUBLE_TAP_MS of the previous tick / ring / Next exercise tap). */
+  /** A tick button (double tap guarded). */
   tick: (position: number, box: number) => void;
+  /** The circle of a collapsed row: all its units, or none (double tap guarded; no open, no card, no scroll). */
+  quickTick: (position: number) => void;
   ring: (position: number) => void;
-  /** The card's Next exercise (or the end of its countdown). */
+  /**
+   * The card's main button (double tap guarded): Next exercise, or Finish and
+   * save on a last-done / leftover card (lib's next finishes when nothing is
+   * left below).
+   */
   next: () => void;
-  /** Any interaction outside the Up next card; a pointer right after a tap (a double tap) does not count. */
-  hold: (kind: "pointer" | "other") => void;
-  /** The run day's thumbnail: open the row and play its video. */
-  play: (position: number) => void;
-  /** The run day's row head: open it, or close the open one. */
+  /** The card's Not yet: the countdown stops for good (double tap guarded, so a quick second tap does not land on the main button). */
+  notYet: () => void;
+  /** The card went below half on screen or the page was hidden (not a tap: the guard is untouched). */
+  pauseUpNext: () => void;
+  /** The card is at least half on screen again and the page visible (not a tap). */
+  resumeUpNext: () => void;
+  /** The run day's thumbnail: open that row (never closes it; double tap guarded). */
+  open: (position: number) => void;
+  /** The run day's row head: open it, or close the open one (double tap guarded). */
   toggle: (position: number) => void;
   /** The strip's button and "Go back to it": the open row, else open currentPosition; scroll to it. */
   jump: () => void;
-  /** The strip's Finish: at once when everything required is ticked, else the panel. */
+  /** The strip's Finish: at once when everything required is ticked, else the panel (opening it holds the card). */
   askFinish: () => void;
+  /** The panel's Finish and save; `markRest` = its "Also mark the other N as done" checkbox. */
+  finishSave: (markRest: boolean) => void;
+  /** Open (holds the card) or close the strip's panel. */
   setPanel: (panel: WorkoutPanel) => void;
   discard: () => void;
   /** A one-exercise day's "Mark as done today" / "Done today". */
   toggleDoneToday: (dayIndex: number) => void;
-  /** Leaving the run day's tab: close the panel, stop the video. */
+  /** Leaving the run day's tab: close the panel. */
   resetUi: () => void;
 }
 
@@ -187,6 +208,8 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
   const stateRef = useRef<State>(INITIAL);
   /** The last tick / ring / Next exercise tap (the double tap guard). */
   const tapAtRef = useRef(0);
+  /** The Finish panel's checkbox while its Finish and save runs (one synchronous step). */
+  const markRestRef = useRef(false);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, reducedMotionNow, () => false);
   const { requestWakeLock, releaseWakeLock } = useWakeLock(state.run !== null);
 
@@ -203,7 +226,9 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
   /** The run is over (Finish, the last Up next, an auto-finish): log entry, done card, scroll to it. */
   const finishRun = useCallback(
     (cur: State, run: WorkoutRun, session: WorkoutSession, now: number) => {
-      const entry = finishEntry(session, asks[run.dayIndex] ?? [], meta(run.dayIndex), session.finishedAt ?? now);
+      const entry = finishEntry(session, asks[run.dayIndex] ?? [], meta(run.dayIndex), session.finishedAt ?? now, {
+        markRest: markRestRef.current,
+      });
       removeStoredWorkout(scope, run.dayIndex + 1);
       releaseWakeLock();
       let { log, done } = cur;
@@ -219,7 +244,6 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
         log,
         done,
         panel: null,
-        playing: null,
         scroll: scrollTo(cur, { type: "status", dayIndex: run.dayIndex }),
       });
     },
@@ -267,19 +291,19 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
       if (openChanged && session.open !== null) {
         scroll = scrollTo(cur, { type: "row", dayIndex: run.dayIndex, position: session.open });
       } else if (
+        // A card that appeared (or restarted) with this action, not a pause / resume / circle.
         session.upNext &&
-        (!prev.upNext || prev.upNext.startedAt !== session.upNext.startedAt || prev.upNext.from !== session.upNext.from) &&
+        session.upNext !== prev.upNext &&
+        session.upNext.spentMs === 0 &&
+        session.upNext.since === action.now &&
+        action.type !== "resumeUpNext" &&
+        action.type !== "pauseUpNext" &&
+        action.type !== "quickTick" &&
         upNextView(session, dayAsks)
       ) {
         scroll = scrollTo(cur, { type: "card" });
       }
-      const base: State = {
-        ...cur,
-        now: action.now,
-        run: { ...run, session },
-        scroll,
-        playing: openChanged ? null : cur.playing,
-      };
+      const base: State = { ...cur, now: action.now, run: { ...run, session }, scroll };
       commit({ ...base, ...extra?.(base, session) });
     },
     [asks, scope, commit, finishRun],
@@ -305,7 +329,7 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
       if (cur.run && fps[cur.run.dayIndex] !== cur.run.fp) {
         removeStoredWorkout(scope, cur.run.dayIndex + 1);
         releaseWakeLock();
-        commit({ ...cur, run: null, panel: null, playing: null });
+        commit({ ...cur, run: null, panel: null });
       }
       return;
     }
@@ -377,8 +401,10 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
     if (!run) return false;
     const session = run.session;
     if (session.timer && session.timer.since !== null) return true;
-    const view = upNextView(session, asks[run.dayIndex] ?? []);
-    return Boolean(view?.counts && session.upNext && !session.upNext.held && !reducedMotion);
+    const up = session.upNext;
+    // A paused card (off screen, page hidden) does not tick.
+    if (!up || up.held || up.since === null || reducedMotion) return false;
+    return Boolean(upNextView(session, asks[run.dayIndex] ?? [])?.counts);
   }, [run, asks, reducedMotion]);
   const running = run !== null;
 
@@ -416,21 +442,34 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
         run: { dayIndex, fp, session },
         done: removeKey(cur.done, dayIndex),
         panel: null,
-        playing: null,
         scroll: scrollTo(cur, { type: "row", dayIndex, position: session.open ?? 0 }),
       });
     },
     [asks, fps, scope, commit, requestWakeLock],
   );
 
+  /** The double tap guard: the tap's time, or null when it comes within DOUBLE_TAP_MS of the previous guarded tap. */
+  const guardedTap = useCallback((): number | null => {
+    const now = Date.now();
+    if (now - tapAtRef.current < DOUBLE_TAP_MS) return null;
+    tapAtRef.current = now;
+    return now;
+  }, []);
+
   const tick = useCallback(
     (position: number, box: number) => {
-      const now = Date.now();
-      if (now - tapAtRef.current < DOUBLE_TAP_MS) return;
-      tapAtRef.current = now;
-      step({ type: "tick", position, box, now }, () => ({ panel: null }));
+      const now = guardedTap();
+      if (now !== null) step({ type: "tick", position, box, now }, () => ({ panel: null }));
     },
-    [step],
+    [guardedTap, step],
+  );
+
+  const quickTick = useCallback(
+    (position: number) => {
+      const now = guardedTap();
+      if (now !== null) step({ type: "quickTick", position, now }, () => ({ panel: null }));
+    },
+    [guardedTap, step],
   );
 
   const ring = useCallback(
@@ -443,40 +482,36 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
   );
 
   const next = useCallback(() => {
-    const now = Date.now();
-    tapAtRef.current = now;
-    step({ type: "next", now });
-  }, [step]);
+    const now = guardedTap();
+    if (now !== null) step({ type: "next", now });
+  }, [guardedTap, step]);
 
-  const hold = useCallback(
-    (kind: "pointer" | "other") => {
-      const now = Date.now();
-      if (kind === "pointer" && now - tapAtRef.current < DOUBLE_TAP_MS) return;
-      step({ type: "hold", now });
-    },
-    [step],
-  );
+  const notYet = useCallback(() => {
+    const now = guardedTap();
+    if (now !== null) step({ type: "hold", now });
+  }, [guardedTap, step]);
 
-  const play = useCallback(
+  const pauseUpNext = useCallback(() => step({ type: "pauseUpNext", now: Date.now() }), [step]);
+  const resumeUpNext = useCallback(() => step({ type: "resumeUpNext", now: Date.now() }), [step]);
+
+  const open = useCallback(
     (position: number) => {
-      const cur = stateRef.current;
-      if (!cur.run) return;
-      if (cur.run.session.open === position) {
-        if (cur.playing !== position) commit({ ...cur, playing: position });
-        return;
-      }
-      step({ type: "open", position, now: Date.now() }, () => ({ playing: position }));
+      if (!stateRef.current.run) return;
+      const now = guardedTap();
+      if (now !== null) step({ type: "open", position, now });
     },
-    [step, commit],
+    [guardedTap, step],
   );
 
   const toggle = useCallback(
     (position: number) => {
-      const cur = stateRef.current;
-      if (!cur.run) return;
-      step({ type: "open", position: cur.run.session.open === position ? null : position, now: Date.now() });
+      const run = stateRef.current.run;
+      if (!run) return;
+      // A quick second tap (the head moves into the thumbnail's place as the row opens) must not close it again.
+      const now = guardedTap();
+      if (now !== null) step({ type: "open", position: run.session.open === position ? null : position, now });
     },
-    [step],
+    [guardedTap, step],
   );
 
   const jump = useCallback(() => {
@@ -496,20 +531,35 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
     step({ type: "open", position, now: Date.now() });
   }, [asks, commit, step]);
 
+  const setPanel = useCallback(
+    (panel: WorkoutPanel) => {
+      const cur = stateRef.current;
+      if (cur.panel === panel) return;
+      // Opening the panel stops the Up next countdown for good.
+      if (panel !== null && cur.run) step({ type: "hold", now: Date.now() }, () => ({ panel }));
+      else commit({ ...cur, panel });
+    },
+    [commit, step],
+  );
+
   const askFinish = useCallback(() => {
     const cur = stateRef.current;
     const run = cur.run;
     if (!run) return;
     if (allRequiredTicked(run.session, asks[run.dayIndex] ?? [])) step({ type: "finish", now: Date.now() });
-    else commit({ ...cur, panel: cur.panel ? null : "finish" });
-  }, [asks, commit, step]);
+    else setPanel(cur.panel ? null : "finish");
+  }, [asks, step, setPanel]);
 
-  const setPanel = useCallback(
-    (panel: WorkoutPanel) => {
-      const cur = stateRef.current;
-      if (cur.panel !== panel) commit({ ...cur, panel });
+  const finishSave = useCallback(
+    (markRest: boolean) => {
+      markRestRef.current = markRest;
+      try {
+        act({ type: "finish" });
+      } finally {
+        markRestRef.current = false;
+      }
     },
-    [commit],
+    [act],
   );
 
   const discard = useCallback(() => {
@@ -523,7 +573,6 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
       now: Date.now(),
       run: null,
       panel: null,
-      playing: null,
       scroll: scrollTo(cur, { type: "status", dayIndex: run.dayIndex }),
     });
   }, [scope, releaseWakeLock, commit]);
@@ -555,7 +604,7 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
 
   const resetUi = useCallback(() => {
     const cur = stateRef.current;
-    if (cur.panel !== null || cur.playing !== null) commit({ ...cur, panel: null, playing: null });
+    if (cur.panel !== null) commit({ ...cur, panel: null });
   }, [commit]);
 
   const { log, done, now } = state;
@@ -572,7 +621,6 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
     run,
     log,
     panel: state.panel,
-    playing: state.playing,
     scroll: state.scroll,
     reducedMotion,
     asks,
@@ -582,13 +630,17 @@ export function useProgrammeWorkout({ days, scope }: { days: ViewDay[]; scope: s
     start,
     act,
     tick,
+    quickTick,
     ring,
     next,
-    hold,
-    play,
+    notYet,
+    pauseUpNext,
+    resumeUpNext,
+    open,
     toggle,
     jump,
     askFinish,
+    finishSave,
     setPanel,
     discard,
     toggleDoneToday,

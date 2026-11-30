@@ -1,20 +1,76 @@
 "use client";
 
 /**
- * Workout mode's ONE sticky strip (the day tabs stop being sticky meanwhile):
- * "<Day> · N min" with a small accent dot (goes to the current exercise),
- * an outline Finish, and a 3 px progress line (no numbers) as its bottom
- * edge. Finish with something required left opens an inline panel under the
- * strip, inside the sticky container (not a dialog): "Finish here?" and a
- * "Discard instead" link to "Discard this workout?". No Cancel in the strip.
+ * Workout mode's ONE sticky strip (it takes the day bar's place meanwhile):
+ * on a program with 2+ days a "‹" at its left (All days, back to the day
+ * list), "<Day> · N min" with a small accent dot (goes to the current
+ * exercise), an outline Finish, and a 3 px progress line (no numbers) as its
+ * bottom edge. Finish with something required left opens an inline panel
+ * under the strip, inside the sticky container (not a dialog): "Finish
+ * here?", an unchecked "Also mark the other N as done" (N = the required
+ * exercises not fully ticked; skipped and declined optional ones do not
+ * count), Keep going / Finish and save, and a "Discard instead" link to
+ * "Discard this workout?". No Cancel in the strip.
  */
-import { forwardRef, useEffect, useRef } from "react";
+import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import type { WorkoutPanel } from "./use-programme-workout";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const OUTLINE = `min-h-12 flex-1 rounded-xl border border-border px-3 text-[15px] font-semibold text-foreground ${FOCUS}`;
 const SOLID = `min-h-12 flex-1 rounded-xl bg-brand-solid px-3 text-[15px] font-bold text-brand-solid-fg transition hover:bg-brand-solid-hover ${FOCUS}`;
+const LINK = `inline-flex min-h-11 items-center self-center px-1.5 text-[13px] font-semibold text-muted-foreground underline underline-offset-[3px] ${FOCUS}`;
+
+/** "Also mark the other one as done" / "Also mark the other 3 as done". */
+export const markRestLabel = (lang: Lang, n: number): string =>
+  n === 1 ? t(lang, "wo.finishAsk.markOne") : t(lang, "wo.finishAsk.markMany", { n });
+
+/**
+ * The Finish panel's checkbox and buttons. Mounted each time the panel opens
+ * (switching to Discard and back too), so the checkbox always starts unchecked.
+ */
+function FinishActions({
+  lang,
+  markCount,
+  onPanel,
+  onFinishSave,
+}: {
+  lang: Lang;
+  markCount: number;
+  onPanel: (panel: WorkoutPanel) => void;
+  onFinishSave: (markRest: boolean) => void;
+}) {
+  const [markRest, setMarkRest] = useState(false);
+  const id = useId();
+  return (
+    <>
+      {markCount > 0 && (
+        <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 py-1 text-[15px] font-semibold text-foreground">
+          <input
+            id={id}
+            type="checkbox"
+            checked={markRest}
+            onChange={(event) => setMarkRest(event.target.checked)}
+            className={`h-5 w-5 flex-none cursor-pointer accent-[var(--brand)] ${FOCUS}`}
+            data-twa-mark-rest
+          />
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{markRestLabel(lang, markCount)}</span>
+        </label>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => onPanel(null)} className={OUTLINE}>
+          {t(lang, "wo.keepGoing")}
+        </button>
+        <button type="button" onClick={() => onFinishSave(markCount > 0 && markRest)} className={SOLID}>
+          {t(lang, "wo.finishSave")}
+        </button>
+      </div>
+      <button type="button" onClick={() => onPanel("discard")} className={LINK}>
+        {t(lang, "wo.discardInstead")}
+      </button>
+    </>
+  );
+}
 
 const WorkoutStrip = forwardRef<
   HTMLDivElement,
@@ -25,18 +81,23 @@ const WorkoutStrip = forwardRef<
     /** Ticked units of the required rows, 0..1. */
     progress: number;
     panel: WorkoutPanel;
+    /** Required rows not fully ticked (the Finish panel's "Also mark the other N as done"). */
+    markCount: number;
     onJump: () => void;
     onFinish: () => void;
     onPanel: (panel: WorkoutPanel) => void;
-    onFinishSave: () => void;
+    /** The panel's Finish and save; `markRest` = its checkbox. */
+    onFinishSave: (markRest: boolean) => void;
     onDiscard: () => void;
+    /** A programme with 2+ days: the "‹" at the left goes back to the day list. */
+    onAllDays?: () => void;
     /** Its outer margins: the top gap, and the bleed through the page padding. */
     edgeClassName: string;
     /** The inner gutter that lines the content up with the rows. */
     padClassName: string;
   }
 >(function WorkoutStrip(
-  { lang, dayTitle, minutes, progress, panel, onJump, onFinish, onPanel, onFinishSave, onDiscard, edgeClassName, padClassName },
+  { lang, dayTitle, minutes, progress, panel, markCount, onJump, onFinish, onPanel, onFinishSave, onDiscard, onAllDays, edgeClassName, padClassName },
   ref,
 ) {
   const finishRef = useRef<HTMLButtonElement>(null);
@@ -57,11 +118,24 @@ const WorkoutStrip = forwardRef<
   return (
     <div ref={ref} className={`sticky top-0 z-20 border-b border-border bg-background ${edgeClassName}`} data-twa-strip>
       <div className={`flex min-h-[52px] items-center gap-2 ${padClassName}`}>
+        {onAllDays && (
+          <button
+            type="button"
+            onClick={onAllDays}
+            aria-label={t(lang, "view.allDays")}
+            className={`-ml-2.5 -mr-1 flex h-11 w-11 flex-none items-center justify-center rounded-lg text-[28px] leading-none text-foreground ${FOCUS}`}
+            data-twa-all-days
+          >
+            <span aria-hidden className="-mt-1">
+              ‹
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onJump}
           aria-label={t(lang, "wo.strip.jump")}
-          className={`-ml-2 flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left text-foreground ${FOCUS}`}
+          className={`${onAllDays ? "" : "-ml-2"} flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left text-foreground ${FOCUS}`}
         >
           <span aria-hidden className="h-2 w-2 flex-none rounded-full bg-brand" />
           <span className="min-w-0 truncate text-[15px] font-bold tabular-nums">
@@ -108,23 +182,7 @@ const WorkoutStrip = forwardRef<
               {t(lang, panel === "finish" ? "wo.finishAsk.body" : "wo.discard.body")}
             </p>
             {panel === "finish" ? (
-              <>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => onPanel(null)} className={OUTLINE}>
-                    {t(lang, "wo.keepGoing")}
-                  </button>
-                  <button type="button" onClick={onFinishSave} className={SOLID}>
-                    {t(lang, "wo.finishSave")}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onPanel("discard")}
-                  className={`inline-flex min-h-11 items-center self-center px-1.5 text-[13px] font-semibold text-muted-foreground underline underline-offset-[3px] ${FOCUS}`}
-                >
-                  {t(lang, "wo.discardInstead")}
-                </button>
-              </>
+              <FinishActions lang={lang} markCount={markCount} onPanel={onPanel} onFinishSave={onFinishSave} />
             ) : (
               <div className="flex gap-2">
                 <button type="button" onClick={() => onPanel(null)} className={SOLID}>

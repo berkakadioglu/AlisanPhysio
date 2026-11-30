@@ -14,7 +14,11 @@
  * - Every call is wrapped: Safari private mode, a full quota or blocked site
  *   data only mean nothing is kept. A session that can't be used (another
  *   version, another day, broken, finished) is removed silently.
+ * - The programme view's notes fold keeps one value here too:
+ *   `twa-notes-seen:v1:<scope>` (lib/day-list), the hash of the notes text
+ *   last seen before a day was opened. Same scope, same null rule.
  */
+import { notesSeenKey } from "@/lib/day-list";
 import {
   LEGACY_WORKOUT_PREFIX,
   parseLog,
@@ -104,6 +108,30 @@ export function writeWorkoutLog(scope: string | null, log: readonly WorkoutLogEn
     store.setItem(workoutLogKey(scope), serializeLog(log));
   } catch {
     /* quota or private mode: the entry just isn't kept */
+  }
+}
+
+/** The notes hash kept by writeNotesSeen, or null (none, a null scope, blocked storage). Never throws. */
+export function readNotesSeen(scope: string | null): string | null {
+  if (!scope) return null;
+  const store = storage();
+  if (!store) return null;
+  try {
+    return store.getItem(notesSeenKey(scope));
+  } catch {
+    return null;
+  }
+}
+
+/** Remember that these notes were seen (a day was opened from the list). Never throws. */
+export function writeNotesSeen(scope: string | null, hash: string): void {
+  if (!scope) return;
+  const store = storage();
+  if (!store) return;
+  try {
+    store.setItem(notesSeenKey(scope), hash);
+  } catch {
+    /* quota or private mode: the notes just show in full next time */
   }
 }
 

@@ -13,6 +13,11 @@
  * The flow only ever moves DOWN the list by itself (nextForward). A required
  * row left above is offered as a link on the Up next card (leftoverAbove),
  * never opened by itself.
+ *
+ * The Up next countdown keeps the time it already spent: the UI pauses it
+ * while the card is less than half on screen or the page is hidden, and
+ * resumes it later (pauseUpNext / resumeUpNext). Scrolling never stops it;
+ * only a hold does (Not yet, How to do it, the Finish panel) or an untick.
  */
 import { coachingContent, type CoachingContent, type CoachingSection } from "@/lib/coaching-blocks";
 import { parseDose, type ParsedDose } from "@/lib/dose";
@@ -164,12 +169,14 @@ export interface WorkoutTimer {
 
 /**
  * The Up next card, shown inside the row `from` once it is fully ticked. Its
- * 5 s countdown runs from `startedAt` until `held` (any interaction outside
- * the card, or "Not yet").
+ * 5 s countdown has spent `spentMs` before `since` and runs from `since` on
+ * (null: paused, the card is off screen or the page hidden). `held`: stopped
+ * for good (Not yet, How to do it, the Finish panel, an untick).
  */
 export interface UpNextState {
   from: number;
-  startedAt: number;
+  spentMs: number;
+  since: number | null;
   held: boolean;
 }
 
@@ -196,8 +203,18 @@ export type WorkoutAction =
   | { type: "tick"; position: number; box: number; now: number }
   /** Open a row (by hand, "Go back to", the strip's button), or close every row (null). */
   | { type: "open"; position: number | null; now: number }
-  /** Any interaction outside the Up next card, or its "Not yet": the countdown stops for good. */
+  /** The card's "Not yet", "How to do it" opened or the Finish panel opened: the countdown stops for good. */
   | { type: "hold"; now: number }
+  /** The card went below half on screen, or the page was hidden: the countdown pauses (its time is kept). */
+  | { type: "pauseUpNext"; now: number }
+  /** The card is back (half on screen, page visible): the countdown resumes where it was. */
+  | { type: "resumeUpNext"; now: number }
+  /**
+   * The circle of a collapsed row: an unfinished row gets all its units (an
+   * unanswered optional counts as "Do it"), a complete one loses all its
+   * ticks. The row does not open, no card shows, nothing scrolls.
+   */
+  | { type: "quickTick"; position: number; now: number }
   /** The card's Next exercise / Finish and save, or the end of its countdown. */
   | { type: "next"; now: number }
   /** "Skip today" on an optional row (its own link, or the card's button). */
@@ -273,6 +290,11 @@ export function allRequiredTicked(s: WorkoutSession, asks: readonly ExerciseAsk[
   return asks.every((_, i) => !isRequired(s, asks, i) || isComplete(s, asks, i));
 }
 
+/** The required rows not fully ticked, in list order (the Finish panel's "Also mark the other N as done"). */
+export function unfinishedRequired(s: WorkoutSession, asks: readonly ExerciseAsk[]): number[] {
+  return asks.map((_, i) => i).filter((i) => isRequired(s, asks, i) && !isComplete(s, asks, i));
+}
+
 export const hasTicks = (s: WorkoutSession): boolean => s.ticks.some((n) => n > 0);
 
 /** The thin line under the strip: ticked units of the required rows over all their units. */
@@ -333,18 +355,25 @@ export function upNextView(s: WorkoutSession, asks: readonly ExerciseAsk[]): UpN
   return { kind: "last-done", from: up.from, target: null, leftover: null, counts: true };
 }
 
-/** How far the Next exercise button is filled (0..1). A held card, optional-next and leftover do not fill. */
+/** The countdown time a card has spent at `now` (0..UP_NEXT_MS); 0 without a card. */
+export function upNextSpent(up: UpNextState | null, now: number): number {
+  if (!up) return 0;
+  const running = up.since === null ? 0 : Math.max(0, now - up.since);
+  return Math.min(UP_NEXT_MS, Math.max(0, up.spentMs + running));
+}
+
+/** How far the Next exercise button is filled (0..1). A held card, optional-next and leftover do not fill; a paused one keeps its fill. */
 export function upNextFraction(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): number {
   const up = s.upNext;
   if (!up || up.held || !upNextView(s, asks)?.counts) return 0;
-  return Math.min(1, Math.max(0, (now - up.startedAt) / UP_NEXT_MS));
+  return upNextSpent(up, now) / UP_NEXT_MS;
 }
 
 /** The countdown ran out: move on (next) or finish (last-done). The UI skips this with reduced motion. */
 export function upNextDue(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): boolean {
   if (!s.upNext || s.upNext.held || s.finishedAt !== null) return false;
   const view = upNextView(s, asks);
-  return Boolean(view?.counts) && now - s.upNext.startedAt >= UP_NEXT_MS;
+  return Boolean(view?.counts) && upNextSpent(s.upNext, now) >= UP_NEXT_MS;
 }
 
 // --- the ring timer ---------------------------------------------------------
@@ -403,9 +432,27 @@ export function timedUnit(s: WorkoutSession, asks: readonly ExerciseAsk[], posit
 
 const withAt = <T>(list: readonly T[], index: number, value: T): T[] => list.map((v, i) => (i === index ? value : v));
 
+/** A fresh, running countdown for the card in row `from`. */
+const freshCard = (from: number, now: number): UpNextState => ({ from, spentMs: 0, since: now, held: false });
+
 /** The card for a row that just got complete (only the open row shows one). */
 const cardFor = (s: WorkoutSession, position: number, now: number): UpNextState | null =>
-  position === s.open ? { from: position, startedAt: now, held: false } : s.upNext;
+  position === s.open ? freshCard(position, now) : s.upNext;
+
+/** The card stops for good (a hold, an untick in another row). */
+const holdCard = (s: WorkoutSession): WorkoutSession =>
+  s.upNext && !s.upNext.held ? { ...s, upNext: { ...s.upNext, held: true } } : s;
+
+/**
+ * The card started counting only now (the optional row below was ticked from
+ * its circle, say): its countdown starts from zero, running or paused as it was.
+ */
+function recount(prev: WorkoutSession, out: WorkoutSession, asks: readonly ExerciseAsk[], now: number): WorkoutSession {
+  const up = out.upNext;
+  if (out === prev || !up || up.held || !prev.upNext || prev.upNext.from !== up.from) return out;
+  if (upNextView(prev, asks)?.counts || !upNextView(out, asks)?.counts) return out;
+  return { ...out, upNext: { ...up, spentMs: 0, since: up.since === null ? null : now } };
+}
 
 /** One unit of `position` ticked (by the timer or by hand) at `at`. */
 function addTick(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number, at: number): WorkoutSession {
@@ -477,6 +524,10 @@ function openRow(s: WorkoutSession, asks: readonly ExerciseAsk[], position: numb
  */
 export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks: readonly ExerciseAsk[]): WorkoutSession {
   if (session.finishedAt !== null || asks.length === 0) return session;
+  return recount(session, reduce(session, action, asks), asks, action.now);
+}
+
+function reduce(session: WorkoutSession, action: WorkoutAction, asks: readonly ExerciseAsk[]): WorkoutSession {
   const now = action.now;
   const s = settle(session, asks, now);
 
@@ -502,10 +553,37 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
       };
       if (after < ask.units) {
         if (out.upNext?.from === position) out = { ...out, upNext: null };
+        // An untick in another row stops the card's countdown for good.
+        else if (after < before) out = holdCard(out);
       } else if (before < ask.units) {
         out = { ...out, upNext: cardFor(out, position, now) };
       }
       return out;
+    }
+
+    case "quickTick": {
+      const { position } = action;
+      if (!inRange(asks, position) || s.hidden[position] || position === s.open) return s;
+      const ask = asks[position];
+      const timer = s.timer?.position === position ? null : s.timer;
+      const lastTickAt = Math.max(s.lastTickAt, now);
+      if (isComplete(s, asks, position)) {
+        // Undo: no ticks; an optional row is unanswered again (it no longer counts). An untick: the card holds.
+        return holdCard({
+          ...s,
+          ticks: withAt(s.ticks, position, 0),
+          accepted: ask.optional ? withAt(s.accepted, position, false) : s.accepted,
+          lastTickAt,
+          timer,
+        });
+      }
+      return {
+        ...s,
+        ticks: withAt(s.ticks, position, ask.units),
+        accepted: ask.optional ? withAt(s.accepted, position, true) : s.accepted,
+        lastTickAt,
+        timer,
+      };
     }
 
     case "open": {
@@ -516,7 +594,19 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
     }
 
     case "hold":
-      return s.upNext && !s.upNext.held ? { ...s, upNext: { ...s.upNext, held: true } } : s;
+      return holdCard(s);
+
+    case "pauseUpNext": {
+      const up = s.upNext;
+      if (!up || up.held || up.since === null) return s;
+      return { ...s, upNext: { ...up, spentMs: upNextSpent(up, now), since: null } };
+    }
+
+    case "resumeUpNext": {
+      const up = s.upNext;
+      if (!up || up.held || up.since !== null) return s;
+      return { ...s, upNext: { ...up, since: now } };
+    }
 
     case "next": {
       const up = s.upNext;
@@ -537,7 +627,7 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
       // Its own "Skip today" link: the next row below opens (or none).
       if (position === s.open) return { ...out, open: nextForward(out, asks, position), upNext: null };
       // The card's "Skip today": the card stays and counts down again for what comes next.
-      if (out.upNext) return { ...out, upNext: { from: out.upNext.from, startedAt: now, held: false } };
+      if (out.upNext) return { ...out, upNext: freshCard(out.upNext.from, now) };
       return out;
     }
 
@@ -590,23 +680,33 @@ export interface WorkoutLogEntry {
   finishedAt: number;
   /** lastTickAt - startedAt, rounded, at least one; null for a single-exercise day ("Mark as done today"). */
   minutes: number | null;
-  /** Required rows fully ticked / all required rows. */
+  /** Required rows really ticked (fully) / all required rows. */
   done: number;
   total: number;
-  /** The names of the required rows left unfinished, in list order. */
+  /** Required rows not ticked but marked done by the Finish panel's "Also mark the other N as done" (0 by default). */
+  marked: number;
+  /** The names of the required rows left unfinished (and not marked), in list order. */
   leftOut: string[];
 }
 
-/** The log entry for a finished (or auto-closed) workout; null when nothing was ticked (just reset). */
+/**
+ * The log entry for a finished (or auto-closed) workout; null when nothing
+ * was ticked and nothing marked (just reset). `markRest`: the Finish panel's
+ * checkbox, the unfinished required rows count as marked, not left out
+ * (`done` stays the rows really ticked; minutes still end at the last tick).
+ */
 export function finishEntry(
   s: WorkoutSession,
   asks: readonly ExerciseAsk[],
   { dayNumber, dayTitle }: { dayNumber: number; dayTitle: string },
   finishedAt: number,
+  { markRest = false }: { markRest?: boolean } = {},
 ): WorkoutLogEntry | null {
-  if (!hasTicks(s)) return null;
   const counted = asks.map((_, i) => i).filter((i) => isRequired(s, asks, i));
   const done = counted.filter((i) => isComplete(s, asks, i));
+  const rest = counted.filter((i) => !isComplete(s, asks, i));
+  const marked = markRest ? rest.length : 0;
+  if (!hasTicks(s) && marked === 0) return null;
   return {
     dayNumber,
     dayTitle,
@@ -614,13 +714,14 @@ export function finishEntry(
     minutes: Math.max(1, Math.round((s.lastTickAt - s.startedAt) / 60_000)),
     done: done.length,
     total: counted.length,
-    leftOut: counted.filter((i) => !isComplete(s, asks, i)).map((i) => asks[i].name),
+    marked,
+    leftOut: markRest ? [] : rest.map((i) => asks[i].name),
   };
 }
 
 /** "Mark as done today" on a day with one exercise: an entry without minutes. */
 export function singleDoneEntry({ dayNumber, dayTitle }: { dayNumber: number; dayTitle: string }, now: number): WorkoutLogEntry {
-  return { dayNumber, dayTitle, finishedAt: now, minutes: null, done: 1, total: 1, leftOut: [] };
+  return { dayNumber, dayTitle, finishedAt: now, minutes: null, done: 1, total: 1, marked: 0, leftOut: [] };
 }
 
 export const WORKOUT_LOG_MAX = 30;
@@ -654,6 +755,9 @@ function asLogEntry(v: unknown): WorkoutLogEntry | null {
   const o = v as Record<string, unknown>;
   if (!isInt(o.dayNumber, 1) || typeof o.dayTitle !== "string" || !isTime(o.finishedAt)) return null;
   if (!(o.minutes === null || isInt(o.minutes, 0)) || !isInt(o.done) || !isInt(o.total) || o.done > o.total) return null;
+  // Added in round 1c without a new key: an older entry has none (0).
+  const marked = o.marked === undefined ? 0 : o.marked;
+  if (!isInt(marked) || o.done + marked > o.total) return null;
   if (!Array.isArray(o.leftOut) || !o.leftOut.every((n) => typeof n === "string")) return null;
   return {
     dayNumber: o.dayNumber,
@@ -662,19 +766,21 @@ function asLogEntry(v: unknown): WorkoutLogEntry | null {
     minutes: o.minutes as number | null,
     done: o.done,
     total: o.total,
+    marked,
     leftOut: [...(o.leftOut as string[])],
   };
 }
 
 export function serializeLog(log: readonly WorkoutLogEntry[]): string {
   return JSON.stringify(
-    log.map(({ dayNumber, dayTitle, finishedAt, minutes, done, total, leftOut }) => ({
+    log.map(({ dayNumber, dayTitle, finishedAt, minutes, done, total, marked, leftOut }) => ({
       dayNumber,
       dayTitle,
       finishedAt,
       minutes,
       done,
       total,
+      marked,
       leftOut,
     })),
   );
@@ -707,7 +813,7 @@ export function workoutStorageKey(scope: string, dayNumber: number): string {
   return `twa-workout:v${WORKOUT_STORAGE_VERSION}:${scope}:${dayNumber}`;
 }
 
-/** twa-workout-log:v1:<scope>: the program's finished workouts, newest first. */
+/** twa-workout-log:v1:<scope>: the program's finished workouts, newest first (`marked` was added without a new key). */
 export function workoutLogKey(scope: string): string {
   return `twa-workout-log:v1:${scope}`;
 }
@@ -748,7 +854,8 @@ export function serializeSession(s: WorkoutSession, fingerprint: string): string
  * version, another day (fingerprint), a broken shape, or finished. Ticks are
  * clamped to today's units (Alişan may have lowered the sets); a timer on a
  * row that is no longer timed is dropped; the Up next card comes back HELD (a
- * reload never moves on by itself). Age is the caller's business (isStale).
+ * reload never moves on by itself; a card stored before round 1c, with its
+ * startedAt, reads the same). Age is the caller's business (isStale).
  * Never throws.
  */
 export function parseStoredSession(
@@ -778,8 +885,10 @@ export function parseStoredSession(
   let upNext: UpNextState | null = null;
   if (o.upNext !== null && o.upNext !== undefined) {
     const u = o.upNext as Record<string, unknown>;
-    if (typeof u !== "object" || !isInt(u.from) || u.from >= n || !isTime(u.startedAt)) return null;
-    upNext = u.from === open ? { from: u.from, startedAt: u.startedAt, held: true } : null;
+    if (typeof u !== "object" || !isInt(u.from) || u.from >= n) return null;
+    if (!(isTime(u.spentMs) || isTime(u.startedAt))) return null;
+    const spentMs = isTime(u.spentMs) ? Math.min(UP_NEXT_MS, u.spentMs) : 0;
+    upNext = u.from === open ? { from: u.from, spentMs, since: null, held: true } : null;
   }
 
   let timer: WorkoutTimer | null = null;

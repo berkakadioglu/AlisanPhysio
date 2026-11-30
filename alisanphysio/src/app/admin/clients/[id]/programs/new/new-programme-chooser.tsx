@@ -30,11 +30,13 @@ const primary =
  * ?copyFrom), build it from saved days (multi-select, pick order = day
  * order, blank days allowed), or a full catalogue programme. Every path only
  * opens the editor with ids in the URL; nothing is written until Save there.
+ * With `month` (the page validated ?month=) the editor links carry it on.
  */
 export default function NewProgrammeChooser({
   clientId,
   clientName,
   monthLabel,
+  month = null,
   programmes,
   savedDays,
   savedDaysFailed,
@@ -43,6 +45,8 @@ export default function NewProgrammeChooser({
   clientId: string;
   clientName: string;
   monthLabel: string;
+  /** YYYY-MM-01 the programme is for, when the link asked for one. */
+  month?: string | null;
   programmes: ProgrammeChoice[];
   savedDays: TemplateWithExercises[];
   savedDaysFailed: boolean;
@@ -52,12 +56,13 @@ export default function NewProgrammeChooser({
   const router = useRouter();
   const [picks, setPicks] = useState<DayPick[]>([]);
   const base = `/admin/clients/${clientId}/programs/new`;
+  const forMonth = month ? `&month=${month}` : "";
   const [latest, ...older] = programmes;
   const count = picks.length;
 
   function openEditor() {
     if (count === 0) return;
-    router.push(`${base}?days=${picksToParam(picks)}`);
+    router.push(`${base}?days=${picksToParam(picks)}${forMonth}`);
   }
 
   return (
@@ -83,7 +88,7 @@ export default function NewProgrammeChooser({
                 {t("np.continueBody", { from: latest.from, to: latest.to })}
               </p>
             </div>
-            <Link href={`${base}?copyFrom=${latest.id}`} className={`${primary} flex-none`}>
+            <Link href={`${base}?copyFrom=${latest.id}${forMonth}`} className={`${primary} flex-none`}>
               {t("np.copy", { month: latest.from })}
             </Link>
           </div>
@@ -97,7 +102,7 @@ export default function NewProgrammeChooser({
                 {older.map((p) => (
                   <li key={p.id}>
                     <Link
-                      href={`${base}?copyFrom=${p.id}`}
+                      href={`${base}?copyFrom=${p.id}${forMonth}`}
                       className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3.5 py-2 transition hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                     >
                       <span className="min-w-0 flex-1">

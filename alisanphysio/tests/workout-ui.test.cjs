@@ -283,13 +283,28 @@ test("storage that throws on every call, or an accessor that throws, never makes
 // Workout mode lives in the list: no URL state, no history entries
 
 test("no ?workout URL, no history entries, no popstate in workout mode", () => {
+  // The day list's navigation (programme-view.tsx: ?day=N, back to the list) is
+  // the ONE place with history entries; workout mode itself never adds any.
+  const DAY_NAVIGATION = "components/programme-view/programme-view.tsx";
+  let navigation = 0;
   for (const { name, src } of workoutFiles()) {
     const c = code(src);
     assert.doesNotMatch(c, /\?workout\b/, `${name}: ?workout`);
     assert.doesNotMatch(c, /searchParams\.set\(\s*["'`]workout["'`]/, `${name}: searchParams.set("workout"`);
     assert.doesNotMatch(c, /\.set\(\s*["'`]workout["'`]/, `${name}: sets a "workout" param`);
+    if (name === DAY_NAVIGATION) {
+      navigation++;
+      // Only the day number goes in the address, never the workout.
+      for (const m of c.matchAll(/searchParams\.(?:set|append)\(\s*["'`](\w+)["'`]/g)) assert.equal(m[1], "day", `${name} sets ?${m[1]}`);
+      continue;
+    }
     assert.doesNotMatch(c, /history\.pushState/, `${name}: history.pushState`);
     assert.doesNotMatch(c, /["'`]popstate["'`]|onpopstate/, `${name}: popstate`);
+  }
+  assert.equal(navigation, 1, "the day navigation file was scanned");
+  // The hook and every other workout file: no history at all.
+  for (const { name, src } of filesIn("components/workout")) {
+    assert.doesNotMatch(code(src), /history\.(pushState|replaceState|back)|["'`]popstate["'`]/, `${name} touches the history`);
   }
 });
 
@@ -444,4 +459,38 @@ test("WhatsApp: no number is guessed; the link is wa.me with the encoded text, o
   assert.equal(coachWhatsAppUrl(text, "905321234567"), "https://wa.me/905321234567?text=" + encodeURIComponent(text));
   assert.equal(coachWhatsAppUrl("x", "+90 532 123 45 67"), null);
   assert.equal(coachWhatsAppUrl("x", "12345"), null);
+});
+
+// ---------------------------------------------------------------------------
+// Round 1c: the Up next countdown and the quick tick (C4, C5)
+
+test("Up next: no document-wide holds; it pauses on an IntersectionObserver at 0.5 and visibilitychange", () => {
+  const card = code(readSrc("components/workout/up-next-card.tsx"));
+  for (const type of ["pointerdown", "wheel", "touchmove", "keydown", "scroll", "touchstart", "mousedown"]) {
+    assert.doesNotMatch(card, new RegExp(String.raw`addEventListener\(\s*["'${"`"}]${type}["'${"`"}]`), `up-next-card listens to ${type}`);
+  }
+  assert.doesNotMatch(card, /SCROLL_KEYS|onHold/, "the old holds are gone");
+  assert.match(card, /new IntersectionObserver\(/);
+  assert.match(card, /const HALF = 0\.5;/);
+  assert.match(card, /threshold: HALF/);
+  assert.match(card, /addEventListener\("visibilitychange", sync\)/);
+  // The hook: a paused card does not tick fast; no playing state any more.
+  const hook = code(readSrc("components/workout/use-programme-workout.ts"));
+  assert.match(hook, /up\.since === null/, "the fast clock skips a paused card");
+  assert.doesNotMatch(hook, /\bplaying\b|\bplay:/, "the obsolete playing / play are gone");
+  assert.match(hook, /const pauseUpNext = useCallback\(\(\) => step\(\{ type: "pauseUpNext", now: Date\.now\(\) \}\), \[step\]\);/, "a pause is not a tap");
+  assert.match(hook, /const resumeUpNext = useCallback\(\(\) => step\(\{ type: "resumeUpNext", now: Date\.now\(\) \}\), \[step\]\);/, "a resume is not a tap");
+});
+
+test("the quick tick circle: workout rows pass it as RowShell's trailing slot, only on collapsed rows", () => {
+  const rows = code(readSrc("components/workout/workout-rows.tsx"));
+  assert.match(rows, /trailing=\{\s*open \? undefined : \(\s*<QuickTick /);
+  assert.match(rows, /onPress=\{\(\) => workout\.quickTick\(i\)\}/);
+  assert.match(rows, /onPlay=\{\(\) => workout\.open\(i\)\}/, "a thumbnail just opens its row");
+  assert.match(rows, /onHowTo=\{hold\}/, "How to do it holds the card");
+  const shell = code(readSrc("components/workout/workout-row.tsx"));
+  assert.match(shell, /\{!trailing && \(\s*<ChevronDown/, "the circle replaces the chevron");
+  assert.match(shell, /<\/button>\s*\) : \(\s*<div[^]*?\{head\}<\/div>\s*\)\}\s*\{trailing\}/, "a sibling of the head button, never inside it");
+  // browse-rows' SingleRow uses WorkoutRowBody without onHowTo: it stays optional.
+  assert.match(shell, /onHowTo\?: \(\) => void;/);
 });

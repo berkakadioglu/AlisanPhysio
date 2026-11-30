@@ -15,6 +15,11 @@ function asId(s: string | null | undefined): string | null {
   return s && ID_RE.test(s) && !RESERVED.has(s) ? s : null;
 }
 
+/** True for a playable-looking video id: exactly 11 id characters, not a reserved word. */
+export function isYouTubeId(id: string | null | undefined): id is string {
+  return asId(id) !== null;
+}
+
 function hostKind(hostname: string): "short" | "main" | "nocookie" | null {
   const h = hostname.toLowerCase().replace(/\.$/, "");
   if (h === "youtu.be" || h === "www.youtu.be") return "short";
@@ -27,7 +32,7 @@ function hostKind(hostname: string): "short" | "main" | "nocookie" | null {
  *  YouTube hosts count, and an id must be exactly 11 characters. */
 export function parseYouTubeId(url: string | null | undefined): string | null {
   if (!url) return null;
-  const s = url.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim(); // zero-width chars
+  const s = url.replace(/[​-‍⁠﻿]/g, "").trim(); // zero-width chars
   if (!s) return null;
   if (ID_RE.test(s)) return s; // a bare id
   const direct = idFromUrl(s);
@@ -78,10 +83,15 @@ export function effectiveVideoId(
   return parseYouTubeId(overrideUrl) ?? parseYouTubeId(libraryUrl);
 }
 
+/** The video's own page on YouTube. */
+export function youtubeWatchUrl(id: string): string {
+  return `https://www.youtube.com/watch?v=${id}`;
+}
+
 /** Canonical watch URL to store (or null if the input isn't a YouTube link). */
 export function normalizeYouTubeUrl(input: string): string | null {
   const id = parseYouTubeId(input);
-  return id ? `https://www.youtube.com/watch?v=${id}` : null;
+  return id ? youtubeWatchUrl(id) : null;
 }
 
 /** Privacy-friendly embed URL. */
@@ -99,16 +109,18 @@ export function youtubePlayerUrl(id: string): string {
 }
 
 /**
- * The player in "muted-loop" mode (the programme list and the workout): the
- * same tap-to-play URL, plus muted autoplay (iOS allows autoplay in an iframe
- * only when muted, so the first tap plays without a second tap on YouTube's own
- * button), no YouTube control bar (`controls=0`: our Pause / Sound row sits
- * BELOW the player, never over it), an endless loop of the one video (`loop`
- * needs `playlist=<id>`), and the IFrame API over postMessage (`enablejsapi`,
- * `origin`) for that row. `origin` is the page's own origin, never a path.
+ * The player in "muted-loop" mode (the programme list and the workout): it is
+ * mounted as soon as a row opens, with no tap of its own, so it autoplays
+ * MUTED (`mute=1`: iOS allows autoplay in an iframe only when muted, and the
+ * iframe allows autoplay), inline (`playsinline=1`), with YouTube's own
+ * controls (`controls=1`: fullscreen, sound and seeking come from YouTube), an
+ * endless loop of the one video (`loop` needs `playlist=<id>`) and the IFrame
+ * API over postMessage (`enablejsapi`, `origin`) so the page can pause it
+ * (see createYouTubeLoopCoordinator). `origin` is the page's own origin, never
+ * a path.
  */
 export function youtubeMutedLoopUrl(id: string, origin: string): string {
-  return `${youtubePlayerUrl(id)}&mute=1&controls=0&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+  return `${youtubePlayerUrl(id)}&mute=1&controls=1&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
 }
 
 /** The origin the nocookie player posts from, and the only one we post to. */
@@ -118,33 +130,25 @@ export const YOUTUBE_PLAYER_ORIGIN = "https://www.youtube-nocookie.com";
 export type YouTubePlayerUpdate = {
   /** The player answered our "listening" handshake: commands now reach it. */
   ready?: boolean;
-  /** The player's own muted flag. Careful: after a REFUSED unmute it still
-   *  says false (with the video paused); the refusal is `autoplayBlocked`. */
-  muted?: boolean;
   /** -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued. */
   playerState?: number;
-  /** The browser refused playback with sound (no gesture it accepts). */
-  autoplayBlocked?: boolean;
+  /** The IFrame API's onError: the video cannot play here (2 bad id, 5 HTML5
+   *  player error, 100 removed or private, 101 / 150 embedding not allowed,
+   *  153 no Referer). Any code counts; 0 when the player sent none. */
+  error?: number;
 };
 
 /** Player events we read. Any of them means the player handles commands. */
-const PLAYER_EVENTS = new Set([
-  "initialDelivery",
-  "onReady",
-  "infoDelivery",
-  "onStateChange",
-  "onVolumeChange",
-  "onAutoplayBlocked",
-]);
+const PLAYER_EVENTS = new Set(["initialDelivery", "onReady", "infoDelivery", "onStateChange", "onError"]);
 
 /**
  * Reads one IFrame API ("widget") message from the player. YouTube posts JSON
  * strings: {"event":"initialDelivery","info":{…}} and {"event":"onReady"} once
  * it hears us, then {"event":"infoDelivery","info":{…}} with only the CHANGED
- * fields (e.g. {"muted":true,"volume":100}, {"playerState":1,"currentTime":…}),
- * and the events we subscribed to ({"event":"onAutoplayBlocked"}). Anything
- * else (non-JSON, other events, odd shapes) gives null. Check the message's
- * origin and source BEFORE calling this.
+ * fields (e.g. {"playerState":1,"currentTime":…}), and the events we
+ * subscribed to ({"event":"onError","info":150}). Anything else (non-JSON,
+ * other events, odd shapes) gives null. Check the message's origin and source
+ * BEFORE calling this.
  */
 export function parseYouTubeMessage(data: unknown): YouTubePlayerUpdate | null {
   let msg: unknown = data;
@@ -160,38 +164,17 @@ export function parseYouTubeMessage(data: unknown): YouTubePlayerUpdate | null {
   if (typeof event !== "string" || !PLAYER_EVENTS.has(event)) return null;
 
   const update: YouTubePlayerUpdate = { ready: true };
-  if (event === "onAutoplayBlocked") update.autoplayBlocked = true;
+  if (event === "onError") {
+    const code = typeof info === "number" ? info : typeof info === "string" ? Number(info) : NaN;
+    update.error = Number.isFinite(code) ? code : 0;
+    return update;
+  }
   if (event === "onStateChange" && typeof info === "number") update.playerState = info;
   if (info && typeof info === "object") {
-    const { muted, playerState } = info as { muted?: unknown; playerState?: unknown };
-    if (typeof muted === "boolean") update.muted = muted;
+    const { playerState } = info as { playerState?: unknown };
     if (typeof playerState === "number" && Number.isFinite(playerState)) update.playerState = playerState;
   }
   return update;
-}
-
-/** What the muted-loop row shows: the sound and the play state the player last reported. */
-export type YouTubeLoopState = { muted: boolean; playing: boolean };
-
-/** Before the player reports anything: it autoplays muted. */
-export const YOUTUBE_LOOP_START: YouTubeLoopState = { muted: true, playing: true };
-
-/**
- * Folds one player update into the row's state. playerState 1 (playing),
- * 3 (buffering) and 0 (ended: loop=1 restarts it by itself) count as playing,
- * 2 as paused; -1 (unstarted) and 5 (cued) say nothing, since the player
- * passes through them while it starts or loops. A refusal while muted means
- * even muted autoplay was blocked (e.g. Low Power Mode), so the video stands
- * still; a refusal after "Sound on" is not a pause: linkYouTubePlayer falls
- * back to muted playback and the player's next reports say so.
- */
-export function reduceYouTubeLoop(state: YouTubeLoopState, update: YouTubePlayerUpdate): YouTubeLoopState {
-  const muted = typeof update.muted === "boolean" ? update.muted : state.muted;
-  let playing = state.playing;
-  if (update.playerState === 1 || update.playerState === 3 || update.playerState === 0) playing = true;
-  else if (update.playerState === 2) playing = false;
-  if (update.autoplayBlocked && muted) playing = false;
-  return muted === state.muted && playing === state.playing ? state : { muted, playing };
 }
 
 /** Our id in the widget protocol (each iframe is its own window, so one id is enough). */
@@ -201,11 +184,8 @@ const LISTEN_TRIES = 120; // keep knocking for ~30 s on a slow connection
 
 /** A live link to one muted-loop player iframe (see linkYouTubePlayer). */
 export type YouTubePlayerLink = {
-  /** Mute, or turn the sound on (unMute + full volume + play). Sent now if the
-   *  player listens, otherwise the latest choice is sent once it does. */
-  setMuted(muted: boolean): void;
-  /** Play or pause (playVideo / pauseVideo). Queued like setMuted: the latest
-   *  choice is sent once the player listens (a later "Sound on" also plays). */
+  /** Play or pause (playVideo / pauseVideo). Sent now if the player listens,
+   *  otherwise the latest choice is sent once it does. */
   setPlaying(playing: boolean): void;
   disconnect(): void;
 };
@@ -213,19 +193,12 @@ export type YouTubePlayerLink = {
 /**
  * Talks to a nocookie player iframe (loaded with enablejsapi=1&origin=…) over
  * the IFrame API's postMessage protocol, without YouTube's script: it knocks
- * with {"event":"listening"} until the player answers, then the player posts
- * its state (muted, playerState) and accepts {"event":"command","func":…}.
- * Only messages from the nocookie origin AND this iframe's window count.
- *
- * Sound on = unMute + setVolume 100 + playVideo. If the browser refuses it
- * (iOS without a gesture it accepts: the video pauses, the player still says
- * muted:false and fires onAutoplayBlocked), we go back to muted playback once
- * (mute + playVideo, always allowed), so the video keeps looping and the
- * player's muted:true report turns the button back to "Sound on".
- * Play / pause = playVideo / pauseVideo; a pause made before the player
- * listens is sent after any pending sound choice, so "Sound on, then Pause"
- * ends paused with sound, while "Pause, then Sound on" plays (sound on plays).
- * `win` is injectable for tests.
+ * with {"event":"listening"} until the player answers, then subscribes to
+ * onError, and the player posts its state (playerState) and accepts
+ * {"event":"command","func":…}. Only messages from the nocookie origin AND
+ * this iframe's window count. Play / pause = playVideo / pauseVideo; one made
+ * before the player listens is sent (latest only) once it does. `win` is
+ * injectable for tests.
  */
 export function linkYouTubePlayer(
   iframe: HTMLIFrameElement,
@@ -233,9 +206,7 @@ export function linkYouTubePlayer(
   win: Window = window,
 ): YouTubePlayerLink {
   let ready = false;
-  let pending: boolean | null = null; // the viewer's latest sound choice, not yet sent
-  let pendingPlay: boolean | null = null; // the viewer's latest play / pause, not yet sent
-  let soundAsked = false; // sound on was sent and not yet refused or muted again
+  let pendingPlay: boolean | null = null; // the latest play / pause, not yet sent
   let timer: number | undefined; // win.setInterval's id
   let tries = 0;
 
@@ -245,15 +216,6 @@ export function linkYouTubePlayer(
       YOUTUBE_PLAYER_ORIGIN,
     );
   const command = (func: string, args: unknown[] = []) => post({ event: "command", func, args });
-  const apply = (muted: boolean) => {
-    soundAsked = !muted;
-    if (muted) return command("mute");
-    command("unMute");
-    command("setVolume", [100]);
-    // A refused unmute pauses the video: playVideo either keeps it playing
-    // with sound or makes the player report onAutoplayBlocked.
-    command("playVideo");
-  };
   const applyPlay = (playing: boolean) => command(playing ? "playVideo" : "pauseVideo");
   const stop = () => {
     if (timer !== undefined) win.clearInterval(timer);
@@ -280,17 +242,10 @@ export function linkYouTubePlayer(
     if (!ready) {
       ready = true;
       stop();
-      // Events are opt-in; the refusal is the one the muted flag does not show.
-      command("addEventListener", ["onAutoplayBlocked"]);
-      if (pending !== null) apply(pending);
+      // Events are opt-in (playerState comes with every infoDelivery anyway).
+      command("addEventListener", ["onError"]);
       if (pendingPlay !== null) applyPlay(pendingPlay);
-      pending = null;
       pendingPlay = null;
-    }
-    if (update.autoplayBlocked && soundAsked) {
-      soundAsked = false; // once: never loop if even muted playback is blocked
-      command("mute");
-      command("playVideo");
     }
     onUpdate(update);
   };
@@ -303,11 +258,6 @@ export function linkYouTubePlayer(
   if (iframe.contentDocument === null) listen();
 
   return {
-    setMuted(muted) {
-      if (ready) return apply(muted);
-      pending = muted;
-      if (!muted) pendingPlay = null; // sound on plays: an earlier pause is overridden
-    },
     setPlaying(playing) {
       if (ready) applyPlay(playing);
       else pendingPlay = playing;
@@ -320,6 +270,178 @@ export function linkYouTubePlayer(
   };
 }
 
+/**
+ * A report that contradicts our last play / pause within this long after it
+ * reached the player was most likely posted before the command landed (or is
+ * the URL's own autoplay starting): we ask again once instead of reading it as
+ * the viewer's tap on YouTube's controls.
+ */
+export const YOUTUBE_LOOP_GRACE_MS = 1000;
+
+/** The URL's own autoplay starts within this long after the player is ready. */
+export const YOUTUBE_LOOP_AUTOPLAY_MS = 5000;
+
+/** One registered muted-loop player (see createYouTubeLoopCoordinator). */
+export type YouTubeLoopHandle = {
+  /** The share of its 16:9 box on screen, 0 to 1 (IntersectionObserver). */
+  setVisibility(ratio: number): void;
+  /** One update from its postMessage link (playerState is what counts). */
+  report(update: YouTubePlayerUpdate): void;
+  unregister(): void;
+};
+
+export type YouTubeLoopCoordinator = {
+  /** A player mounted (its row opened). `command` plays (true) or pauses it. */
+  register(command: (play: boolean) => void): YouTubeLoopHandle;
+  /** document.visibilityState: nothing plays while the page is hidden. */
+  setPageVisible(visible: boolean): void;
+};
+
+type LoopPlayer = {
+  /** Open order; the viewer's own play on YouTube's controls moves it to the front. */
+  seq: number;
+  /** 0 off screen, 1 on screen but under half, 2 at least half on screen. */
+  zone: 0 | 1 | 2;
+  /** What we last asked for (the URL's autoplay=1 counts as asking to play). */
+  want: boolean;
+  /** The viewer's own play / pause on YouTube's controls. It holds until the
+   *  player crosses a visibility line (zone change) or another row opens. */
+  hold: "play" | "pause" | null;
+  /** When `want` was last asked. */
+  sentAt: number;
+  /** The player's first report (our commands reach it from then on). */
+  readyAt: number | null;
+  /** It has reported playing at least once. */
+  played: boolean;
+  /** The current `want` was already asked again once. */
+  resent: boolean;
+  command: (play: boolean) => void;
+};
+
+const zoneOf = (ratio: number): 0 | 1 | 2 => (ratio >= 0.5 ? 2 : ratio > 0 ? 1 : 0);
+
+/**
+ * "One video at a time" for the muted-loop players of a page (pure: the
+ * caller wires IntersectionObserver, visibilitychange and the postMessage
+ * link; `now` is injectable for tests).
+ *
+ * The rule: while the page is visible, the player that is at least half on
+ * screen and was opened most recently plays; every other one is paused. Each
+ * player autoplays from its URL, so a new one counts as "asked to play" and is
+ * only told to pause when the rule says so. Commands go out only when a
+ * player's wanted state changes, so the coordinator never repeats itself.
+ *
+ * The viewer's own taps on YouTube's controls (read from the player's state
+ * reports: a pause or a play we did not ask for) are not fought:
+ * - a pause holds while the player stays where it is; scrolling it under half
+ *   (or off screen) and back resumes it, a hidden page does not;
+ * - a play makes that player the one that plays (the others pause), even if it
+ *   is under half on screen, until it crosses a visibility line;
+ * - opening another row wins over an earlier play.
+ * A report that contradicts our last command within YOUTUBE_LOOP_GRACE_MS is
+ * not the viewer: the command is sent again (once). Nor is the very first
+ * "playing" within YOUTUBE_LOOP_AUTOPLAY_MS of the player being ready while we
+ * want it paused (the URL's autoplay starting after our pause): it is paused.
+ */
+export function createYouTubeLoopCoordinator(now: () => number = () => Date.now()): YouTubeLoopCoordinator {
+  const players = new Set<LoopPlayer>();
+  let seq = 0;
+  let pageVisible = true;
+
+  const ask = (p: LoopPlayer, play: boolean) => {
+    p.want = play;
+    p.sentAt = now();
+    p.resent = false;
+    p.command(play);
+  };
+  const dropPlayHolds = (except?: LoopPlayer) => {
+    for (const q of players) if (q !== except && q.hold === "play") q.hold = null;
+  };
+  const decide = () => {
+    let active: LoopPlayer | null = null;
+    if (pageVisible) {
+      for (const p of players) {
+        if (p.hold === "play") {
+          active = p;
+          break;
+        }
+        if (p.zone === 2 && (!active || p.seq > active.seq)) active = p;
+      }
+    }
+    const play = active && active.hold !== "pause" ? active : null;
+    // Pauses first, so two videos never play at once, even for a moment.
+    for (const p of players) if (p !== play && p.want) ask(p, false);
+    if (play && !play.want) ask(play, true);
+  };
+
+  return {
+    register(command) {
+      const p: LoopPlayer = {
+        seq: ++seq,
+        zone: 2, // assumed until its first visibility report (and without IntersectionObserver)
+        want: true,
+        hold: null,
+        sentAt: now(),
+        readyAt: null,
+        played: false,
+        resent: false,
+        command,
+      };
+      dropPlayHolds();
+      players.add(p);
+      decide();
+      return {
+        setVisibility(ratio) {
+          const zone = zoneOf(ratio);
+          if (!players.has(p) || zone === p.zone) return;
+          p.zone = zone;
+          p.hold = null;
+          decide();
+        },
+        report(update) {
+          if (!players.has(p)) return;
+          const t = now();
+          if (p.readyAt === null) p.readyAt = t;
+          const state = update.playerState;
+          if (state !== 1 && state !== 2) return; // buffering, ended (loops), cued, unstarted: no news
+          const playing = state === 1;
+          const firstPlay = playing && !p.played;
+          if (playing) p.played = true;
+          if (playing === p.want) return;
+          if (firstPlay && p.hold === null && t - p.readyAt < YOUTUBE_LOOP_AUTOPLAY_MS) {
+            // The URL's autoplay started after we asked for a pause.
+            p.sentAt = t;
+            p.command(false);
+            return;
+          }
+          if (!p.resent && t - Math.max(p.sentAt, p.readyAt) < YOUTUBE_LOOP_GRACE_MS) {
+            p.resent = true;
+            p.sentAt = t;
+            p.command(p.want);
+            return;
+          }
+          // The viewer's own tap on YouTube's controls.
+          p.want = playing;
+          p.hold = playing ? "play" : "pause";
+          if (playing) {
+            p.seq = ++seq;
+            dropPlayHolds(p);
+          }
+          decide();
+        },
+        unregister() {
+          if (players.delete(p)) decide();
+        },
+      };
+    },
+    setPageVisible(visible) {
+      if (visible === pageVisible) return;
+      pageVisible = visible;
+      decide();
+    },
+  };
+}
+
 /** Thumbnail used for the click-to-load facade. */
 export function youtubeThumb(id: string): string {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
@@ -328,6 +450,15 @@ export function youtubeThumb(id: string): string {
 /** The small 16:9 list thumbnail (mqdefault is 320×180, no black bars). */
 export function youtubeListThumb(id: string): string {
   return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+}
+
+/**
+ * A loaded (or failed) mq / hq thumbnail that shows no picture: broken
+ * (naturalWidth 0) or YouTube's 120×90 grey "no thumbnail" placeholder, which
+ * it serves for a removed or unknown video instead of an error.
+ */
+export function isMissingYouTubeThumb(naturalWidth: number): boolean {
+  return naturalWidth <= 120;
 }
 
 /**

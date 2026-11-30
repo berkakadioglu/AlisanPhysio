@@ -3,6 +3,7 @@ import { requireStaff } from "@/lib/admin-auth";
 import { loadLibrary } from "@/lib/categories";
 import { loadSavedDaysForEditor } from "@/lib/templates";
 import { defaultNewMonth, nextMonthISO } from "@/lib/month";
+import { monthName, requestedNewMonth } from "@/lib/admin-client-programmes";
 import { daysCount, exercisesCount, isLang, monthTitle, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { loadEditorDays } from "@/lib/program-editor-loader";
@@ -14,7 +15,7 @@ import ProgramEditor from "@/app/admin/program-editor";
 import { asEditorDays } from "@/app/admin/editor/day-ops";
 import NewProgrammeChooser, { type ProgrammeChoice } from "./new-programme-chooser";
 
-type Query = { copyFrom?: string; days?: string | string[]; start?: string };
+type Query = { copyFrom?: string; days?: string | string[]; start?: string; month?: string | string[] };
 
 type ProgramRow = {
   id: string;
@@ -23,11 +24,6 @@ type ProgramRow = {
   exercises: { count: number }[];
   program_days: { title: string | null; order_index: number }[];
 };
-
-/** "November" (the month alone, in the UI language). */
-function monthName(iso: string, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang, { month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-}
 
 /** "3 days · Upper body · Lower body · 49 exercises" */
 function programmeSummary(p: ProgramRow, lang: Lang): string {
@@ -41,8 +37,11 @@ function programmeSummary(p: ProgramRow, lang: Lang): string {
  * ("Continue from <month>", build it from saved days, or a catalogue
  * programme). With ?copyFrom=<programme>, ?days=<saved day ids | blank,…> or
  * ?start=blank it is the editor, prefilled with copies; nothing is written
- * until Save. The month logic is unchanged: a copy is for the month after its
- * source, anything else for the first month without a programme.
+ * until Save. The month: ?month=YYYY-MM-01 (the client page's "Copy to" and
+ * empty-slot links) when it is the first of a month, not before the current
+ * month (client's time zone) and not taken; otherwise a copy is for the
+ * month after its source, anything else for the first month without a
+ * programme. The choice page passes ?month on to the editor links.
  */
 export default async function NewProgramPage({
   params,
@@ -76,12 +75,14 @@ export default async function NewProgramPage({
     ]);
     if (programs.error) throw new Error("Could not load programmes");
     const rows = programs.data ?? [];
-    const month = defaultNewMonth(rows.map((p) => p.month_start_date), new Date(), client.timezone);
+    const taken = rows.map((p) => p.month_start_date);
+    const requested = requestedNewMonth(query.month, taken, new Date(), client.timezone);
+    const month = requested ?? defaultNewMonth(taken, new Date(), client.timezone);
     const choices: ProgrammeChoice[] = rows.map((p) => ({
       id: p.id,
       title: p.title,
       from: monthName(p.month_start_date, lang),
-      to: monthName(nextMonthISO(p.month_start_date), lang),
+      to: monthName(requested ?? nextMonthISO(p.month_start_date), lang),
       summary: programmeSummary(p, lang),
     }));
     return (
@@ -92,6 +93,7 @@ export default async function NewProgramPage({
             clientId={id}
             clientName={clientName}
             monthLabel={monthTitle(month, lang)}
+            month={requested}
             programmes={choices}
             savedDays={savedDays}
             savedDaysFailed={savedDaysFailed}
@@ -109,7 +111,8 @@ export default async function NewProgramPage({
   ]);
   if (used.error) throw new Error("Could not load programme months");
   const usedMonths = (used.data ?? []).map((p) => p.month_start_date as string);
-  let month = defaultNewMonth(usedMonths, new Date(), client.timezone);
+  const requested = requestedNewMonth(query.month, usedMonths, new Date(), client.timezone);
+  let month = requested ?? defaultNewMonth(usedMonths, new Date(), client.timezone);
   let notes = "";
   let days: EditorDay[] = [];
   let missing = 0;
@@ -120,7 +123,7 @@ export default async function NewProgramPage({
     const source = own ?? catalog;
     if (!source) notFound();
     if (source.kind === "catalog") redirect(`/admin/programs/${source.id}/assign?client=${id}`);
-    if (source.kind === "client") month = nextMonthISO(source.month_start_date);
+    if (source.kind === "client") month = requested ?? nextMonthISO(source.month_start_date);
     days = asEditorDays(await loadEditorDays(supabase, source.id, t(lang, "editor.ungrouped")));
     notes = source.notes ?? "";
   } else if (tokens.length > 0) {

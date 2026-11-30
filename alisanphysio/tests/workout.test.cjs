@@ -21,6 +21,8 @@ const {
   upNextView,
   upNextFraction,
   upNextDue,
+  upNextSpent,
+  unfinishedRequired,
   allRequiredTicked,
   progressFraction,
   currentPosition,
@@ -201,7 +203,7 @@ test("completing the open row shows the Up next card; unticking it takes the car
   s = tick(s, 0, 1, T0 + 2000);
   assert.equal(s.upNext, null);
   s = tick(s, 0, 2, T0 + 3000);
-  assert.deepEqual(s.upNext, { from: 0, startedAt: T0 + 3000, held: false });
+  assert.deepEqual(s.upNext, { from: 0, spentMs: 0, since: T0 + 3000, held: false });
   s = tick(s, 0, 2, T0 + 4000);
   assert.equal(s.ticks[0], 2);
   assert.equal(s.upNext, null, "no longer complete: no card");
@@ -302,6 +304,90 @@ test("the countdown: 5 s, then due; a hold stops it for good but the card stays;
   assert.equal(upNextFraction(s, ASKS, T0 + 2500), 0);
 });
 
+test("the countdown pauses and resumes: it keeps the time already spent and runs only while it runs", () => {
+  let s = fill(newSession(ASKS, T0), 0, T0);
+  assert.deepEqual(s.upNext, { from: 0, spentMs: 0, since: T0, held: false });
+  assert.equal(upNextSpent(s.upNext, T0 + 2000), 2000);
+
+  // Off screen (or the page hidden) after 2 s: paused, 2 s kept.
+  s = act(s, { type: "pauseUpNext", now: T0 + 2000 });
+  assert.deepEqual(s.upNext, { from: 0, spentMs: 2000, since: null, held: false });
+  assert.equal(upNextFraction(s, ASKS, T0 + 60_000), 0.4, "a paused card keeps its fill");
+  assert.equal(upNextDue(s, ASKS, T0 + 60_000), false, "a paused card never runs out");
+  assert.equal(act(s, { type: "pauseUpNext", now: T0 + 3000 }), s, "pausing twice changes nothing");
+
+  // Back on screen at 30 s: resumes where it was, due after 3 more seconds.
+  s = act(s, { type: "resumeUpNext", now: T0 + 30_000 });
+  assert.deepEqual(s.upNext, { from: 0, spentMs: 2000, since: T0 + 30_000, held: false });
+  assert.equal(act(s, { type: "resumeUpNext", now: T0 + 31_000 }), s, "resuming a running card changes nothing");
+  assert.equal(upNextFraction(s, ASKS, T0 + 31_500), 0.7);
+  assert.equal(upNextDue(s, ASKS, T0 + 32_999), false);
+  assert.equal(upNextDue(s, ASKS, T0 + 33_000), true);
+
+  // Several pauses add up; the spent time never passes the 5 s.
+  let p = act(s, { type: "pauseUpNext", now: T0 + 31_000 });
+  assert.equal(p.upNext.spentMs, 3000);
+  p = act(p, { type: "resumeUpNext", now: T0 + 40_000 });
+  p = act(p, { type: "pauseUpNext", now: T0 + 90_000 });
+  assert.equal(p.upNext.spentMs, UP_NEXT_MS);
+  assert.equal(upNextSpent(null, T0), 0);
+
+  // Pause and resume touch nothing else: not the ticks, not the last tick, not the open row.
+  assert.deepEqual({ ...p, upNext: null }, { ...s, upNext: null });
+
+  // A held card ignores both; no card: nothing.
+  const held = act(s, { type: "hold", now: T0 + 31_000 });
+  assert.equal(act(held, { type: "pauseUpNext", now: T0 + 32_000 }), held);
+  assert.equal(act(act(held, { type: "pauseUpNext", now: T0 + 32_000 }), { type: "resumeUpNext", now: T0 + 33_000 }), held);
+  const none = newSession(ASKS, T0);
+  assert.equal(act(none, { type: "pauseUpNext", now: T0 }), none);
+  assert.equal(act(none, { type: "resumeUpNext", now: T0 }), none);
+});
+
+test("the countdown stops for good only on Not yet, another row, an untick, How to do it, the Finish panel or finishing", () => {
+  const counting = fill(newSession(ASKS, T0), 0, T0);
+  // Not yet, How to do it and the Finish panel send hold.
+  const held = act(counting, { type: "hold", now: T0 + 1000 });
+  assert.equal(held.upNext.held, true);
+  assert.equal(act(held, { type: "resumeUpNext", now: T0 + 2000 }).upNext.held, true, "held for good, resume does not undo it");
+  // Opening another row drops the card.
+  assert.equal(openAt(counting, 3, T0 + 1000).upNext, null);
+  // Unticking the card's own row takes the card away.
+  assert.equal(tick(counting, 0, 2, T0 + 1000).upNext, null);
+  // Unticking another row (its circle) holds the card.
+  let other = act(counting, { type: "quickTick", position: 3, now: T0 + 500 });
+  assert.equal(other.upNext.held, false, "marking another row done does not stop it");
+  other = act(other, { type: "quickTick", position: 3, now: T0 + 1500 });
+  assert.equal(other.ticks[3], 0);
+  assert.equal(other.upNext.held, true, "clearing another row's ticks is an untick: stopped for good");
+  // Finishing ends it.
+  const finished = act(counting, { type: "finish", now: T0 + 1000 });
+  assert.equal(finished.upNext, null);
+  // Nothing else holds: time passing, a pause and a resume.
+  let s = act(counting, { type: "clock", now: T0 + 1000 });
+  s = act(act(s, { type: "pauseUpNext", now: T0 + 1500 }), { type: "resumeUpNext", now: T0 + 9000 });
+  assert.equal(s.upNext.held, false);
+});
+
+test("the countdown starts from zero when the card starts counting only now (the optional below ticked from its circle)", () => {
+  let s = newSession(ASKS, T0);
+  for (const p of [0, 1, 2]) s = fill(openAt(s, p, T0), p, T0);
+  s = fill(openAt(s, 3, T0), 3, T0 + 1000);
+  assert.equal(upNextView(s, ASKS).kind, "optional-next");
+  // 20 s later the client ticks the optional row below from its circle: "Do it", and done.
+  s = act(s, { type: "quickTick", position: 4, now: T0 + 21_000 });
+  assert.equal(upNextView(s, ASKS).kind, "next");
+  assert.equal(upNextView(s, ASKS).target, 5);
+  assert.deepEqual(s.upNext, { from: 3, spentMs: 0, since: T0 + 21_000, held: false }, "a fresh 5 s, not due at once");
+  assert.equal(upNextDue(s, ASKS, T0 + 21_000), false);
+  // A paused card that starts counting stays paused, from zero.
+  let p = newSession(ASKS, T0);
+  for (const q of [0, 1, 2]) p = fill(openAt(p, q, T0), q, T0);
+  p = act(fill(openAt(p, 3, T0), 3, T0 + 1000), { type: "pauseUpNext", now: T0 + 4000 });
+  p = act(p, { type: "quickTick", position: 4, now: T0 + 21_000 });
+  assert.deepEqual(p.upNext, { from: 3, spentMs: 0, since: null, held: false });
+});
+
 test("next: opens the next row below and drops the card; at the end it finishes", () => {
   let s = fill(newSession(ASKS, T0), 0, T0 + 1000);
   s = act(s, { type: "next", now: T0 + 6000 });
@@ -330,7 +416,7 @@ test("Skip today from the card hides the optional row and restarts the countdown
   s = act(s, { type: "skipOptional", position: 4, now: T0 + 3000 });
   assert.equal(s.hidden[4], true);
   assert.equal(s.open, 3, "the card stays in its row");
-  assert.deepEqual(s.upNext, { from: 3, startedAt: T0 + 3000, held: false });
+  assert.deepEqual(s.upNext, { from: 3, spentMs: 0, since: T0 + 3000, held: false });
   assert.deepEqual(upNextView(s, ASKS), { kind: "next", from: 3, target: 5, leftover: null, counts: true });
   // Undo brings it back.
   const undone = act(s, { type: "unhide", position: 4, now: T0 + 4000 });
@@ -362,6 +448,71 @@ test("Do it: the optional row is accepted, opened, and then counts as required",
   assert.equal(s.open, 4);
   assert.equal(s.upNext, null);
   assert.equal(isRequired(s, ASKS, 4), true);
+});
+
+test("quick tick on a collapsed row: an unfinished row gets all its units, without opening it, scrolling or a card", () => {
+  let s = newSession(ASKS, T0); // row 0 open
+  s = act(s, { type: "quickTick", position: 2, now: T0 + 5000 });
+  assert.equal(s.ticks[2], 2, "both sides of the timed each side");
+  assert.equal(s.open, 0, "the open row stays open");
+  assert.equal(s.upNext, null, "no Up next card");
+  assert.equal(s.lastTickAt, T0 + 5000);
+  assert.equal(isComplete(s, ASKS, 2), true);
+  // A partly ticked row is not filled: the circle marks the rest.
+  s = openAt(s, 0, T0);
+  s = tick(s, 0, 0, T0 + 6000);
+  s = openAt(s, null, T0 + 7000);
+  s = act(s, { type: "quickTick", position: 0, now: T0 + 8000 });
+  assert.equal(s.ticks[0], 3);
+  // A filled circle clears every tick of that row.
+  s = act(s, { type: "quickTick", position: 0, now: T0 + 9000 });
+  assert.equal(s.ticks[0], 0);
+  assert.equal(s.lastTickAt, T0 + 9000, "clearing counts as a tick action too");
+});
+
+test("quick tick: an unanswered optional counts as Do it; clearing it makes it optional again; skipped and open rows are unchanged", () => {
+  let s = openAt(newSession(ASKS, T0), null, T0);
+  s = act(s, { type: "quickTick", position: 4, now: T0 + 1000 });
+  assert.equal(s.ticks[4], 3);
+  assert.equal(s.accepted[4], true);
+  assert.equal(isRequired(s, ASKS, 4), true);
+  s = act(s, { type: "quickTick", position: 4, now: T0 + 2000 });
+  assert.equal(s.ticks[4], 0);
+  assert.equal(s.accepted[4], false, "undo: back to unanswered, it does not count");
+  assert.equal(isRequired(s, ASKS, 4), false);
+
+  const skipped = act(s, { type: "skipOptional", position: 4, now: T0 + 3000 });
+  assert.equal(act(skipped, { type: "quickTick", position: 4, now: T0 + 4000 }), skipped, "a skipped row keeps its Undo line");
+  const open = openAt(s, 1, T0 + 5000);
+  assert.equal(act(open, { type: "quickTick", position: 1, now: T0 + 6000 }), open, "the open row has tick buttons, not a circle");
+  assert.equal(act(open, { type: "quickTick", position: 42, now: T0 + 6000 }), open);
+});
+
+test("quick tick clears that row's timer and leaves the others alone", () => {
+  let s = openAt(newSession(ASKS, T0), 2, T0);
+  s = act(s, { type: "ring", position: 2, now: T0 });
+  s = openAt(s, 3, T0 + 10_000); // the countdown pauses while away
+  assert.equal(s.timer.position, 2);
+  s = act(s, { type: "quickTick", position: 2, now: T0 + 12_000 });
+  assert.equal(s.ticks[2], 2);
+  assert.equal(s.timer, null);
+  // Another row's paused timer stays.
+  let t = act(openAt(newSession(ASKS, T0), 2, T0), { type: "ring", position: 2, now: T0 });
+  t = openAt(t, 3, T0 + 10_000);
+  t = act(t, { type: "quickTick", position: 5, now: T0 + 11_000 });
+  assert.deepEqual(t.timer, { position: 2, baseMs: 10_000, since: null, targetTicked: false });
+});
+
+test("unfinishedRequired: the required rows not fully ticked; skipped and unanswered optional rows do not count", () => {
+  let s = newSession(ASKS, T0);
+  assert.deepEqual(unfinishedRequired(s, ASKS), [0, 1, 2, 3, 5]);
+  s = tick(s, 0, 1, T0); // partly ticked still counts
+  s = act(s, { type: "quickTick", position: 3, now: T0 });
+  assert.deepEqual(unfinishedRequired(s, ASKS), [0, 1, 2, 5]);
+  s = act(s, { type: "acceptOptional", position: 4, now: T0 });
+  assert.deepEqual(unfinishedRequired(s, ASKS), [0, 1, 2, 4, 5]);
+  s = act(s, { type: "skipOptional", position: 4, now: T0 });
+  assert.deepEqual(unfinishedRequired(s, ASKS), [0, 1, 2, 5]);
 });
 
 test("open by hand: the card goes when another row opens; closing every row is allowed", () => {
@@ -439,7 +590,7 @@ test("timer 30-45 sec each side: down to 30 (auto tick), extra time up to 45 (st
   assert.equal(s.ticks[2], 2);
   s = act(s, { type: "ring", position: 2, now: T0 + 82_000 });
   assert.equal(s.timer, null);
-  assert.deepEqual(s.upNext, { from: 2, startedAt: T0 + 82_000, held: false });
+  assert.deepEqual(s.upNext, { from: 2, spentMs: 0, since: T0 + 82_000, held: false });
   assert.equal(timerState(s, ASKS, 2, T0 + 82_000).phase, "done");
   assert.equal(act(s, { type: "ring", position: 2, now: T0 + 83_000 }), s, "a complete row's ring does nothing");
 });
@@ -570,6 +721,7 @@ test("finishEntry: minutes from Start to the last tick, done / total of the requ
     minutes: 41,
     done: 3,
     total: 5,
+    marked: 0,
     leftOut: ["Isometric Neck Rotation", "Leg Curl"],
   });
   // An accepted optional counts; minutes never below one.
@@ -596,8 +748,44 @@ test("finish: the strip's Finish sets finishedAt; the single-exercise day writes
     minutes: null,
     done: 1,
     total: 1,
+    marked: 0,
     leftOut: [],
   });
+});
+
+test("finishEntry with markRest: the rows not ticked are marked, done stays the rows really ticked, nothing is left out", () => {
+  const meta = { dayNumber: 2, dayTitle: "Lower body" };
+  let s = newSession(ASKS, T0);
+  s = act(s, { type: "skipOptional", position: 4, now: T0 });
+  for (const p of [0, 2]) s = fill(openAt(s, p, T0), p, T0 + 20 * MIN);
+  s = tick(openAt(s, 1, T0 + 20 * MIN), 1, 0, T0 + 25 * MIN);
+  s = tick(openAt(s, 3, T0 + 25 * MIN), 3, 0, T0 + 25 * MIN);
+  s = tick(s, 3, 0, T0 + 26 * MIN); // ticked, then unticked
+  const plain = finishEntry(s, ASKS, meta, T0 + 30 * MIN);
+  assert.deepEqual([plain.done, plain.total, plain.marked, plain.leftOut], [3, 5, 0, ["Wall Jefferson Curl", "Leg Curl"]]);
+  const marked = finishEntry(s, ASKS, meta, T0 + 30 * MIN, { markRest: true });
+  assert.deepEqual(marked, {
+    dayNumber: 2,
+    dayTitle: "Lower body",
+    finishedAt: T0 + 30 * MIN,
+    minutes: 26,
+    done: 3,
+    total: 5,
+    marked: 2,
+    leftOut: [],
+  });
+  // Skipped and unanswered optional rows are never marked.
+  const t = finishEntry(fill(newSession(ASKS, T0), 0, T0 + MIN), ASKS, meta, T0 + 2 * MIN, { markRest: true });
+  assert.deepEqual([t.done, t.total, t.marked, t.leftOut], [1, 5, 4, []], "the unanswered optional row 4 is not counted");
+  // Nothing ticked, but the rest marked: still an entry (the client did it without ticking).
+  const none = finishEntry(newSession(ASKS, T0), ASKS, meta, T0 + 40 * MIN, { markRest: true });
+  assert.deepEqual([none.done, none.total, none.marked, none.minutes], [0, 5, 5, 1]);
+  // Nothing ticked and nothing marked: no entry, as before.
+  assert.equal(finishEntry(newSession(ASKS, T0), ASKS, meta, T0 + MIN, { markRest: false }), null);
+  // Everything ticked: nothing to mark.
+  let all = act(newSession(ASKS, T0), { type: "skipOptional", position: 4, now: T0 });
+  for (const p of [0, 1, 2, 3, 5]) all = fill(openAt(all, p, T0), p, T0 + MIN);
+  assert.equal(finishEntry(all, ASKS, meta, T0 + 2 * MIN, { markRest: true }).marked, 0);
 });
 
 test("auto-close: a workout whose last tick is more than 12 h old is stale", () => {
@@ -618,6 +806,7 @@ const entry = (n, dayNumber = 1, extra = {}) => ({
   minutes: 30,
   done: 5,
   total: 6,
+  marked: 0,
   leftOut: ["Leg Curl"],
   ...extra,
 });
@@ -643,12 +832,23 @@ test("log: newest first, at most 30; the last entry per day; one entry can be ta
 test("log storage: a round trip keeps the entries exactly; broken data and broken entries are dropped", () => {
   const log = [entry(2, 1), entry(1, 2, { minutes: null, leftOut: [] })];
   assert.deepEqual(parseLog(serializeLog(log)), log);
-  assert.deepEqual(Object.keys(JSON.parse(serializeLog(log))[0]).sort(), ["dayNumber", "dayTitle", "done", "finishedAt", "leftOut", "minutes", "total"]);
+  assert.deepEqual(Object.keys(JSON.parse(serializeLog(log))[0]).sort(), ["dayNumber", "dayTitle", "done", "finishedAt", "leftOut", "marked", "minutes", "total"]);
   assert.deepEqual(parseLog(null), []);
   assert.deepEqual(parseLog("{nope"), []);
   assert.deepEqual(parseLog('{"a":1}'), []);
   const mixed = JSON.stringify([entry(3), { dayNumber: "x" }, { ...entry(2), leftOut: [1] }, { ...entry(1), minutes: -4 }, entry(0)]);
   assert.deepEqual(parseLog(mixed), [entry(3), entry(0)]);
+});
+
+test("log storage: marked is kept; an old entry without it reads as 0; broken marked values drop the entry", () => {
+  const log = [entry(3, 1, { marked: 1, done: 4, leftOut: [] })];
+  assert.deepEqual(parseLog(serializeLog(log)), log);
+  const old = entry(2, 2);
+  delete old.marked;
+  assert.deepEqual(parseLog(JSON.stringify([old])), [{ ...old, marked: 0 }], "the key stays v1: old entries parse");
+  assert.deepEqual(parseLog(JSON.stringify([{ ...old, marked: -1 }, { ...old, marked: 1.5 }, { ...old, marked: "2" }])), []);
+  assert.deepEqual(parseLog(JSON.stringify([{ ...old, done: 5, total: 6, marked: 2 }])), [], "done + marked never passes total");
+  assert.deepEqual(parseLog(JSON.stringify([{ ...old, done: 4, total: 6, marked: 2, leftOut: [] }])).length, 1);
 });
 
 test("storage keys: v2 sessions per day, one v1 log per scope; the v1 prefix is legacy", () => {
@@ -678,7 +878,7 @@ test("session storage: a round trip restores ticks, hidden, accepted, the open r
   const withCard = fill(openAt(s, 1, T0 + 6 * MIN), 1, T0 + 7 * MIN);
   assert.equal(withCard.upNext.held, false);
   const restored = parseStoredSession(serializeSession(withCard, fp), fp, ASKS);
-  assert.deepEqual(restored.upNext, { ...withCard.upNext, held: true }, "a reload never moves on by itself");
+  assert.deepEqual(restored.upNext, { from: withCard.upNext.from, spentMs: 0, since: null, held: true }, "a reload never moves on by itself");
 });
 
 test("session storage: another version, another day, a broken shape or a finished session gives null; ticks are clamped to the units", () => {

@@ -5,19 +5,32 @@ import { requireStaff } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BRAND_NAME } from "@/lib/constants";
 import type { Profile, ClientProgram, ProgramReview } from "@/lib/types";
-import { bucketForMonthStart, type Bucket } from "@/lib/month";
-import { isLang, t, type Lang } from "@/lib/i18n";
+import { daysCount, formatDay, formatMonth, isLang, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import {
+  PAST_VISIBLE,
+  copyToNextMonth,
+  editHref,
+  firstNameOr,
+  latestBefore,
+  layoutClientProgrammes,
+  libraryCopyHref,
+  monthName,
+  newProgrammeHref,
+  reviewDates,
+  viewAsClientHref,
+  type CopyTarget,
+} from "@/lib/admin-client-programmes";
 import AdminHeader from "@/app/admin/admin-header";
-import ProgramExportButton from "@/components/program-export-button";
-import ShareButton from "@/app/admin/share-dialog";
+import type { ShareTarget } from "@/app/admin/share-dialog";
 import { SHARE_UNAVAILABLE, loadShareStates } from "@/lib/share-state";
-import ProgramCard from "@/app/dashboard/program-card";
-import ResetPasswordButton from "./reset-password-button";
 import NutritionToggle from "./nutrition-toggle";
-import ManageClientButton from "./manage-client-button";
-import SendNotificationButton from "./send-notification-button";
+import ClientActionsMenu from "./client-actions-menu";
 import ProgramReviewsList from "./program-reviews-list";
+import ProgrammeRows, { type ProgrammeRowData } from "./programme-rows";
+import { EmptySlot, ProgrammeSlotCard } from "./programme-slot";
+import type { CopyView } from "./programme-actions";
+import { countPill, primaryButton, secondaryButton, sectionLabel } from "./ui";
 
 export const metadata: Metadata = {
   title: `Client · ${BRAND_NAME}`,
@@ -33,12 +46,6 @@ function dayTitlesOf(p: ProgramWithCount): string[] {
     .sort((a, b) => a.order_index - b.order_index)
     .map((d) => d.title ?? "");
 }
-
-const SECTIONS: { key: Bucket; labelKey: string; emptyKey: string }[] = [
-  { key: "current", labelKey: "dash.thisMonth", emptyKey: "admin.emptyCurrent" },
-  { key: "upcoming", labelKey: "bucket.upcoming", emptyKey: "admin.emptyUpcoming" },
-  { key: "past", labelKey: "bucket.past", emptyKey: "admin.emptyPast" },
-];
 
 export default async function AdminClientDetailPage({
   params,
@@ -96,37 +103,86 @@ export default async function AdminClientDetailPage({
 
   const rows = programs ?? [];
   const shares = await loadShareStates(supabase, rows.map((p) => p.id));
-  const buckets: Record<Bucket, ProgramWithCount[]> = {
-    past: [],
-    current: [],
-    upcoming: [],
-  };
-  for (const p of rows) buckets[bucketForMonthStart(p.month_start_date, new Date(), client.timezone)].push(p);
-  buckets.upcoming.reverse();
+  const layout = layoutClientProgrammes(rows, new Date(), client.timezone);
+  const usedMonths = rows.map((p) => p.month_start_date);
+  const reviewed = reviewDates(reviews ?? [], client.timezone);
 
-  const displayName = client.full_name?.trim() || email || "Unnamed client";
+  const displayName = client.full_name?.trim() || email || t(lang, "catalog.unnamedClient");
+  const firstName = firstNameOr(client.full_name, displayName);
+
+  const copyView = (p: ProgramWithCount): CopyView | null => {
+    const target: CopyTarget | null = copyToNextMonth(p, layout, usedMonths, id);
+    if (!target) return null;
+    if (target.kind === "free") return { kind: "free", monthName: monthName(target.month, lang), href: target.href };
+    return {
+      kind: "taken",
+      monthName: monthName(target.month, lang),
+      sourceName: monthName(p.month_start_date, lang),
+      openHref: target.openHref,
+      freeName: monthName(target.freeMonth, lang),
+      freeHref: target.freeHref,
+    };
+  };
+  const shareTarget = (p: ProgramWithCount): ShareTarget => ({
+    programId: p.id,
+    kind: "client",
+    title: p.title,
+    monthStart: p.month_start_date,
+    clientName: client.full_name ?? null,
+    defaultLang: clientLang,
+  });
+  const rowData = (p: ProgramWithCount, withReview: boolean): ProgrammeRowData => {
+    const titles = dayTitlesOf(p);
+    const sent = reviewed.get(p.id);
+    return {
+      id: p.id,
+      month: formatMonth(p.month_start_date, lang),
+      days: daysCount(lang, titles.length),
+      titles: titles.map((title, i) => title.trim() || t(lang, "prog.day", { n: i + 1 })).join(" · "),
+      review: withReview
+        ? sent
+          ? { label: t(lang, "acp.reviewSent", { date: formatDay(sent, lang) }), sent: true }
+          : { label: t(lang, "acp.noReview"), sent: false }
+        : null,
+      editHref: editHref(id, p.id),
+      menu: {
+        monthLabel: formatMonth(p.month_start_date, lang),
+        firstName,
+        copy: copyView(p),
+        libraryHref: libraryCopyHref(p.id),
+        share: { target: shareTarget(p), initial: shares.get(p.id) ?? SHARE_UNAVAILABLE },
+        pdfId: p.id,
+        viewHref: viewAsClientHref(id, p.id),
+      },
+    };
+  };
+
+  const slots = [
+    { key: "current", eyebrow: t(lang, "dash.thisMonth"), month: layout.thisMonth, programme: layout.current },
+    { key: "next", eyebrow: t(lang, "acp.nextMonth"), month: layout.nextMonth, programme: layout.next },
+  ] as const;
 
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-3xl" />
+      <AdminHeader container="max-w-6xl" />
 
-      <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
+      <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-12">
         <Link
           href="/admin"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-brand"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand transition hover:text-brand-hover"
         >
           <span aria-hidden>←</span> {t(lang, "admin.allClients")}
         </Link>
 
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-foreground break-words sm:text-3xl">
                 {displayName}
               </h1>
-              {client.role !== "client" && (
+              {client.role === "admin" && (
                 <span className="rounded-full border border-brand/30 bg-brand-tint px-2.5 py-0.5 text-xs font-semibold text-brand">
-                  {t(lang, `role.${client.role}`)}
+                  {t(lang, "role.admin")}
                 </span>
               )}
             </div>
@@ -137,111 +193,108 @@ export default async function AdminClientDetailPage({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/admin/clients/${id}/view`}
-              className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
-            >
+            <Link href={`/admin/clients/${id}/view`} className={secondaryButton}>
               {t(lang, "admin.viewData")}
             </Link>
-            <Link
-              href={`/admin/clients/${id}/nutrition`}
-              className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
-            >
-              {t(lang, "nutri.managePlan")}
+            <NutritionToggle clientId={id} enabled={client.nutrition_enabled} firstName={firstName} />
+            <Link href={newProgrammeHref(id)} className={primaryButton}>
+              <span aria-hidden className="text-base leading-none">
+                +
+              </span>
+              {t(lang, "np.title")}
             </Link>
-            <NutritionToggle clientId={id} enabled={client.nutrition_enabled} />
-            <ManageClientButton
+            <ClientActionsMenu
               clientId={id}
               fullName={client.full_name ?? ""}
               email={email}
               language={clientLang}
               height={client.height_cm}
               role={client.role}
+              displayName={displayName}
+              firstName={firstName}
               isAdmin={isAdmin}
               isSelf={viewer.id === id}
-              defaultOpen={manage === "1"}
+              openDetails={manage === "1"}
             />
-            <ResetPasswordButton clientId={id} />
-            <SendNotificationButton userId={id} userName={displayName} />
-            <Link
-              href={`/admin/clients/${id}/programs/new`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-            >
-              <span aria-hidden className="text-base leading-none">
-                +
-              </span>{" "}
-              {t(lang, "admin.newProgram")}
-            </Link>
           </div>
         </div>
 
         <div className="mt-10 space-y-10">
-          {SECTIONS.map(({ key, labelKey, emptyKey }) => (
-            <section key={key} aria-labelledby={`sec-${key}`}>
-              <div className="mb-4 flex items-center gap-2.5 px-1">
-                <h2
-                  id={`sec-${key}`}
-                  className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
-                >
-                  {t(lang, labelKey)}
-                </h2>
-                <span className="rounded-full bg-pill px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                  {buckets[key].length}
-                </span>
-              </div>
+          <section aria-labelledby="sec-programmes">
+            <h2 id="sec-programmes" className={`mb-4 px-1 ${sectionLabel}`}>
+              {t(lang, "acp.programmes")}
+            </h2>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {slots.map(({ key, eyebrow, month, programme }) => {
+                if (!programme) {
+                  const earlier = latestBefore(rows, month);
+                  return (
+                    <EmptySlot
+                      key={key}
+                      lang={lang}
+                      eyebrow={eyebrow}
+                      monthStart={month}
+                      continueFrom={
+                        earlier
+                          ? {
+                              monthName: monthName(earlier.month_start_date, lang),
+                              href: newProgrammeHref(id, { copyFrom: earlier.id, month }),
+                            }
+                          : null
+                      }
+                      chooserHref={newProgrammeHref(id, { month })}
+                    />
+                  );
+                }
+                return (
+                  <ProgrammeSlotCard
+                    key={key}
+                    lang={lang}
+                    eyebrow={eyebrow}
+                    accent={key === "current"}
+                    programme={{
+                      id: programme.id,
+                      title: programme.title,
+                      monthStart: programme.month_start_date,
+                      dayTitles: dayTitlesOf(programme),
+                      exerciseCount: programme.exercises[0]?.count ?? 0,
+                    }}
+                    copy={copyView(programme)}
+                    firstName={firstName}
+                    editHref={editHref(id, programme.id)}
+                    viewHref={viewAsClientHref(id, programme.id)}
+                    libraryHref={libraryCopyHref(programme.id)}
+                    shareTarget={shareTarget(programme)}
+                    shareInitial={shares.get(programme.id) ?? SHARE_UNAVAILABLE}
+                  />
+                );
+              })}
+            </div>
+          </section>
 
-              {buckets[key].length > 0 ? (
-                <div className="space-y-4">
-                  {buckets[key].map((program) => (
-                    <div key={program.id} className="space-y-1.5">
-                      <ProgramCard
-                        id={program.id}
-                        title={program.title}
-                        monthStartDate={program.month_start_date}
-                        notes={program.notes}
-                        exerciseCount={program.exercises[0]?.count ?? 0}
-                        dayTitles={dayTitlesOf(program)}
-                        accent={key === "current"}
-                        href={`/admin/clients/${id}/programs/${program.id}/edit`}
-                      />
-                      <div className="flex items-center justify-between gap-2 px-1">
-                        <div className="flex items-center gap-1">
-                          <ProgramExportButton
-                            mode="program"
-                            id={program.id}
-                            compact
-                            align="left"
-                          />
-                          <ShareButton
-                            compact
-                            target={{
-                              programId: program.id,
-                              kind: "client",
-                              title: program.title,
-                              monthStart: program.month_start_date,
-                              clientName: client.full_name ?? null,
-                              defaultLang: clientLang,
-                            }}
-                            initial={shares.get(program.id) ?? SHARE_UNAVAILABLE}
-                          />
-                        </div>
-                        <Link
-                          href={`/admin/clients/${id}/view/${program.id}`}
-                          className="text-xs font-medium text-muted-foreground transition hover:text-brand"
-                        >
-                          {t(lang, "admin.viewAsUser")} <span aria-hidden>↗</span>
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-2xl border border-dashed border-border bg-surface/50 px-5 py-8 text-center text-sm text-subtle-foreground">
-                  {t(lang, emptyKey)}
-                </p>
-              )}
+          {layout.later.length > 0 && (
+            <section aria-labelledby="sec-later">
+              <div className="mb-3 flex items-center gap-2.5 px-1">
+                <h2 id="sec-later" className={sectionLabel}>
+                  {t(lang, "acp.later")}
+                </h2>
+                <span className={countPill}>{layout.later.length}</span>
+              </div>
+              <ProgrammeRows rows={layout.later.map((p) => rowData(p, false))} />
             </section>
-          ))}
+          )}
+
+          {layout.past.length > 0 && (
+            <section aria-labelledby="sec-past">
+              <div className="mb-3 flex items-center gap-2.5 px-1">
+                <h2 id="sec-past" className={sectionLabel}>
+                  {t(lang, "bucket.past")}
+                </h2>
+                <span className={countPill}>{layout.past.length}</span>
+              </div>
+              <ProgrammeRows rows={layout.past.map((p) => rowData(p, true))} limit={PAST_VISIBLE} showReview />
+            </section>
+          )}
 
           {/* Monthly reviews the user submitted (read-only for staff). */}
           <section aria-labelledby="sec-reviews">

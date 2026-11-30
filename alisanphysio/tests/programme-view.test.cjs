@@ -30,10 +30,23 @@ test("no total exercise count anywhere in the view; days by number, never by id"
     const src = read(rel);
     assert.doesNotMatch(src, /exercisesCount|exercises\.length\}/, rel);
   }
+  for (const rel of ["components/programme-view/day-cards.tsx", "components/programme-view/day-bar.tsx", "lib/day-list.ts"]) {
+    assert.doesNotMatch(read(rel), /exercisesCount|exercises\.length|\.exercises\b/, `${rel}: no exercise counts on the day cards`);
+  }
   const view = read("components/programme-view/programme-view.tsx");
-  assert.match(view, /dayParamFor\(index\)/);
-  assert.match(view, /replaceState\(null/);
+  // The day list: ?day=N is the day NUMBER (lib/day-list), pushed from the list, replaced between days.
+  assert.match(read("lib/day-list.ts"), /url\.searchParams\.set\("day", String\(index \+ 1\)\)/);
+  assert.match(view, /screenHref\(window\.location\.href, index\)/);
+  assert.match(view, /window\.history\.pushState\(null, "", href\)/);
+  assert.match(view, /window\.history\.replaceState\(null, "", href\)/);
+  assert.match(view, /window\.history\.back\(\)/, "All days goes back to the list entry it pushed");
+  assert.match(view, /addEventListener\("popstate"/);
   assert.doesNotMatch(view, /day\.id|searchParams\.set\("day", d/);
+  assert.doesNotMatch(view, /role="tab"|role="tablist"/, "the day tabs are gone");
+  for (const rel of ["app/p/[token]/page.tsx", "app/dashboard/[programId]/programme-detail-content.tsx"]) {
+    assert.match(read(rel), /initialDay=\{dayIndexOrList\(/, `${rel}: no ?day opens the day list`);
+    assert.match(read(rel), /header=\{/, `${rel}: the page heading sits with the day list`);
+  }
   assert.doesNotMatch(view, /data-twa-slot="start-workout"/, "the reserved slot became the real entry");
   assert.doesNotMatch(view, /workout-entry|WorkoutEntry|workout-overlay/, "round 1's entry and overlay are gone");
   // Workout mode lives in the list: the hook, the sticky strip and the day status under the heading.
@@ -43,7 +56,8 @@ test("no total exercise count anywhere in the view; days by number, never by id"
   assert.match(view, /from "@\/components\/workout\/day-status"/);
   assert.match(view, /<WorkoutStrip[\s\S]*?onFinish=\{workout\.askFinish\}/);
   assert.match(view, /<TrainingNow lang=\{lang\} onStart=\{startWorkout\}/, "Training now? under the day heading");
-  assert.match(view, /className=\{`\$\{here \? "" : "sticky top-0 z-20"\}/, "the day tabs stop being sticky in workout mode");
+  assert.match(view, /const showBar = multi && day !== undefined && here === null;/, "workout mode: the strip replaces the day bar");
+  assert.match(view, /onAllDays=\{multi \? allDays : undefined\}/, "the strip's ‹ goes back to the day list");
   // Days by NUMBER in storage and in the log (dayIndex + 1), never by id.
   const hook = read("components/workout/use-programme-workout.ts");
   assert.match(hook, /readStoredWorkout\(scope, i \+ 1, /);
@@ -56,13 +70,26 @@ test("no total exercise count anywhere in the view; days by number, never by id"
 
 test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click-to-load kept", () => {
   assert.equal(youtubePlayerUrl("abcdefghijk"), "https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1&playsinline=1&rel=0");
+  // The list / workout player (mounted when a row opens, muted autoplay) plays inline too.
+  const { youtubeMutedLoopUrl } = require("../src/lib/youtube.ts");
+  const loop = new URL(youtubeMutedLoopUrl("abcdefghijk", "https://www.trainwithalisan.com")).searchParams;
+  assert.equal(loop.get("playsinline"), "1");
+  assert.equal(loop.get("mute"), "1");
   const embed = read("components/youtube-embed.tsx");
   assert.match(embed, /src=\{youtubePlayerUrl\(id\)\}/);
-  assert.match(embed, /useState\(autoplay\)/, "the facade stays until the tap");
+  assert.match(embed, /src=\{youtubeMutedLoopUrl\(id, origin\)\}/);
+  assert.match(embed, /useState\(autoplay\)/, "the default player (admin editor, library) keeps its facade until the tap");
+  assert.match(read("components/workout/row-video.tsx"), /mode="muted-loop"/, "the list and the workout use the muted-loop player");
   // The link page sends no Referer (no-referrer), and YouTube refuses to play
   // without one (Error 153): the player gets the ORIGIN only, never the token path.
   for (const rel of ["components/youtube-embed.tsx", "components/home-video-card.tsx"]) {
     assert.match(read(rel), /referrerPolicy="strict-origin-when-cross-origin"/, rel);
+  }
+  // Thumbnails and posters go to YouTube's image host with no Referer at all.
+  for (const rel of ["components/youtube-embed.tsx", "components/workout/thumb.tsx"]) {
+    const imgs = read(rel).match(/<img[\s\S]*?\/>/g) ?? [];
+    assert.ok(imgs.length > 0, rel);
+    for (const tag of imgs) assert.match(tag, /referrerPolicy="no-referrer"/, rel);
   }
   assert.match(read("components/home-video-card.tsx"), /playsinline=1/);
   const iframes = [];
@@ -144,7 +171,9 @@ test("client-facing view + message copy: no em dashes, Turkish says 'sen', Canad
       assert.equal(text.includes("—"), false, `${lang} ${key} has an em dash`);
     }
     assert.doesNotMatch(t("en", key), /programme|personalis/i, key);
-    assert.doesNotMatch(t("tr", key), /\b(siz|sizin|size)\b|\p{L}(n[ıiuü]z)\b/iu, key);
+    // "henüz" (yet) and "yalnız" (only) end in -nüz / -nız without being a siz form.
+    const tr = t("tr", key).replace(/(^|[^\p{L}])(henüz|yalnız)(?!\p{L})/giu, "$1");
+    assert.doesNotMatch(tr, /\b(siz|sizin|size)\b|\p{L}(n[ıiuü]z)\b/iu, key);
   }
 });
 

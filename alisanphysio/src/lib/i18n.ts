@@ -583,12 +583,7 @@ const en: Dict = {
 
   // Admin — client detail
   "admin.allClients": "All clients",
-  "admin.manage": "Manage",
   "admin.resetPassword": "Reset password",
-  "admin.newProgram": "New program",
-  "admin.emptyCurrent": "No programme for this month.",
-  "admin.emptyUpcoming": "Nothing scheduled.",
-  "admin.emptyPast": "No past programs.",
 
   // New program menu + copy modal
 
@@ -669,7 +664,6 @@ const en: Dict = {
   "newClient.creating": "Creating…",
 
   // Modal — manage client
-  "manage.heading": "Manage client",
   "manage.subtitle": "Edit this client's name and login.",
   "manage.fullName": "Full name",
   "manage.email": "Email / username",
@@ -824,7 +818,6 @@ const en: Dict = {
   "manage.roleHint": "Only an admin can change roles.",
 
   // Delete client (admin, destructive)
-  "manage.deleteClient": "Delete client",
   "manage.deleteHeading": "Delete this client?",
   "manage.deleteWarning":
     "This permanently deletes the client and all their data — programs, measurements and notes. This cannot be undone.",
@@ -850,7 +843,6 @@ const en: Dict = {
   "notif.review.body": "Tell Alişan how this month went before the month ends.",
 
   // Manual send (staff)
-  "manage.sendNotification": "Send notification",
   "send.heading": "Send a notification",
   "send.subtitle": "It shows up in {name}'s notification bell.",
   "send.titleLabel": "Title",
@@ -1044,7 +1036,6 @@ const en: Dict = {
   "nutri.proteinShort": "P",
   "nutri.carbsShort": "C",
   "nutri.fatShort": "F",
-  "nutri.managePlan": "Nutrition plan",
   "nutri.mealPreset.breakfast": "Breakfast",
   "nutri.mealPreset.lunch": "Lunch",
   "nutri.mealPreset.dinner": "Dinner",
@@ -1114,9 +1105,8 @@ const en: Dict = {
   "view.for": "for {name}",
   "view.readMore": "Read more",
   "view.showLess": "Show less",
-  "view.tapHint": "Tap a picture to play its video, or a name for the cues.",
+  "view.tapHint": "Tap an exercise to play its video and see the cues.",
   "view.optional": "Optional",
-  "view.playsInline": "Plays inside the page. You never leave your program.",
   "view.label.goal": "Goal",
   "view.label.howTo": "How to",
   "view.openRow": "Show video and cues for {name}",
@@ -1142,8 +1132,6 @@ const en: Dict = {
   "wo.tempo": "Tempo",
   "wo.howTo": "How to do it",
   "wo.hurt": "Does it hurt?",
-  "wo.soundOn": "Sound on",
-  "wo.mute": "Mute",
   "wo.hurt.1": "Stop the movement.",
   "wo.hurt.2": "Try again slower, with a smaller range.",
   "wo.hurt.3": "Still painful? Leave it unticked and tell Alişan.",
@@ -1210,11 +1198,6 @@ const en: Dict = {
   "wo.wa.done": "{day} done, {n} min.",
   "wo.wa.doneNoMin": "{day} done.",
   "wo.wa.leftOut": "Left out: {names}.",
-  "wo.player.muted": "Playing muted · loops",
-  "wo.player.sound": "Playing with sound",
-  "wo.player.paused": "Paused",
-  "wo.player.pause": "Pause",
-  "wo.player.play": "Play",
 
   // The share message and the link page title (in the chosen language).
   "share.msg.hi": "Hi",
@@ -1495,6 +1478,66 @@ const en: Dict = {
   "err.availWeek": "Pick a valid week.",
   "err.availNoClients": "Select at least one client.",
   "err.availNoRequest": "There's no availability request for this week.",
+
+  // Round 1c (EN): the day list and the notes fold (C1, C2)
+  "view.allDays": "All days",
+  "view.whichDay": "Which day today?",
+  "view.otherDays": "Other days",
+  "view.inProgress": "In progress",
+  "view.notDoneYet": "Not done yet",
+
+  // Round 1c (EN): the video (C3)
+  "view.video.unavailable": "Video unavailable",
+  "view.video.watch": "Watch on YouTube",
+
+  // Round 1c (EN): the workout, Up next and quick tick (C4, C5)
+  "wo.quick.mark": "Mark {name} as done",
+  "wo.finishAsk.markOne": "Also mark the other one as done",
+  "wo.finishAsk.markMany": "Also mark the other {n} as done",
+  "wo.done.sumMarked": "{n} min · everything done.",
+  "wo.done.sumMarkedNoMin": "Everything done.",
+
+  // Round 1c (EN): the admin client page (A1 to A4, A6)
+  "acp.programmes": "Programmes",
+  "acp.nextMonth": "Next month",
+  "acp.later": "Later",
+  "acp.nothingPlanned": "Nothing planned yet.",
+  "acp.otherWays": "Other ways to start",
+  "acp.copyTo": "Copy to {month}",
+  "acp.takenTitle": "{month} already has a programme",
+  "acp.takenBody": "{name} gets one programme a month. Open {month}’s to change it, or copy {source} into the next free month.",
+  "acp.open": "Open {month}",
+  "acp.moreFor": "More for {month}",
+  "acp.moreActions": "More actions for {name}",
+  "acp.saveToLibrary": "Save to Programmes library",
+  "acp.saveToLibraryHint": "Opens a catalogue copy of these days. Notes stay out.",
+  "acp.reviewSent": "Review sent {date}",
+  "acp.noReview": "No review",
+  "acp.showAll": "Show all ({n})",
+  "acp.nutritionOpen": "Open nutrition plan",
+  "acp.nutritionShow": "Show nutrition to {name}",
+  "acp.nutritionHint": "Off hides the Nutrition tab in the app.",
+  "acp.editDetails": "Edit details",
+  "acp.sendNotification": "Send a notification",
+  "acp.changeRole": "Change role…",
+  "acp.roleTitle": "Change role",
+  "acp.roleFor": "For {name}.",
+  "acp.deleteClient": "Delete client…",
+  "acp.heightHint": "Used to calculate the client's BMI.",
+
+  // Round 1c (EN): the programmes library (A5)
+  "pl.intro": "A reusable programme for your Programmes library. Nothing is saved until you press Save in the editor.",
+  "pl.blank": "Blank programme",
+  "pl.blankBody": "Start with one empty day and build it in the editor.",
+  "pl.startBlank": "Start blank",
+  "pl.orClient": "Or copy a client’s programme",
+  "pl.clientBody": "Pick a client, then one of their programmes. Its days open as a new library programme. Notes stay out.",
+  "pl.searchClients": "Search clients by name…",
+  "pl.noClients": "No client has a programme yet.",
+  "pl.noMatches": "No client matches “{query}”.",
+  "pl.showAll": "Show all clients ({n})",
+  "pl.latest": "latest {month}",
+  "pl.copyOf": "Days copied from {source}. Notes stay out. Nothing is saved until you press Save.",
 };
 
 const tr: Dict = {
@@ -2058,12 +2101,7 @@ const tr: Dict = {
 
   // Admin — client detail
   "admin.allClients": "Tüm danışanlar",
-  "admin.manage": "Yönet",
   "admin.resetPassword": "Şifre sıfırla",
-  "admin.newProgram": "Yeni program",
-  "admin.emptyCurrent": "Bu ay için program yok.",
-  "admin.emptyUpcoming": "Planlanmış bir şey yok.",
-  "admin.emptyPast": "Geçmiş program yok.",
 
   // New program menu + copy modal
 
@@ -2144,7 +2182,6 @@ const tr: Dict = {
   "newClient.creating": "Oluşturuluyor…",
 
   // Modal — manage client
-  "manage.heading": "Danışanı yönet",
   "manage.subtitle": "Bu danışanın adını ve girişini düzenleyin.",
   "manage.fullName": "Ad soyad",
   "manage.email": "E-posta / kullanıcı adı",
@@ -2300,7 +2337,6 @@ const tr: Dict = {
   "manage.roleHint": "Rolleri yalnızca bir yönetici değiştirebilir.",
 
   // Delete client (admin, destructive)
-  "manage.deleteClient": "Danışanı sil",
   "manage.deleteHeading": "Bu danışan silinsin mi?",
   "manage.deleteWarning":
     "Bu işlem danışanı ve tüm verilerini — programlar, ölçümler ve notlar — kalıcı olarak siler. Bu işlem geri alınamaz.",
@@ -2326,7 +2362,6 @@ const tr: Dict = {
   "notif.review.body": "Ay bitmeden bu ayın nasıl geçtiğini Alişan’a anlatın.",
 
   // Manual send (staff)
-  "manage.sendNotification": "Bildirim gönder",
   "send.heading": "Bildirim gönder",
   "send.subtitle": "{name} adlı kullanıcının bildirim zilinde görünür.",
   "send.titleLabel": "Başlık",
@@ -2521,7 +2556,6 @@ const tr: Dict = {
   "nutri.proteinShort": "P",
   "nutri.carbsShort": "K",
   "nutri.fatShort": "Y",
-  "nutri.managePlan": "Beslenme planı",
   "nutri.mealPreset.breakfast": "Kahvaltı",
   "nutri.mealPreset.lunch": "Öğle Yemeği",
   "nutri.mealPreset.dinner": "Akşam Yemeği",
@@ -2588,9 +2622,8 @@ const tr: Dict = {
   "view.for": "{name} için",
   "view.readMore": "Devamını oku",
   "view.showLess": "Daha az göster",
-  "view.tapHint": "Videosunu oynatmak için resme, ipuçları için hareketin adına dokun.",
+  "view.tapHint": "Videosunu oynatmak ve ipuçlarını görmek için bir harekete dokun.",
   "view.optional": "İsteğe bağlı",
-  "view.playsInline": "Sayfanın içinde oynar. Programından hiç çıkmazsın.",
   "view.label.goal": "Hedef",
   "view.label.howTo": "Nasıl yapılır",
   "view.openRow": "{name} için video ve ipuçlarını göster",
@@ -2616,8 +2649,6 @@ const tr: Dict = {
   "wo.tempo": "Tempo",
   "wo.howTo": "Nasıl yapılır",
   "wo.hurt": "Ağrıyor mu?",
-  "wo.soundOn": "Sesi aç",
-  "wo.mute": "Sesi kapat",
   "wo.hurt.1": "Hareketi durdur.",
   "wo.hurt.2": "Daha yavaş ve daha küçük bir açıklıkla tekrar dene.",
   "wo.hurt.3": "Hâlâ ağrıyor mu? Tiklemeden bırak ve Alişan’a yaz.",
@@ -2684,11 +2715,6 @@ const tr: Dict = {
   "wo.wa.done": "{day} tamam, {n} dk.",
   "wo.wa.doneNoMin": "{day} tamam.",
   "wo.wa.leftOut": "Yapmadıklarım: {names}.",
-  "wo.player.muted": "Sessiz oynuyor · döngüde",
-  "wo.player.sound": "Sesli oynuyor",
-  "wo.player.paused": "Duraklatıldı",
-  "wo.player.pause": "Duraklat",
-  "wo.player.play": "Oynat",
 
   "share.msg.hi": "Selam",
   "share.msg.month": "{month} programın hazır.",
@@ -2968,6 +2994,66 @@ const tr: Dict = {
   "err.availWeek": "Geçerli bir hafta seçin.",
   "err.availNoClients": "En az bir danışan seçin.",
   "err.availNoRequest": "Bu hafta için uygunluk talebi yok.",
+
+  // Round 1c (TR): the day list and the notes fold (C1, C2)
+  "view.allDays": "Tüm günler",
+  "view.whichDay": "Bugün hangi günü yapıyorsun?",
+  "view.otherDays": "Diğer günler",
+  "view.inProgress": "Devam ediyor",
+  "view.notDoneYet": "Henüz yapılmadı",
+
+  // Round 1c (TR): the video (C3)
+  "view.video.unavailable": "Video kullanılamıyor",
+  "view.video.watch": "YouTube'da izle",
+
+  // Round 1c (TR): the workout, Up next and quick tick (C4, C5)
+  "wo.quick.mark": "{name} hareketini yapıldı olarak işaretle",
+  "wo.finishAsk.markOne": "Kalan hareketi de yapıldı olarak işaretle",
+  "wo.finishAsk.markMany": "Kalan {n} hareketi de yapıldı olarak işaretle",
+  "wo.done.sumMarked": "{n} dk · hepsi tamam.",
+  "wo.done.sumMarkedNoMin": "Hepsi tamam.",
+
+  // Round 1c (TR): the admin client page (A1 to A4, A6)
+  "acp.programmes": "Programlar",
+  "acp.nextMonth": "Gelecek ay",
+  "acp.later": "Daha sonra",
+  "acp.nothingPlanned": "Henüz bir şey planlanmadı.",
+  "acp.otherWays": "Başka bir yolla başla",
+  "acp.copyTo": "{month} ayına kopyala",
+  "acp.takenTitle": "{month} için zaten bir program var",
+  "acp.takenBody": "{name} her ay bir program alır. Değiştirmek için {month} programını açın ya da {source} programını boş olan sonraki aya kopyalayın.",
+  "acp.open": "{month} programını aç",
+  "acp.moreFor": "{month} için diğer işlemler",
+  "acp.moreActions": "{name} için diğer işlemler",
+  "acp.saveToLibrary": "Programlar kütüphanesine kaydet",
+  "acp.saveToLibraryHint": "Bu günlerin katalog kopyasını açar. Notlar dahil edilmez.",
+  "acp.reviewSent": "Değerlendirme gönderildi: {date}",
+  "acp.noReview": "Değerlendirme yok",
+  "acp.showAll": "Tümünü göster ({n})",
+  "acp.nutritionOpen": "Beslenme planını aç",
+  "acp.nutritionShow": "Beslenmeyi {name} için göster",
+  "acp.nutritionHint": "Kapalıyken uygulamadaki Beslenme sekmesi gizlenir.",
+  "acp.editDetails": "Bilgileri düzenle",
+  "acp.sendNotification": "Bildirim gönder",
+  "acp.changeRole": "Rolü değiştir…",
+  "acp.roleTitle": "Rolü değiştir",
+  "acp.roleFor": "{name} için.",
+  "acp.deleteClient": "Danışanı sil…",
+  "acp.heightHint": "Danışanın vücut kitle indeksini (VKİ) hesaplamak için kullanılır.",
+
+  // Round 1c (TR): the programmes library (A5)
+  "pl.intro": "Program kütüphaneniz için yeniden kullanılabilir bir program. Editörde Kaydet’e basana kadar hiçbir şey kaydedilmez.",
+  "pl.blank": "Boş program",
+  "pl.blankBody": "Tek bir boş günle başlayın, programı editörde oluşturun.",
+  "pl.startBlank": "Boş başla",
+  "pl.orClient": "Ya da bir danışanın programını kopyalayın",
+  "pl.clientBody": "Bir danışan, ardından programlarından birini seçin. Günleri yeni bir kütüphane programı olarak açılır. Notlar dahil edilmez.",
+  "pl.searchClients": "Danışanları ada göre ara…",
+  "pl.noClients": "Henüz programı olan bir danışan yok.",
+  "pl.noMatches": "“{query}” ile eşleşen danışan yok.",
+  "pl.showAll": "Tüm danışanları göster ({n})",
+  "pl.latest": "en son {month}",
+  "pl.copyOf": "{source} programından kopyalanan günler. Notlar dahil edilmez. Kaydet’e basana kadar hiçbir şey kaydedilmez.",
 };
 
 const MESSAGES: Record<Lang, Dict> = { en, tr };

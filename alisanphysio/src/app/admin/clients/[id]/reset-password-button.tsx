@@ -1,38 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import { resetClientPassword } from "@/app/admin/actions";
+import { useModal } from "./use-modal";
 
 const inputClass =
   "w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15";
 
-export default function ResetPasswordButton({
-  clientId,
-}: {
-  clientId: string;
-}) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
-      >
-        {t("admin.resetPassword")}
-      </button>
-      {open && (
-        <ResetModal clientId={clientId} onClose={() => setOpen(false)} />
-      )}
-    </>
-  );
-}
-
-function ResetModal({
+/** "Reset password" (the client page's ⋯ menu). */
+export function ResetModal({
   clientId,
   onClose,
 }: {
@@ -41,6 +19,8 @@ function ResetModal({
 }) {
   const { t } = useI18n();
   const toast = useToast();
+  const panelRef = useModal(onClose);
+  const titleId = useId();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -74,10 +54,14 @@ function ResetModal({
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-surface p-6 shadow-lift sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-display text-xl font-bold text-foreground">
+        <h2 id={titleId} className="font-display text-xl font-bold text-foreground">
           {t("reset.heading")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("reset.subtitle")}</p>
@@ -125,14 +109,14 @@ function ResetModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground"
+              className="min-h-11 rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground"
             >
               {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={pending}
-              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pending ? t("reset.updating") : t("reset.update")}
             </button>

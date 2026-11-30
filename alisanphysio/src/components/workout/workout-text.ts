@@ -53,12 +53,17 @@ export function todayEntryFor(log: readonly WorkoutLogEntry[], dayNumber: number
   return log.find((e) => e.dayNumber === dayNumber && sameLocalDay(e.finishedAt, now)) ?? null;
 }
 
-/** "41 min · everything ticked. Kept on this phone for now." (or "· partial.", or without minutes). */
+/**
+ * "41 min · everything ticked. Kept on this phone for now.", "· everything
+ * done." when the Finish panel marked the rest (done + marked covers every
+ * required exercise, but not all of them were ticked), else "· partial."; or
+ * the same without minutes.
+ */
 export function doneSummary(lang: Lang, entry: WorkoutLogEntry): string {
-  const all = entry.done >= entry.total;
+  const kind = entry.done >= entry.total ? "all" : entry.done + (entry.marked ?? 0) >= entry.total ? "marked" : "partial";
   const sum = hasMinutes(entry)
-    ? t(lang, all ? "wo.done.sumAll" : "wo.done.sumPartial", { n: entry.minutes })
-    : t(lang, all ? "wo.done.sumAllNoMin" : "wo.done.sumPartialNoMin");
+    ? t(lang, kind === "all" ? "wo.done.sumAll" : kind === "marked" ? "wo.done.sumMarked" : "wo.done.sumPartial", { n: entry.minutes })
+    : t(lang, kind === "all" ? "wo.done.sumAllNoMin" : kind === "marked" ? "wo.done.sumMarkedNoMin" : "wo.done.sumPartialNoMin");
   return `${sum} ${t(lang, "wo.done.kept")}`;
 }
 
