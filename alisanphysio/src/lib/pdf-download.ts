@@ -1,23 +1,26 @@
 /**
- * Browser-side delivery for the "Save as PDF" button. Nothing here runs at
+ * Browser-side delivery for the "Save as PDF" controls. Nothing here runs at
  * import time; every function touches the DOM only when called.
  *
- * Why it looks like this — iOS / iPadOS WebKit (Safari, and every iPad
- * browser) has two rules desktop browsers don't enforce:
- *  1. a download or a new window must start INSIDE the user's tap — after an
- *     `await` (our PDFs take seconds to render) the tap no longer counts;
- *  2. an object URL is read asynchronously, after the click returns, so
- *     revoking it in the same tick cancels the download.
- * Saved exports therefore navigate to the GET route inside the tap (see
- * src/lib/pdf-export-protocol.ts); the unsaved-editor export opens its target
- * tab inside the tap and fills it when the PDF arrives; object URLs are only
- * revoked after REVOKE_AFTER_MS or when the page goes away.
+ * Why it looks like this:
+ *  1. iOS / iPadOS WebKit only honours a download or a new window started
+ *     INSIDE the user's tap, and the in-app browsers of WhatsApp, Gmail and
+ *     Google's apps drop attachments and refuse new windows altogether, with
+ *     no error. So saved exports NAVIGATE (src/lib/pdf-export-protocol.ts
+ *     decides how), and Apple touch devices never get a blob or a window.
+ *  2. A navigation can't report back: createExportWatch reads the route's
+ *     result cookie, and after EXPORT_WATCHDOG_MS without one it stops the
+ *     spinner and offers a plain link instead.
+ *  3. An object URL (the desktop snapshot download) is read asynchronously,
+ *     after the click returns, so it is only revoked after REVOKE_AFTER_MS or
+ *     when the page goes away.
  */
 import {
   EXPORT_COOKIE_PATH,
+  EXPORT_GIVE_UP_MS,
+  EXPORT_WATCHDOG_MS,
   exportCookieName,
   readExportResult,
-  type ExportResult,
 } from "@/lib/pdf-export-protocol";
 
 /** Long enough for any browser to have read the blob. */
@@ -56,44 +59,6 @@ export function downloadBlob(blob: Blob, filename: string): void {
   revokeLater(href);
 }
 
-/**
- * Open the tab the PDF will appear in. MUST be called synchronously inside the
- * tap (rule 1 above). Shows a short "Preparing…" note until the PDF arrives.
- * Returns null when the browser refused to open a window.
- */
-export function openPendingWindow(message: string, title: string): Window | null {
-  const win = window.open("", "_blank");
-  if (!win) return null;
-  try {
-    const doc = win.document;
-    doc.title = title;
-    const note = doc.createElement("p");
-    note.textContent = message;
-    note.style.cssText =
-      "font:16px -apple-system,system-ui,sans-serif;color:#57564f;text-align:center;margin:40vh 16px 0";
-    doc.body.appendChild(note);
-  } catch {
-    // The note is cosmetic; the PDF still loads into the window.
-  }
-  return win;
-}
-
-/** Point a window opened by openPendingWindow at the finished PDF. */
-export function showBlobIn(win: Window, blob: Blob, filename: string): void {
-  // A File (not a bare Blob) carries the filename for viewers that use it.
-  const href = URL.createObjectURL(new File([blob], filename, { type: "application/pdf" }));
-  win.location.replace(href);
-  revokeLater(href);
-}
-
-/** Open a ready PDF in a new tab from a FRESH tap (the toast's "Open" action). */
-export function openBlobInNewTab(blob: Blob, filename: string): boolean {
-  const href = URL.createObjectURL(new File([blob], filename, { type: "application/pdf" }));
-  const win = window.open(href, "_blank");
-  revokeLater(href);
-  return win !== null;
-}
-
 /** A random token for one saved-export navigation (URL- and cookie-safe). */
 export function newExportToken(): string {
   const bytes = new Uint8Array(12);
@@ -101,38 +66,137 @@ export function newExportToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Wait for the export route's result cookie (a navigation is the only way a
- * saved export can start inside the tap, and it can't report back otherwise).
- * Resolves "ok" / "fail", or "timeout" when nothing arrives in time; cancel()
- * stops polling for good (the promise then never settles).
- */
-export function watchExportResult(
-  token: string,
-  { timeoutMs = 90_000, intervalMs = 250 }: { timeoutMs?: number; intervalMs?: number } = {},
-): { promise: Promise<ExportResult | "timeout">; cancel: () => void } {
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let cancelled = false;
-  const promise = new Promise<ExportResult | "timeout">((resolve) => {
-    const started = Date.now();
-    timer = setInterval(() => {
-      if (cancelled) return;
-      const result = readExportResult(document.cookie, token);
-      if (result || Date.now() - started > timeoutMs) {
-        clearInterval(timer);
-        document.cookie = `${exportCookieName(token)}=; Max-Age=0; Path=${EXPORT_COOKIE_PATH}`;
-        resolve(result ?? "timeout");
-      }
-    }, intervalMs);
-  });
+/** Where a saved export stands, for the control that started it (`key`). */
+export type ExportWatchState =
+  | { phase: "idle" }
+  | { phase: "waiting"; key: string }
+  | { phase: "stalled"; key: string; fallback: ExportFallback };
+
+/** The watchdog's plain link: the inline PDF, no token. */
+export interface ExportFallback {
+  href: string;
+  /** Desktop: a new tab. Apple touch devices: this tab (in-app browsers refuse new ones). */
+  newTab: boolean;
+}
+
+export interface ExportStart {
+  key: string;
+  token: string;
+  /** The navigation (savedExportUrl or inlineExportUrl). */
+  url: string;
+  fallback: ExportFallback;
+}
+
+/** The browser bits the watch needs (injected, so Node tests run it on fake timers). */
+export interface ExportWatchEnv {
+  readCookies(): string;
+  writeCookie(value: string): void;
+  navigate(url: string): void;
+  setInterval(fn: () => void, ms: number): unknown;
+  clearInterval(id: unknown): void;
+  now(): number;
+  /** pageshow; the callback gets `event.persisted`. Returns the unsubscribe. */
+  onPageShow(fn: (persisted: boolean) => void): () => void;
+}
+
+export function browserExportEnv(): ExportWatchEnv {
   return {
-    promise,
-    cancel: () => {
-      cancelled = true;
-      clearInterval(timer);
+    readCookies: () => document.cookie,
+    writeCookie: (value) => {
+      document.cookie = value;
+    },
+    navigate: (url) => window.location.assign(url),
+    setInterval: (fn, ms) => window.setInterval(fn, ms),
+    clearInterval: (id) => window.clearInterval(id as number),
+    now: () => Date.now(),
+    onPageShow: (fn) => {
+      const handler = (e: PageTransitionEvent) => fn(e.persisted);
+      window.addEventListener("pageshow", handler);
+      return () => window.removeEventListener("pageshow", handler);
     },
   };
 }
+
+/**
+ * One control's saved exports. start() navigates (inside the tap) and polls
+ * the result cookie: "ok" ends the wait quietly, "fail" calls onFail (the red
+ * toast). With no result after `watchdogMs` while the page is still here, the
+ * state becomes "stalled" and carries the plain link; polling goes on until
+ * `giveUpMs` so a late failure still reports. Coming back from the
+ * back-forward cache (pageshow with persisted) clears everything: a page
+ * restored from the PDF viewer never shows a spinner.
+ */
+export function createExportWatch(
+  env: ExportWatchEnv,
+  {
+    onChange,
+    onFail,
+    watchdogMs = EXPORT_WATCHDOG_MS,
+    giveUpMs = EXPORT_GIVE_UP_MS,
+    intervalMs = 250,
+  }: {
+    onChange: (state: ExportWatchState) => void;
+    onFail: () => void;
+    watchdogMs?: number;
+    giveUpMs?: number;
+    intervalMs?: number;
+  },
+) {
+  let state: ExportWatchState = { phase: "idle" };
+  let timer: unknown = null;
+  let token: string | null = null;
+
+  function set(next: ExportWatchState) {
+    state = next;
+    onChange(next);
+  }
+
+  function stopPolling() {
+    if (timer !== null) env.clearInterval(timer);
+    timer = null;
+    if (token) env.writeCookie(`${exportCookieName(token)}=; Max-Age=0; Path=${EXPORT_COOKIE_PATH}`);
+    token = null;
+  }
+
+  function start({ key, token: next, url, fallback }: ExportStart) {
+    stopPolling();
+    token = next;
+    const started = env.now();
+    set({ phase: "waiting", key });
+    timer = env.setInterval(() => {
+      const result = readExportResult(env.readCookies(), next);
+      if (result) {
+        stopPolling();
+        set({ phase: "idle" });
+        if (result === "fail") onFail();
+        return;
+      }
+      const elapsed = env.now() - started;
+      if (elapsed >= watchdogMs && state.phase === "waiting") set({ phase: "stalled", key, fallback });
+      if (elapsed >= giveUpMs) stopPolling();
+    }, intervalMs);
+    env.navigate(url);
+  }
+
+  /** The link was used, or the control was closed: back to idle. */
+  function dismiss() {
+    stopPolling();
+    if (state.phase !== "idle") set({ phase: "idle" });
+  }
+
+  const unsubscribe = env.onPageShow((persisted) => {
+    if (persisted) dismiss();
+  });
+
+  function dispose() {
+    stopPolling();
+    unsubscribe();
+  }
+
+  return { start, dismiss, dispose };
+}
+
+export type ExportWatch = ReturnType<typeof createExportWatch>;
 
 /**
  * Is the staff session still valid? true / false, or null when the probe

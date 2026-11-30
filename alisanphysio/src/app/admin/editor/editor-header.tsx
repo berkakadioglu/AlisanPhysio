@@ -38,7 +38,11 @@ export default function EditorHeader({
   month,
   status,
   getExportDoc,
-  savedExport = null,
+  exportKind,
+  savedId,
+  dirty,
+  saveForPdf,
+  pdfBlocked = false,
   onSave,
   saving,
   locked = false,
@@ -57,8 +61,17 @@ export default function EditorHeader({
   month?: MonthControl | null;
   status: SaveStatus;
   getExportDoc: () => ExportDoc;
-  /** Set when nothing is unsaved: the PDF then comes from the saved record. */
-  savedExport?: { mode: SavedExportMode; id: string } | null;
+  /** What the PDF exports: a programme or a saved day. */
+  exportKind: SavedExportMode;
+  /** The saved record (null: never saved); with no unsaved edits the PDF comes from it. */
+  savedId: string | null;
+  dirty: boolean;
+  /** The Save button's save, for "Save and open PDF" (iPad / iPhone). */
+  saveForPdf: () => Promise<string | null>;
+  /** While a save or its refresh runs: a PDF started now would show the old
+   *  record, and on WebKit its navigation would cancel the refresh (Next then
+   *  reloads the page, cancelling the PDF). */
+  pdfBlocked?: boolean;
   onSave: () => void;
   saving: boolean;
   /** Read-only title / month (while the first save moves to the edit URL). */
@@ -162,8 +175,12 @@ export default function EditorHeader({
           <ProgramExportButton
             mode="inline"
             align="left"
+            kind={exportKind}
+            savedId={savedId}
+            dirty={dirty}
             getDoc={getExportDoc}
-            saved={savedExport}
+            save={saveForPdf}
+            disabled={pdfBlocked}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-60"
           />
           <button

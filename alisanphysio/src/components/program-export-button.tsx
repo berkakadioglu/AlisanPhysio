@@ -1,24 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FileDown, Loader2 } from "lucide-react";
+import { ChevronDown, ExternalLink, FileDown, Loader2 } from "lucide-react";
 import { LANGS, type Lang } from "@/lib/i18n";
 import {
+  exportAction,
+  fallbackExportUrl,
   filenameFromDisposition,
-  isAppleTouchDevice,
+  inlineExportUrl,
   savedExportUrl,
+  type ExportRecordState,
   type SavedExportMode,
 } from "@/lib/pdf-export-protocol";
-import {
-  checkExportSession,
-  downloadBlob,
-  newExportToken,
-  openBlobInNewTab,
-  openPendingWindow,
-  showBlobIn,
-  watchExportResult,
-} from "@/lib/pdf-download";
+import { checkExportSession, downloadBlob, newExportToken } from "@/lib/pdf-download";
 import { pdfFileName, pdfKindFor } from "@/lib/pdf/file-name";
+import { useExportDevice, useExportWatch } from "@/components/use-export-watch";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 
@@ -41,6 +37,8 @@ export interface ExportDoc {
   days: { title: string; exercises: ExportExercise[] }[];
 }
 
+type SavedRecord = { mode: SavedExportMode; id: string };
+
 type Props = {
   className?: string;
   /** Icon-only trigger (for dense rows / cards). */
@@ -48,13 +46,23 @@ type Props = {
   /** Which edge the dropdown aligns to (default "right"). Use "left" when the
    *  trigger sits near the left edge so the menu doesn't clip off-screen. */
   align?: "left" | "right";
+  /** Not now (the editor is saving). */
+  disabled?: boolean;
 } & (
   | {
+      /** The editor. */
       mode: "inline";
+      /** A programme or a saved day. */
+      kind: SavedExportMode;
+      /** The saved record's id (null: never saved). */
+      savedId: string | null;
+      /** Edits the saved record does not have yet. */
+      dirty: boolean;
+      /** The editor's state as a document (the desktop snapshot export). */
       getDoc: () => ExportDoc;
-      /** The saved record when the editor has NO unsaved changes: then the
-       *  export uses the saved (GET) route — a named file, started in the tap. */
-      saved?: { mode: SavedExportMode; id: string } | null;
+      /** The editor's own save, for "Save and open PDF": null once saved and
+       *  clean, else the error (the editor shows it). */
+      save: () => Promise<string | null>;
     }
   | { mode: "program" | "template"; id: string }
 );
@@ -67,44 +75,64 @@ class ExportError extends Error {
 }
 
 /**
- * "Save as PDF" control — opens a tiny language chooser (independent of the UI
- * language), then delivers a standalone program document. Staff-only endpoints
- * back it. Dark-mode correct + localized.
- *
- * The language tap is the user gesture iOS / iPadOS WebKit requires, so the
- * handler never awaits before the download starts (see src/lib/pdf-download.ts):
- *  - `program` / `template` (saved): navigate to the GET route inside the tap;
- *    the server's attachment + filename does the rest, and a result cookie
- *    reports failures back for the red toast.
- *  - `inline` (the editor's unsaved state): POSTed with fetch, because the
- *    editor must never navigate away from unsaved work (its leave guard would
- *    prompt, and an expired session would replace the page). Desktop downloads
- *    the blob; on iPad the target tab is opened inside the tap and shows the
- *    PDF when it arrives.
- * When the menu opens, a staff-session probe runs so an expired session still
- * ends in the red toast rather than a login page.
+ * "Save as PDF" — a tiny language chooser (independent of the UI language),
+ * then the PDF, delivered as exportAction (src/lib/pdf-export-protocol.ts)
+ * decides for this device and the record's state:
+ *  - desktop, saved: navigate to the GET route inside the tap; the server's
+ *    attachment + file name does the rest.
+ *  - desktop, unsaved / never saved (the editor): POST the editor's state and
+ *    download the blob, because the editor must never navigate away from
+ *    unsaved work.
+ *  - iPad / iPhone, saved: THIS tab navigates to the GET route without the
+ *    download flag and shows the PDF inline (in-app browsers drop downloads
+ *    and refuse new windows silently). Back returns here.
+ *  - iPad / iPhone, unsaved: "Save and open PDF" runs the editor's own save,
+ *    then opens as above. Never saved: "Save first to open the PDF."
+ * Saved exports report back through a result cookie (a failure → the red
+ * toast) and a 25 s watchdog offers "Didn't open? Open the PDF". When the menu
+ * opens, a staff-session probe runs so an expired session ends in the red
+ * toast rather than a login page.
  */
 export default function ProgramExportButton(props: Props) {
   const { t } = useI18n();
   const toast = useToast();
+  const device = useExportDevice();
+  const watch = useExportWatch();
   const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
+  /** The desktop snapshot, or the editor's save before an inline open. */
+  const [working, setWorking] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   /** Result of the session probe started when the menu last opened. */
   const session = useRef<"unknown" | "ok" | "expired">("unknown");
   const probe = useRef(0);
-  /** Stops polling for a saved export's result cookie (on unmount / re-export). */
-  const stopWatching = useRef<(() => void) | null>(null);
 
-  useEffect(() => () => stopWatching.current?.(), []);
+  const record: SavedRecord | null =
+    props.mode === "inline"
+      ? props.savedId
+        ? { mode: props.kind, id: props.savedId }
+        : null
+      : { mode: props.mode, id: props.id };
+  const state: ExportRecordState = !record
+    ? "never-saved"
+    : props.mode === "inline" && props.dirty
+      ? "unsaved"
+      : "saved";
+  const action = exportAction(device, state, props.mode === "inline" ? props.kind : props.mode);
+  const busy = working || watch.state.phase === "waiting";
+  const stalled = watch.state.phase === "stalled" ? watch.state.fallback : null;
+  const { dismiss } = watch;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !stalled) return;
+    function close() {
+      setOpen(false);
+      dismiss();
+    }
     function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") close();
     }
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -112,9 +140,10 @@ export default function ProgramExportButton(props: Props) {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, stalled, dismiss]);
 
   function toggleMenu() {
+    dismiss();
     if (!open) {
       // Probe the session while the coach picks a language (a second tap).
       const id = ++probe.current;
@@ -126,38 +155,58 @@ export default function ProgramExportButton(props: Props) {
     setOpen((o) => !o);
   }
 
-  /** The language tap. Synchronous up to the point the download starts. */
+  /** The language tap. Synchronous up to the point the navigation starts. */
   function choose(lang: Lang) {
     setOpen(false);
     if (session.current === "expired") {
       toast.error(t("export.sessionExpired"));
       return;
     }
-    if (props.mode !== "inline") exportSaved(props.mode, props.id, lang);
-    else if (props.saved) exportSaved(props.saved.mode, props.saved.id, lang);
-    else void exportSnapshot(lang, props.getDoc());
+    switch (action) {
+      case "download":
+      case "open-inline":
+        if (record) startSaved(action, record, lang);
+        return;
+      case "save-and-open":
+        if (record) void saveAndOpen(record, lang);
+        return;
+      case "snapshot":
+        void exportSnapshot(lang);
+        return;
+      case "save-first":
+        return;
+    }
   }
 
-  function exportSaved(mode: SavedExportMode, id: string, lang: Lang) {
+  /** A navigation inside the tap: no fetch, no blob, the server names the file. */
+  function startSaved(action: "download" | "open-inline", target: SavedRecord, lang: Lang) {
     const token = newExportToken();
-    stopWatching.current?.();
-    const watch = watchExportResult(token);
-    stopWatching.current = watch.cancel;
-    setPending(true);
-    // A navigation inside the tap: no fetch, no blob, the server names the file.
-    window.location.assign(savedExportUrl(mode, id, lang, token));
-    void watch.promise.then((result) => {
-      setPending(false);
-      if (result === "fail") toast.error(t("export.failed"));
+    watch.start({
+      key: "pdf",
+      token,
+      url:
+        action === "open-inline"
+          ? inlineExportUrl(target.mode, target.id, lang, token)
+          : savedExportUrl(target.mode, target.id, lang, token),
+      fallback: { href: fallbackExportUrl(target.mode, target.id, lang), newTab: action !== "open-inline" },
     });
   }
 
-  async function exportSnapshot(lang: Lang, doc: ExportDoc) {
-    // On iPad / iPhone WebKit, open the target tab NOW, before the first await.
-    const target = isAppleTouchDevice(navigator)
-      ? openPendingWindow(t("export.preparing"), t("export.pdf"))
-      : null;
-    setPending(true);
+  /** "Save and open PDF": the editor's own save, then this tab shows the saved PDF. */
+  async function saveAndOpen(target: SavedRecord, lang: Lang) {
+    if (props.mode !== "inline") return;
+    setWorking(true);
+    const error = await props.save();
+    setWorking(false);
+    // A failed save stays put: the editor shows its error.
+    if (error === null) startSaved("open-inline", target, lang);
+  }
+
+  /** Desktop, unsaved editor: POST the editor's state, download the blob. */
+  async function exportSnapshot(lang: Lang) {
+    if (props.mode !== "inline") return;
+    const doc = props.getDoc();
+    setWorking(true);
     try {
       const res = await fetch("/admin/export/program", {
         method: "POST",
@@ -180,27 +229,12 @@ export default function ProgramExportButton(props: Props) {
           monthStart: doc.monthStart,
           title: doc.title,
         }).unicode;
-      if (target && !target.closed) {
-        showBlobIn(target, blob, filename);
-      } else if (isAppleTouchDevice(navigator)) {
-        // The window was blocked: offer the PDF behind a fresh tap instead.
-        toast(t("export.ready"), {
-          action: {
-            label: t("export.open"),
-            onClick: () => {
-              if (!openBlobInNewTab(blob, filename)) downloadBlob(blob, filename);
-            },
-          },
-        });
-      } else {
-        downloadBlob(blob, filename);
-      }
+      downloadBlob(blob, filename);
     } catch (err) {
-      target?.close();
       const expired = err instanceof ExportError && err.sessionExpired;
       toast.error(t(expired ? "export.sessionExpired" : "export.failed"));
     } finally {
-      setPending(false);
+      setWorking(false);
     }
   }
 
@@ -209,26 +243,30 @@ export default function ProgramExportButton(props: Props) {
   const fullClass =
     "inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-60";
   const triggerClass = props.className ?? (props.compact ? compactClass : fullClass);
+  const edge = props.align === "left" ? "left-0" : "right-0";
+  const busyLabel = t(device === "apple-touch" ? "export.opening" : "export.generating");
 
   return (
     <div className="relative" ref={ref}>
       <button
         type="button"
         onClick={toggleMenu}
-        disabled={pending}
+        disabled={busy || props.disabled}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={props.compact ? t("export.pdf") : undefined}
+        aria-busy={busy || undefined}
+        aria-label={props.compact ? (busy ? busyLabel : t("export.pdf")) : undefined}
         title={props.compact ? t("export.pdf") : undefined}
         className={triggerClass}
+        data-twa-pdf-button={busy ? "busy" : "idle"}
       >
-        {pending ? (
+        {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
         ) : (
           <FileDown className="h-4 w-4" aria-hidden />
         )}
-        {!props.compact && (pending ? t("export.generating") : t("export.pdf"))}
-        {!props.compact && !pending && (
+        {!props.compact && (busy ? busyLabel : t("export.pdf"))}
+        {!props.compact && !busy && (
           <ChevronDown
             className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`}
             aria-hidden
@@ -239,12 +277,16 @@ export default function ProgramExportButton(props: Props) {
       {open && (
         <ul
           role="menu"
-          className={`absolute ${
-            props.align === "left" ? "left-0" : "right-0"
-          } z-30 mt-1.5 w-44 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface p-1.5 shadow-lift`}
+          className={`absolute ${edge} z-30 mt-1.5 w-52 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface p-1.5 shadow-lift`}
+          data-twa-pdf-menu={action}
         >
+          {action === "save-first" && (
+            <li className="px-3 pb-1.5 pt-1.5 text-sm text-muted-foreground" data-twa-pdf-save-first>
+              {t("export.saveFirst")}
+            </li>
+          )}
           <li className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-subtle-foreground">
-            {t("export.chooseLanguage")}
+            {action === "save-and-open" ? t("export.saveAndOpen") : t("export.chooseLanguage")}
           </li>
           {LANGS.map((l) => (
             <li key={l} role="none">
@@ -252,13 +294,33 @@ export default function ProgramExportButton(props: Props) {
                 role="menuitem"
                 type="button"
                 onClick={() => choose(l)}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground transition hover:bg-pill hover:text-brand"
+                disabled={action === "save-first"}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground transition hover:bg-pill hover:text-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-foreground"
               >
                 {t(`lang.${l}`)}
               </button>
             </li>
           ))}
         </ul>
+      )}
+
+      {stalled && !open && (
+        <div
+          role="status"
+          className={`absolute ${edge} z-30 mt-1.5 w-max max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1.5 shadow-lift`}
+          data-twa-pdf-fallback
+        >
+          <a
+            href={stalled.href}
+            target={stalled.newTab ? "_blank" : undefined}
+            rel={stalled.newTab ? "noopener" : undefined}
+            onClick={() => window.setTimeout(dismiss, 0)}
+            className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand transition hover:bg-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          >
+            <ExternalLink className="h-4 w-4 flex-none" aria-hidden />
+            {t("export.fallback")}
+          </a>
+        </div>
       )}
     </div>
   );

@@ -14,7 +14,9 @@ export const maxDuration = 60;
  * "Save a copy" on the private link page: the phone PDF (`format=phone`) or
  * the A4 PDF, for the same enabled token, built from exactly what the link
  * page shows (get_shared_program). A link that is off, replaced or unknown
- * answers 404 like the page.
+ * answers 404 like the page. The PDF is shown INLINE (with its file name for
+ * the viewer's Save / Share): clients open the link from WhatsApp, and in-app
+ * browsers drop attachments without a word.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -54,7 +56,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
       program.kind === "client"
         ? pdfFileName({ kind: "client", lang, firstName: program.firstName, monthStart: program.monthStart, title: program.title, variant })
         : pdfFileName({ kind: "catalog", lang, title: program.title, variant });
-    const res = pdfResponse(buf, name);
+    const res = pdfResponse(buf, name, true);
     res.headers.set("Cache-Control", "private, no-store");
     return res;
   } catch (err) {

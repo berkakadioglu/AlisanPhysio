@@ -143,6 +143,8 @@ export default function ProgramEditor({
   // A transition, so the old editor stays rendered (and locked) until the
   // edit page is ready.
   const [, startNav] = useTransition();
+  // The refresh after a save: no PDF starts while it runs (see afterSave).
+  const [refreshing, startRefresh] = useTransition();
   // Undo closures (toasts) can outlive this editor instance.
   const mounted = useRef(false);
   useEffect(() => {
@@ -185,6 +187,20 @@ export default function ProgramEditor({
   useEffect(() => {
     latest.current = { days, title, monthStartDate, notes, snapshot, savedSnapshot };
   });
+  // afterCommit(): resolves once every state update made so far has rendered
+  // and its effects ran (`latest` above, and the leave guard's: with nothing
+  // unsaved it no longer listens for unloads).
+  const [, setCommitTick] = useState(0);
+  const commitWaiters = useRef<(() => void)[]>([]);
+  useEffect(() => {
+    if (commitWaiters.current.length === 0) return;
+    for (const resolve of commitWaiters.current.splice(0)) resolve();
+  });
+  const afterCommit = () =>
+    new Promise<void>((resolve) => {
+      commitWaiters.current.push(resolve);
+      setCommitTick((n) => n + 1);
+    });
   // Covers tab close / reload, every same-origin link (header nav, back link…)
   // and the browser Back button. `releaseGuard()` before navigating ourselves.
   // Suspended during the first save: nothing may push a guard entry at the
@@ -296,6 +312,7 @@ export default function ProgramEditor({
     sentSnapshot: string,
     editHref: string,
     message: string,
+    refresh: boolean,
   ): Promise<boolean> {
     const wasNew = !currentId;
     setCurrentId(id);
@@ -316,27 +333,34 @@ export default function ProgramEditor({
       startNav(() => router.replace(href, { scroll: false }));
       return true;
     }
-    // Refresh so server data (saved days…) is current.
-    router.refresh();
+    // Refresh so server data (saved days…) is current. Not when the PDF opens
+    // next: WebKit cancels the page's fetches when that navigation starts, and
+    // Next answers a cancelled refresh by reloading the page, which cancels the
+    // PDF in turn. (Back from the PDF restores or reloads the page anyway.)
+    if (refresh) startRefresh(() => router.refresh());
     return false;
   }
 
-  async function onSave() {
-    if (saving || firstSaveLock) return;
+  /**
+   * Save (the Save button, Ctrl+S, "Save and open PDF"). Resolves null once
+   * saved, else the error (shown in the editor's error box). `refresh`: false
+   * when the PDF opens right after (see afterSave).
+   */
+  async function onSave({ refresh = true }: { refresh?: boolean } = {}): Promise<string | null> {
+    if (saving || firstSaveLock) return t("ed.error.stillSaving");
     // A row without a name would be dropped by the save (with its cues) while
     // the editor kept showing it — block the save and point at the row.
     const unnamed = firstUnnamedExercise(days);
     if (unnamed) {
       setSelectedKey(days[unnamed.dayIndex].key);
-      setError(
-        isTemplate
-          ? t("ed.error.unnamedExerciseInDay", { n: unnamed.exerciseIndex + 1 })
-          : t("ed.error.unnamedExercise", {
-              n: unnamed.exerciseIndex + 1,
-              day: unnamed.dayIndex + 1,
-            }),
-      );
-      return;
+      const message = isTemplate
+        ? t("ed.error.unnamedExerciseInDay", { n: unnamed.exerciseIndex + 1 })
+        : t("ed.error.unnamedExercise", {
+            n: unnamed.exerciseIndex + 1,
+            day: unnamed.dayIndex + 1,
+          });
+      setError(message);
+      return message;
     }
     setError(null);
     setSaving(true);
@@ -350,12 +374,16 @@ export default function ProgramEditor({
           title,
           exercises: toSaveExercises(days[0].exercises),
         });
-        if (!res.ok) return setError(res.error);
+        if (!res.ok) {
+          setError(res.error);
+          return res.error;
+        }
         moving = await afterSave(
           res.templateId,
           sentSnapshot,
           `/admin/programs/saved-days/${res.templateId}`,
           t("ed.toast.savedDaySaved"),
+          refresh,
         );
       } else {
         const res = await saveProgram({
@@ -367,7 +395,10 @@ export default function ProgramEditor({
           notes,
           days: toSaveDays(days),
         });
-        if (!res.ok) return setError(res.error);
+        if (!res.ok) {
+          setError(res.error);
+          return res.error;
+        }
         moving = await afterSave(
           res.programId,
           sentSnapshot,
@@ -375,16 +406,34 @@ export default function ProgramEditor({
             ? `/admin/clients/${clientId}/programs/${res.programId}/edit`
             : `/admin/programs/${res.programId}/edit`,
           t("ed.toast.programmeSaved"),
+          refresh,
         );
       }
     } catch {
       // A network failure / expired session — nothing was saved.
       setError(t("ed.saveFailed"));
+      return t("ed.saveFailed");
     } finally {
       setSaving(false);
       // Moving to the edit URL: stay locked until this instance is replaced.
       if (!moving) lock(false);
     }
+    return null;
+  }
+
+  /**
+   * "Save and open PDF" (iPad / iPhone, a saved record with unsaved edits): the
+   * Save button's save, then wait until the saved state has committed, so the
+   * PDF's navigation leaves a clean editor (no leave prompt, nothing to lose).
+   * Null when the saved record is what the editor shows; edits made while it
+   * saved keep it unsaved (the status line says so) and nothing opens.
+   */
+  async function saveForPdf(): Promise<string | null> {
+    if (!currentId) return t("export.saveFirst");
+    const error = await onSave({ refresh: false });
+    if (error !== null) return error;
+    await afterCommit();
+    return latest.current.snapshot === latest.current.savedSnapshot ? null : t("ed.status.dirty");
   }
 
   async function onDeleteProgram() {
@@ -535,7 +584,11 @@ export default function ProgramEditor({
   const header = (
     <EditorHeader
       backHref={backHref}
-      savedExport={!dirty && currentId ? { mode: isTemplate ? "template" : "program", id: currentId } : null}
+      exportKind={isTemplate ? "template" : "program"}
+      savedId={currentId ?? null}
+      dirty={dirty}
+      saveForPdf={saveForPdf}
+      pdfBlocked={saving || firstSaveLock || refreshing}
       backLabel={backLabel}
       title={title}
       onTitleChange={setTitle}
@@ -590,6 +643,7 @@ export default function ProgramEditor({
             }}
             initial={share}
             dirty={dirty}
+            saveForPdf={saveForPdf}
           />
         )
       }

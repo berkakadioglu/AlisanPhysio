@@ -162,48 +162,19 @@ test("object URLs are revoked later (not in the click's tick) and when the page 
   }
 });
 
-test("a saved export's result cookie is picked up and cleared; cancel stops polling", async () => {
-  const saved = global.document;
-  const writes = [];
-  let jar = "";
-  global.document = {
-    get cookie() { return jar; },
-    set cookie(value) { writes.push(value); },
-  };
-  try {
-    const file = require.resolve("../src/lib/pdf-download.ts");
-    delete require.cache[file];
-    const { watchExportResult } = require(file);
-    const watch = watchExportResult(TOKEN, { intervalMs: 5, timeoutMs: 2000 });
-    setTimeout(() => { jar = `x=1; pdf-export-${TOKEN}=fail`; }, 20);
-    assert.equal(await watch.promise, "fail");
-    assert.match(writes[0], new RegExp(`^pdf-export-${TOKEN}=; Max-Age=0; Path=/$`));
-
-    jar = "";
-    assert.equal(await watchExportResult("zzzzzzzzzz", { intervalMs: 5, timeoutMs: 15 }).promise, "timeout");
-
-    const cancelled = watchExportResult("yyyyyyyyyy", { intervalMs: 5, timeoutMs: 15 });
-    cancelled.cancel();
-    const outcome = await Promise.race([cancelled.promise, new Promise((r) => setTimeout(() => r("still pending"), 60))]);
-    assert.equal(outcome, "still pending");
-  } finally {
-    global.document = saved;
-  }
-});
-
-test("the button starts every download inside the tap (no await before it)", () => {
-  const src = fs.readFileSync(path.join(__dirname, "../src/components/program-export-button.tsx"), "utf8");
+test("the button starts every saved export inside the tap (no await before it)", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../src/components/program-export-button.tsx"), "utf8").replace(/\r\n/g, "\n");
   const body = (name) => {
     const start = src.indexOf(name);
     assert.ok(start > 0, `${name} exists`);
     return src.slice(start, src.indexOf("\n  }\n", start));
   };
   assert.doesNotMatch(body("function choose("), /await/);
-  const saved = body("function exportSaved(");
+  const saved = body("function startSaved(");
   assert.doesNotMatch(saved, /await|fetch\(/, "saved exports navigate, never fetch");
-  assert.match(saved, /window\.location\.assign\(savedExportUrl\(/);
+  assert.match(saved, /watch\.start\(/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../src/lib/pdf-download.ts"), "utf8"), /env\.navigate\(url\)/);
   const snapshot = body("async function exportSnapshot(");
-  const firstAwait = snapshot.search(/\bawait\s+fetch\(/);
-  assert.ok(firstAwait > 0 && snapshot.indexOf("openPendingWindow(") < firstAwait, "the iPad window opens before the first await");
+  assert.match(snapshot, /\bawait\s+fetch\(/, "the desktop snapshot still POSTs");
   assert.doesNotMatch(src, /revokeObjectURL/, "no same-tick revoke in the button");
 });
