@@ -42,6 +42,12 @@
   --play-badge: #c2bb93;
   --play-badge-fg: #111111;
 
+  /* The picture of a client's month (sign-in, link previews): the same in both
+     themes. src/app/preview draws it with the same three. */
+  --picture: #c2bb93;
+  --picture-fg: #111111;
+  --picture-faint: #b0a87e;
+
   /* Video tile: the dark surface a thumbnail (or its placeholder) sits on,
      in BOTH themes, so a video always reads as a video. Bone text on it. */
   --video-tile: #1a1a18;

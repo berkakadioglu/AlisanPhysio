@@ -32,6 +32,9 @@ export default async function AdminHomePage() {
     .order("created_at", { ascending: true })
     .returns<ProfileRow[]>();
 
+  // Before migration 0024 there are none: the form for a new client leaves them out.
+  const { error: noUsernames } = await supabase.from("profiles").select("username").limit(1);
+
   // Emails live in the auth schema (not RLS-readable), so we read them
   // server-side with the admin client purely for display.
   const admin = createAdminClient();
@@ -51,7 +54,7 @@ export default async function AdminHomePage() {
       <AdminHeader container="max-w-3xl" />
 
       <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
-        <AdminUsersView users={users} />
+        <AdminUsersView users={users} usernames={!noUsernames} />
       </main>
     </div>
   );

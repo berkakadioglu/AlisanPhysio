@@ -408,17 +408,39 @@ const en: Dict = {
   "common.saving": "Saving…",
   "common.optional": "(optional)",
 
-  // Login
-  "login.metaTitle": "Sign in",
-  "login.tagline": "Your programs, all in one place",
-  "login.heading": "Sign in to your account",
-  "login.email": "Email",
+  // Signing in
+  "login.once": "Sign in once",
+  "login.phone": "This phone remembers you after that.",
+  "login.device": "This device remembers you after that.",
+  "login.username": "Username",
+  "login.usernameOrEmail": "Username or email",
   "login.password": "Password",
+  "login.passwordFrom": "Password from Alişan",
+  "login.notYou": "Not you?",
   "login.submit": "Sign in",
-  "login.submitting": "Signing in…",
-  "login.error": "Incorrect email or password. Please try again.",
-  "login.helper":
-    "Accounts are created by your practitioner. Contact Alişan if you need access.",
+  "login.open": "Open my program",
+  "login.opening": "Opening",
+  "login.forgot": "Forgot password?",
+  "login.forgotTitle": "Forgot your password?",
+  "login.forgotText": "It’s in the WhatsApp message from Alişan. Can’t find it? He can give you a new one.",
+  "login.ask": "Ask Alişan on WhatsApp",
+  "login.askText": "Hi Alişan, can you give me a new password for my program?",
+  "login.tryAgain": "Try again",
+  "login.wrong": "That password doesn’t match. Check Alişan’s message.",
+  "login.wrongEither": "That name and password don’t match. Check both and try again.",
+  "login.wait": "Too many tries. Wait a little and try again, or ask Alişan for a new password.",
+  "login.down": "That didn’t work. Check your internet and try again.",
+  "login.signedInAs": "You’re signed in as {name}",
+  "login.signedIn": "You’re signed in",
+  "login.otherText": "This link isn’t for your account.",
+
+  // The preview of a link in a chat
+  "preview.month": "{month}\nprogram",
+  "preview.program": "Your\nprogram",
+  "preview.home": "Your coach,\non your phone",
+  "preview.title": "Your {month} program is ready",
+  "preview.titleAny": "Your program with Alişan",
+  "preview.description": "Tap to open it on your phone.",
 
   // Client dashboard
   "dash.thisMonth": "This month",
@@ -617,11 +639,9 @@ const en: Dict = {
   "newClient.heading": "New client",
   "newClient.subtitle": "Creates a login they can use right away.",
   "newClient.fullName": "Full name",
-  "newClient.username": "Username / email",
-  "newClient.usernameHint":
-    "Can be a real email, or a fake-but-valid one like name@trainwithalisan.local — no inbox needed.",
+  "newClient.email": "Email",
+  "newClient.emailHint": "For their account only. It can be made up, such as name@trainwithalisan.local.",
   "newClient.initialPassword": "Initial password",
-  "newClient.passwordHint": "At least 8 characters.",
   "newClient.create": "Create client",
   "newClient.creating": "Creating…",
 
@@ -629,19 +649,36 @@ const en: Dict = {
   "manage.heading": "Manage client",
   "manage.subtitle": "Edit this client's name and login.",
   "manage.fullName": "Full name",
-  "manage.email": "Email / username",
+  "manage.email": "Email",
   "manage.emailHint": "Can be a fake-but-valid address (name@trainwithalisan.local).",
   "manage.save": "Save changes",
 
   // Modal — reset password
+  "signin.copy": "Copy sign-in message",
+  "signin.createdTitle": "{name} can sign in now",
+  "signin.resetTitle": "New password set",
+  "signin.explain": "Send these as two messages, so the password never sits next to the link.",
+  "signin.first": "First message",
+  "signin.second": "Second message",
+  "signin.shownOnce": "The password is shown only this once.",
+  "signin.done": "Done",
+  "signin.msg.link": "{hello}, your program is on this page every month:\n{link}\nYour username and password are in the next message.",
+  "signin.msg.reminder": "{hello}, your program is on this page every month:\n{link}",
+  "signin.msg.username": "Username: {username}",
+  "signin.msg.email": "Email: {email}",
+  "signin.msg.password": "Password: {password}",
+  "signin.msg.once": "You only need to sign in once.",
+  "account.username": "Username",
+  "account.another": "Another one",
+  "account.useSuggestion": "Use {username}",
+  "manage.usernameWarning": "Links you sent this client before stop working. Send the new one after saving.",
+  "err.usernameInvalid": "Use small letters and digits with at least one hyphen, like deniz-aydin.",
+  "err.usernameTaken": "This username is taken.",
   "reset.heading": "Reset password",
   "reset.subtitle": "Set a new password and share it with the client.",
   "reset.newPassword": "New password",
-  "reset.confirm": "Confirm password",
   "reset.update": "Update password",
   "reset.updating": "Updating…",
-  "reset.tooShort": "Password must be at least 8 characters.",
-  "reset.mismatch": "Passwords don't match.",
 
   // Language field
   "lang.label": "Language",
@@ -666,11 +703,9 @@ const en: Dict = {
 
   // Toasts
   "toast.programDeleted": "Program deleted",
-  "toast.clientCreated": "Client created",
   "toast.clientUpdated": "Client updated",
   "toast.clientDeleted": "Client deleted",
   "toast.roleUpdated": "Role updated",
-  "toast.passwordUpdated": "Password updated",
   "toast.exerciseAdded": "Exercise added",
   "toast.exerciseSaved": "Exercise saved",
   "toast.exerciseDeleted": "Exercise deleted",
@@ -1049,6 +1084,9 @@ const en: Dict = {
   "share.on": "On · opens without login",
   "share.off": "Off · the link shows “no longer shared”",
   "share.never": "Off · no link yet",
+  "share.address": "The client’s page",
+  "share.addressNote": "Opens this month after the client signs in. It asks everyone else for the password.",
+  "share.oldLink": "Private link sent before",
   "share.copy": "Copy",
   "share.copied": "Copied",
   "share.anyone": "Anyone with this link can open the programme without logging in. Nobody else can find it.",
@@ -1587,17 +1625,39 @@ const tr: Dict = {
   "common.saving": "Kaydediliyor…",
   "common.optional": "(isteğe bağlı)",
 
-  // Login
-  "login.metaTitle": "Giriş yap",
-  "login.tagline": "Programlarınız, tek bir yerde",
-  "login.heading": "Hesabınıza giriş yapın",
-  "login.email": "E-posta",
+  // Signing in
+  "login.once": "Bir kez giriş yap",
+  "login.phone": "Bu telefon seni sonra hatırlar.",
+  "login.device": "Bu cihaz seni sonra hatırlar.",
+  "login.username": "Kullanıcı adı",
+  "login.usernameOrEmail": "Kullanıcı adı veya e-posta",
   "login.password": "Şifre",
+  "login.passwordFrom": "Alişan’ın verdiği şifre",
+  "login.notYou": "Sen değil misin?",
   "login.submit": "Giriş yap",
-  "login.submitting": "Giriş yapılıyor…",
-  "login.error": "E-posta veya şifre hatalı. Lütfen tekrar deneyin.",
-  "login.helper":
-    "Hesaplar uzmanınız tarafından oluşturulur. Erişim için Alişan ile iletişime geçin.",
+  "login.open": "Programımı aç",
+  "login.opening": "Açılıyor",
+  "login.forgot": "Şifreni mi unuttun?",
+  "login.forgotTitle": "Şifreni mi unuttun?",
+  "login.forgotText": "Şifren Alişan’ın WhatsApp mesajında. Bulamadın mı? Sana yenisini verebilir.",
+  "login.ask": "WhatsApp’tan Alişan’a sor",
+  "login.askText": "Merhaba Alişan, programım için bana yeni bir şifre verebilir misin?",
+  "login.tryAgain": "Tekrar dene",
+  "login.wrong": "Bu şifre uymuyor. Alişan’ın mesajına bir bak.",
+  "login.wrongEither": "Kullanıcı adı ve şifre uyuşmuyor. İkisini de kontrol edip tekrar dene.",
+  "login.wait": "Çok fazla deneme oldu. Biraz bekleyip tekrar dene ya da Alişan’dan yeni bir şifre iste.",
+  "login.down": "Olmadı. İnternetini kontrol edip tekrar dene.",
+  "login.signedInAs": "{name} olarak giriş yapmışsın",
+  "login.signedIn": "Giriş yapmışsın",
+  "login.otherText": "Bu bağlantı senin hesabın için değil.",
+
+  // The preview of a link in a chat
+  "preview.month": "{month}\nprogramı",
+  "preview.program": "Senin\nprogramın",
+  "preview.home": "Koçun\ntelefonunda",
+  "preview.title": "{month} programın hazır",
+  "preview.titleAny": "Alişan ile programın",
+  "preview.description": "Telefonunda açmak için dokun.",
 
   // Client dashboard
   "dash.thisMonth": "Bu ay",
@@ -1796,11 +1856,9 @@ const tr: Dict = {
   "newClient.heading": "Yeni danışan",
   "newClient.subtitle": "Hemen kullanabilecekleri bir giriş oluşturur.",
   "newClient.fullName": "Ad soyad",
-  "newClient.username": "Kullanıcı adı / e-posta",
-  "newClient.usernameHint":
-    "Gerçek bir e-posta ya da name@trainwithalisan.local gibi geçerli-ama-sahte bir adres olabilir — gelen kutusu gerekmez.",
+  "newClient.email": "E-posta",
+  "newClient.emailHint": "Yalnızca hesap için. Uydurma da olabilir, örneğin isim@trainwithalisan.local.",
   "newClient.initialPassword": "İlk şifre",
-  "newClient.passwordHint": "En az 8 karakter.",
   "newClient.create": "Danışan oluştur",
   "newClient.creating": "Oluşturuluyor…",
 
@@ -1808,20 +1866,37 @@ const tr: Dict = {
   "manage.heading": "Danışanı yönet",
   "manage.subtitle": "Bu danışanın adını ve girişini düzenleyin.",
   "manage.fullName": "Ad soyad",
-  "manage.email": "E-posta / kullanıcı adı",
+  "manage.email": "E-posta",
   "manage.emailHint":
     "name@trainwithalisan.local gibi geçerli-ama-sahte bir adres olabilir.",
   "manage.save": "Değişiklikleri kaydet",
 
   // Modal — reset password
+  "signin.copy": "Giriş mesajını kopyala",
+  "signin.createdTitle": "{name} artık giriş yapabilir",
+  "signin.resetTitle": "Yeni şifre ayarlandı",
+  "signin.explain": "Bunları iki ayrı mesaj olarak gönderin; şifre linkin yanında durmasın.",
+  "signin.first": "Birinci mesaj",
+  "signin.second": "İkinci mesaj",
+  "signin.shownOnce": "Şifre yalnızca bu kez gösterilir.",
+  "signin.done": "Tamam",
+  "signin.msg.link": "{hello}, programın her ay bu sayfada:\n{link}\nKullanıcı adın ve şifren bir sonraki mesajda.",
+  "signin.msg.reminder": "{hello}, programın her ay bu sayfada:\n{link}",
+  "signin.msg.username": "Kullanıcı adı: {username}",
+  "signin.msg.email": "E-posta: {email}",
+  "signin.msg.password": "Şifre: {password}",
+  "signin.msg.once": "Bir kez giriş yapman yeterli.",
+  "account.username": "Kullanıcı adı",
+  "account.another": "Başka öner",
+  "account.useSuggestion": "{username} kullan",
+  "manage.usernameWarning": "Bu danışana daha önce gönderdiğiniz linkler çalışmaz olur. Kaydettikten sonra yenisini gönderin.",
+  "err.usernameInvalid": "Küçük harf ve rakam kullanın, en az bir tire olsun: deniz-aydin gibi.",
+  "err.usernameTaken": "Bu kullanıcı adı alınmış.",
   "reset.heading": "Şifre sıfırla",
   "reset.subtitle": "Yeni bir şifre belirleyin ve danışanla paylaşın.",
   "reset.newPassword": "Yeni şifre",
-  "reset.confirm": "Şifreyi onayla",
   "reset.update": "Şifreyi güncelle",
   "reset.updating": "Güncelleniyor…",
-  "reset.tooShort": "Şifre en az 8 karakter olmalı.",
-  "reset.mismatch": "Şifreler eşleşmiyor.",
 
   // Language field
   "lang.label": "Dil",
@@ -1846,11 +1921,9 @@ const tr: Dict = {
 
   // Toasts
   "toast.programDeleted": "Program silindi",
-  "toast.clientCreated": "Danışan oluşturuldu",
   "toast.clientUpdated": "Danışan güncellendi",
   "toast.clientDeleted": "Danışan silindi",
   "toast.roleUpdated": "Rol güncellendi",
-  "toast.passwordUpdated": "Şifre güncellendi",
   "toast.exerciseAdded": "Egzersiz eklendi",
   "toast.exerciseSaved": "Egzersiz kaydedildi",
   "toast.exerciseDeleted": "Egzersiz silindi",
@@ -2225,6 +2298,9 @@ const tr: Dict = {
   "share.on": "Açık · giriş yapmadan açılır",
   "share.off": "Kapalı · link “artık paylaşılmıyor” gösterir",
   "share.never": "Kapalı · henüz link yok",
+  "share.address": "Danışanın sayfası",
+  "share.addressNote": "Danışan giriş yapınca bu ayı açar. Başka herkesten şifre ister.",
+  "share.oldLink": "Daha önce gönderilen özel link",
   "share.copy": "Kopyala",
   "share.copied": "Kopyalandı",
   "share.anyone": "Bu linke sahip olan herkes programı giriş yapmadan açabilir. Başka kimse bulamaz.",
@@ -2530,6 +2606,12 @@ export function formatMonth(iso: string, lang: Lang): string {
   return new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-CA", {
     month: "long", year: "numeric", timeZone: "UTC",
   }).format(new Date(`${iso}T12:00:00Z`));
+}
+/** "December" / "Aralık", without the year. */
+export function monthName(iso: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-CA", { month: "long", timeZone: "UTC" }).format(
+    new Date(`${iso}T12:00:00Z`),
+  );
 }
 export const monthTitle = formatMonth;
 export const monthLabel = formatMonth;

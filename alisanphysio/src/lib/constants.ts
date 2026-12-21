@@ -19,4 +19,6 @@ export const PUBLIC_PATHS = [
   "/login",
   // Private programme links (/p/<token>) and their PDFs: no login by design.
   "/p",
+  // Pictures for link previews: WhatsApp fetches them without a session.
+  "/preview",
 ] as const;

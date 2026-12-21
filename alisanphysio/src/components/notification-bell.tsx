@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Megaphone, MessageSquareText } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { loadOwnNotifications, markNotificationsRead } from "@/app/dashboard/actions";
 import type { Notification } from "@/lib/types";
 import { useI18n } from "@/app/i18n-provider";
 
@@ -31,30 +31,18 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from("notifications")
-      .select("id, user_id, type, title, body, link, read, created_at")
-      .order("created_at", { ascending: false })
-      .limit(30)
-      .returns<Notification[]>();
-    setItems(data ?? []);
-  }, []);
+  function load(isCurrent: () => boolean = () => true) {
+    loadOwnNotifications()
+      .then((rows) => {
+        if (isCurrent()) setItems(rows);
+      })
+      .catch(() => {});
+  }
 
   // Fetch on mount.
   useEffect(() => {
     let active = true;
-    (async () => {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from("notifications")
-        .select("id, user_id, type, title, body, link, read, created_at")
-        .order("created_at", { ascending: false })
-        .limit(30)
-        .returns<Notification[]>();
-      if (active) setItems(data ?? []);
-    })();
+    load(() => active);
     return () => {
       active = false;
     };
@@ -77,8 +65,7 @@ export default function NotificationBell() {
     setItems((prev) =>
       prev.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n)),
     );
-    const supabase = createClient();
-    await supabase.from("notifications").update({ read: true }).in("id", ids);
+    await markNotificationsRead(ids).catch(() => {});
   }
 
   async function onItemClick(n: Notification) {

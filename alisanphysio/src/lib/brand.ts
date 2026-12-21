@@ -17,6 +17,9 @@ export const BRAND = {
  */
 export const SITE_URL = "https://www.trainwithalisan.com";
 
+/** In front of the addresses clients get (short: it redirects to www). */
+export const CLIENT_LINK_ORIGIN = "https://trainwithalisan.com";
+
 /** A browser tab title: "<Page> | Train with Alisan". */
 export function pageTitle(page: string): string {
   return `${page} | ${BRAND.name}`;

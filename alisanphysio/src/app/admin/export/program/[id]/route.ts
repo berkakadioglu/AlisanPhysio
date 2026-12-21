@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
 import { requireStaff } from "@/lib/admin-auth";
+import { clientAddressUrl } from "@/lib/client-address";
+import { loadUsername } from "@/lib/client-username";
 import { isLang, type Lang } from "@/lib/i18n";
 import type { Program } from "@/lib/types";
 import type { ProgramDoc } from "@/lib/pdf/program-pdf";
@@ -22,8 +24,9 @@ type ExRow = RawExercise & {
  * Export a saved program (by id) as a standalone PDF. Staff-gated. Opened
  * directly it is shown inline (Safari's PDF viewer); the "Save as PDF" button
  * navigates here with `download=1&token=…` — see src/lib/pdf/delivery.ts.
- * `variant=phone` is the phone PDF. With the private link switched on, the A4
- * cover carries its QR code and the phone cover its link line.
+ * `variant=phone` is the phone PDF. The A4 cover carries a QR code and the
+ * phone cover a link line: to the client's own address for a client's month,
+ * else to the private link while that is switched on.
  */
 export async function GET(
   req: NextRequest,
@@ -44,7 +47,7 @@ export async function GET(
     .maybeSingle<Program>();
   if (!program) return deliveryFailure(delivery, 404, "Not found");
 
-  const [{ data: exRows }, { data: dayRows }, { data: profile }, share] =
+  const [{ data: exRows }, { data: dayRows }, { data: profile }, share, username] =
     await Promise.all([
       supabase
         .from("exercises")
@@ -66,6 +69,7 @@ export async function GET(
         .eq("id", program.client_id)
         .maybeSingle<{ full_name: string | null }>() : Promise.resolve({ data: null }),
       loadShareState(supabase, id),
+      program.kind === "client" ? loadUsername(supabase, program.client_id) : null,
     ]);
 
   const exercises: RawExercise[] = (exRows ?? []).map((e) => ({
@@ -79,7 +83,10 @@ export async function GET(
     monthStart: program.month_start_date,
     clientName: program.kind === "client" ? profile?.full_name?.trim() || null : null,
     days: groupIntoDays(dayRows ?? [], exercises),
-    shareUrl: enabledShareUrl(share, url.origin),
+    // A client's month carries their own address, in the language of the PDF.
+    shareUrl: username
+      ? clientAddressUrl(username, program.month_start_date, lang, url.origin)
+      : enabledShareUrl(share, url.origin),
   };
 
   try {

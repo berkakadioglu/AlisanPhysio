@@ -14,6 +14,7 @@ export default function Sheet({
   onClose,
   children,
   lead,
+  keepOpen = false,
 }: {
   title: ReactNode;
   closeLabel: string;
@@ -21,6 +22,8 @@ export default function Sheet({
   children: ReactNode;
   /** Beside the title (Alişan's avatar). */
   lead?: ReactNode;
+  /** A form or a password shown once: a tap beside it does not close it. */
+  keepOpen?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -45,7 +48,7 @@ export default function Sheet({
         onClose();
       }}
       onClick={(event) => {
-        if (event.target === ref.current) onClose();
+        if (event.target === ref.current && !keepOpen) onClose();
       }}
       className="twa-sheet"
       data-twa-sheet

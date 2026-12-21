@@ -11,6 +11,8 @@ import { getLang } from "@/lib/i18n-server";
 import AdminHeader from "@/app/admin/admin-header";
 import ProgramExportButton from "@/components/program-export-button";
 import ShareButton from "@/app/admin/share-dialog";
+import { CopySignInButton } from "@/app/admin/sign-in-messages";
+import { loadUsername } from "@/lib/client-username";
 import { SHARE_UNAVAILABLE, loadShareStates } from "@/lib/share-state";
 import ProgramCard from "@/app/dashboard/program-card";
 import ResetPasswordButton from "./reset-password-button";
@@ -75,6 +77,9 @@ export default async function AdminClientDetailPage({
     .eq("id", id)
     .maybeSingle<{ language: string | null }>();
   const clientLang: Lang = isLang(langRow?.language) ? langRow.language : "en";
+
+  const username = await loadUsername(supabase, id);
+  const signInClient = { lang: clientLang, fullName: client.full_name, username, email };
 
   const { data: programs } = await supabase
     .from("programs")
@@ -143,6 +148,11 @@ export default async function AdminClientDetailPage({
                 {email}
               </p>
             )}
+            {username && (
+              <p className="mt-1 break-words text-sm font-medium text-brand" data-twa-username>
+                trainwithalisan.com/{username}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -162,6 +172,7 @@ export default async function AdminClientDetailPage({
               clientId={id}
               fullName={client.full_name ?? ""}
               email={email}
+              username={username}
               language={clientLang}
               height={client.height_cm}
               role={client.role}
@@ -169,7 +180,8 @@ export default async function AdminClientDetailPage({
               isSelf={viewer.id === id}
               defaultOpen={manage === "1"}
             />
-            <ResetPasswordButton clientId={id} />
+            <ResetPasswordButton clientId={id} client={signInClient} />
+            {client.role === "client" && <CopySignInButton client={signInClient} />}
             <SendNotificationButton userId={id} userName={displayName} />
             <Link
               href={`/admin/clients/${id}/programs/new`}
@@ -230,7 +242,7 @@ export default async function AdminClientDetailPage({
                               clientName: client.full_name ?? null,
                               defaultLang: clientLang,
                             }}
-                            initial={shares.get(program.id) ?? SHARE_UNAVAILABLE}
+                            initial={{ ...(shares.get(program.id) ?? SHARE_UNAVAILABLE), username }}
                           />
                         </div>
                         <Link

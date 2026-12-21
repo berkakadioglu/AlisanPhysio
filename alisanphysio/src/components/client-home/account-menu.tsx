@@ -5,7 +5,7 @@ import { useId, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
-import { changeOwnPassword, setOwnLanguage, signOut } from "@/app/dashboard/actions";
+import { changeOwnPassword, chooseLanguage, signOut } from "@/app/dashboard/actions";
 import { useToast } from "@/app/toast";
 import Sheet, { SHEET_BUTTON_MAIN } from "@/components/sheet";
 import { LANGS, t, type Lang } from "@/lib/i18n";
@@ -78,7 +78,7 @@ export default function AccountMenu({
             busy={switching}
             onPick={(next) =>
               startSwitch(async () => {
-                await setOwnLanguage(next);
+                await chooseLanguage(next);
                 router.refresh();
               })
             }

@@ -2,13 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { reviewsCount, type Lang } from "@/lib/i18n";
+import { reviewsCount } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
 import { useI18n } from "@/app/i18n-provider";
-import { useToast } from "@/app/toast";
-import LanguageSelect from "./language-select";
-import { createClientAccount } from "./actions";
+import NewClientModal from "./new-client-modal";
 
 export interface AdminUser {
   id: string;
@@ -28,7 +25,7 @@ const TAB_LABEL: Record<Role, string> = {
   client: "admin.tabClients",
 };
 
-export default function AdminUsersView({ users }: { users: AdminUser[] }) {
+export default function AdminUsersView({ users, usernames }: { users: AdminUser[]; usernames: boolean }) {
   const { t, lang } = useI18n();
   const [tab, setTab] = useState<Role>("client");
   const [query, setQuery] = useState("");
@@ -172,6 +169,7 @@ export default function AdminUsersView({ users }: { users: AdminUser[] }) {
       {showNew && (
         <NewClientModal
           defaultLang={lang}
+          usernames={usernames}
           onCreated={() => setTab("client")}
           onClose={() => setShowNew(false)}
         />
@@ -186,154 +184,4 @@ function initials(name: string | null, email: string): string {
     return (parts[0]?.[0] ?? "").concat(parts[1]?.[0] ?? "").toUpperCase();
   }
   return (email[0] ?? "?").toUpperCase();
-}
-
-function NewClientModal({
-  defaultLang,
-  onCreated,
-  onClose,
-}: {
-  defaultLang: Lang;
-  onCreated: () => void;
-  onClose: () => void;
-}) {
-  const router = useRouter();
-  const { t } = useI18n();
-  const toast = useToast();
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [language, setLanguage] = useState<Lang>(defaultLang);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setPending(true);
-    const res = await createClientAccount({ fullName, email, password, language });
-    if (res.ok) {
-      toast(t("toast.clientCreated"));
-      onCreated();
-      router.refresh();
-      onClose();
-    } else {
-      setError(res.error);
-      setPending(false);
-    }
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-4 sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-6 shadow-lift sm:p-7"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="font-display text-xl font-bold text-foreground">
-          {t("newClient.heading")}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("newClient.subtitle")}
-        </p>
-
-        <form onSubmit={onSubmit} autoComplete="off" className="mt-5 space-y-4">
-          <Field label={t("newClient.fullName")}>
-            <input
-              type="text"
-              required
-              autoComplete="off"
-              name="client-full-name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className={inputClass}
-              placeholder="Deniz Aydın"
-            />
-          </Field>
-
-          <Field label={t("newClient.username")} hint={t("newClient.usernameHint")}>
-            <input
-              type="email"
-              required
-              autoComplete="off"
-              name="client-username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
-              placeholder="deniz@trainwithalisan.local"
-            />
-          </Field>
-
-          <Field
-            label={t("newClient.initialPassword")}
-            hint={t("newClient.passwordHint")}
-          >
-            <input
-              type="text"
-              required
-              autoComplete="off"
-              name="client-initial-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-              placeholder="••••••••"
-            />
-          </Field>
-
-          <Field label={t("lang.label")}>
-            <LanguageSelect value={language} onChange={setLanguage} />
-          </Field>
-
-          {error && (
-            <p
-              role="alert"
-              className="rounded-lg bg-danger-tint px-3.5 py-2.5 text-sm text-danger"
-            >
-              {error}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-3 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground"
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {pending ? t("newClient.creating") : t("newClient.create")}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-const inputClass =
-  "w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15";
-
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label className="block text-sm font-medium text-foreground">{label}</label>
-      {children}
-      {hint && <p className="text-xs text-subtle-foreground">{hint}</p>}
-    </div>
-  );
 }

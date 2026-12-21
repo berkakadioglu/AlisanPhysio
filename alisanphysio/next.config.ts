@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
     "/admin/export/**": ["./src/lib/pdf/fonts/**"],
     // The private link page's "Save a copy" PDFs (/p/<token>/pdf).
     "/p/**": ["./src/lib/pdf/fonts/**"],
+    // The pictures of link previews.
+    "/preview/**": ["./src/lib/pdf/fonts/Archivo-ExtraBold.ttf"],
   },
   async redirects() {
     // Screens that went away; the client's home is the program now. Temporary

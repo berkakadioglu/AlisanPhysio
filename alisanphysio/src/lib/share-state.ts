@@ -7,6 +7,8 @@ export interface ShareState {
   available: boolean;
   token: string | null;
   enabled: boolean;
+  /** The client's username when this is a client's month: it is sent as their own address (0024). */
+  username?: string | null;
 }
 
 export const SHARE_UNAVAILABLE: ShareState = { available: false, token: null, enabled: false };

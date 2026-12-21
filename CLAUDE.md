@@ -109,8 +109,13 @@ subdirectory — run all commands from there.
   self-queries must filter by the signed-in user explicitly, not rely on RLS.
 - **Keep the service-role key server-only.** It is used only in server code:
   admin-gated actions (creating auth users, changing client emails, password
-  resets, deletes) and the public assessment / FMS booking actions, which
-  validate input before inserting. Never expose it to the browser.
+  resets, deletes), the public assessment / FMS booking actions, which
+  validate input before inserting, and signing in (`login/actions.ts`: finds
+  the email behind a username and counts wrong passwords; its answer must stay
+  the same for a name nobody has). Never expose it to the browser.
+- **The session belongs to the server.** Signing in is a server action and only
+  `proxy.ts` renews a session, so its cookies are httpOnly and last (Safari
+  deletes a script's cookies after 7 days). No Supabase client in the browser.
 - **All new user-facing strings go through i18n** with BOTH English and natural
   (physio/fitness-appropriate) Turkish — add every key to `en` AND `tr`.
 - **Keep the mono + khaki theme and full dark-mode correctness** on every new

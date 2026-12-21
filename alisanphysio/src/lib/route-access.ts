@@ -1,3 +1,5 @@
+import { isClientAddressPath } from "@/lib/client-address";
+
 export type AccessRole = "admin" | "manager" | "client" | null;
 
 export type RouteAccessInput = {
@@ -47,7 +49,8 @@ export function routeRedirect({
     return authenticated && role === "client" ? "/dashboard" : "/";
   }
 
-  const isPublic = isPublicPath(pathname, publicPaths);
+  // A client's own address asks for the password itself, on its own page.
+  const isPublic = isPublicPath(pathname, publicPaths) || isClientAddressPath(pathname);
 
   if (!authenticated) {
     return isPublic ? null : "/login";

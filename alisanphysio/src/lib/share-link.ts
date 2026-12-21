@@ -4,7 +4,7 @@
  * the server (src/lib/share-token.ts).
  */
 import { BRAND, SITE_URL } from "@/lib/brand";
-import { formatMonth, t, type Lang } from "@/lib/i18n";
+import { formatMonth, monthName, t, type Lang } from "@/lib/i18n";
 import { isMonthStart } from "@/lib/month";
 
 /** 32 random bytes in base64url are 43 characters; the database CHECK allows up to 128. */
@@ -34,13 +34,6 @@ export function shareUrl(token: string, origin: string = SITE_URL): string {
 /** The link as printed (no scheme, no "www."): "trainwithalisan.com/p/…". */
 export function displayLink(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/, "");
-}
-
-/** "November" / "Kasım": the month name alone, for the message. */
-function monthName(monthStart: string, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-CA", { month: "long", timeZone: "UTC" }).format(
-    new Date(`${monthStart}T12:00:00Z`),
-  );
 }
 
 export interface ShareMessageInput {

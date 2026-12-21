@@ -39,7 +39,7 @@ async function runProxy(pathname, { user = { id: "user-1" }, profileRow = null }
   };
   const fakeNextServer = {
     NextResponse: {
-      next: () => ({ kind: "next", cookies: { set() {} } }),
+      next: () => ({ kind: "next", cookies: { set() {}, getAll: () => [] } }),
       redirect: (url) => ({ kind: "redirect", pathname: url.pathname }),
     },
   };
