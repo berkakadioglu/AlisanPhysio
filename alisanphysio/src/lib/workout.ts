@@ -1,22 +1,20 @@
 /**
- * Workout mode, INSIDE the programme list (components/programme-view): the
- * pure logic. What one exercise asks for (its units), the session reducer
- * (ticks, the open row, the Up next card, the ring timer, skipped optional
- * rows), progress, the finish entry for the log, the 12 h auto-close and the
- * localStorage formats. No React, no DOM, no clock: every action carries its
- * own `now`, so the Node tests drive it with fixed timestamps.
+ * The workout deck (components/deck): the pure logic. What one exercise asks
+ * for (its units), the session of one day (stopwatch, ticks, skipped optional
+ * exercises, the timer), where "next" goes, the record of a finished workout,
+ * the 12 h auto-close and the localStorage formats. No React, no DOM, no
+ * clock: every action carries its own `now`, so the Node tests drive it with
+ * fixed timestamps.
  *
  * Positions, never ids: an exercise is its 0-based position in the day (the
  * database ids change on every Save), and a stored session is only reused for
  * the same exercise names in the same order (dayFingerprint).
- *
- * The flow only ever moves DOWN the list by itself (nextForward). A required
- * row left above is offered as a link on the Up next card (leftoverAbove),
- * never opened by itself.
  */
 import { coachingContent, type CoachingContent, type CoachingSection } from "@/lib/coaching-blocks";
 import { parseDose, type ParsedDose } from "@/lib/dose";
+import { exerciseKey } from "@/lib/exercise-key";
 import { inlineToPlain, type RichBlock } from "@/lib/rich-text";
+import { textDose } from "@/lib/text-dose";
 
 // ---------------------------------------------------------------------------
 // What one exercise asks for
@@ -26,12 +24,17 @@ export interface WorkoutExerciseInput {
   sets: number | null;
   reps: string | null;
   instructions: string | null;
+  libraryId?: string | null;
+  /** Skipped by Alişan: stays visible, takes no ticks, is never missing. */
+  off?: boolean;
 }
 
 export type DoseKind = ParsedDose["kind"];
 
 export interface ExerciseAsk {
   name: string;
+  /** The record key: library id, or the normalised name. */
+  key: string;
   /** Sets to do; null, 0 or less counts as one. */
   sets: number;
   kind: DoseKind;
@@ -40,7 +43,7 @@ export interface ExerciseAsk {
   side: boolean;
   /** Timer rounds inside one set: 2 for a timed "each side", else 1. */
   timedSides: 1 | 2;
-  /** Tick boxes: sets × timedSides (a reps "each side" is ONE unit per set). */
+  /** Parts of the set button: sets × timedSides (a reps "each side" is ONE unit per set). */
   units: number;
   /** The reps ("8-12") for reps / reps_hold, the time amount ("30-45") for time, else null. Plain hyphen. */
   amount: string | null;
@@ -56,40 +59,48 @@ export interface ExerciseAsk {
   free: string;
   /** The coaching text says the exercise is optional. */
   optional: boolean;
+  /** Skipped by Alişan. */
+  off: boolean;
 }
 
 const toSec = (value: number, unit: "sec" | "min") => (unit === "min" ? value * 60 : value);
 
+/**
+ * The row's own sets and reps are the truth. Only a row with neither takes the
+ * dose its coaching text states in a clear "Sets × Reps" part (lib/text-dose).
+ */
 export function exerciseAsk(exercise: WorkoutExerciseInput): ExerciseAsk {
-  const dose = parseDose(exercise.reps);
-  const sets = exercise.sets != null && Number.isFinite(exercise.sets) && exercise.sets >= 1 ? Math.floor(exercise.sets) : 1;
-  const timed = dose.kind === "time";
+  const fromText = exercise.sets == null && !exercise.reps?.trim() ? textDose(exercise.instructions) : null;
+  const dose: ParsedDose = fromText ? fromText.dose : parseDose(exercise.reps);
+  const given = fromText ? fromText.sets : exercise.sets;
+  const sets = given != null && Number.isFinite(given) && given >= 1 ? Math.floor(given) : 1;
+  const timed = dose.kind === "time" && dose.high > 0;
   const timedSides = timed && dose.side ? 2 : 1;
   return {
     name: exercise.name,
+    key: exerciseKey(exercise.libraryId, exercise.name),
     sets,
     kind: dose.kind,
     dose,
     side: dose.side,
     timedSides,
     units: sets * timedSides,
-    amount: dose.kind === "reps" || dose.kind === "reps_hold" ? dose.reps : timed ? dose.time : null,
-    unit: timed ? dose.unit : null,
-    lowSec: timed ? toSec(dose.low, dose.unit) : 0,
-    highSec: timed ? toSec(dose.high, dose.unit) : 0,
+    amount: dose.kind === "reps" || dose.kind === "reps_hold" ? dose.reps : dose.kind === "time" ? dose.time : null,
+    unit: dose.kind === "time" ? dose.unit : null,
+    lowSec: dose.kind === "time" ? toSec(dose.low, dose.unit) : 0,
+    highSec: dose.kind === "time" ? Math.max(toSec(dose.low, dose.unit), toSec(dose.high, dose.unit)) : 0,
     hold: dose.kind === "reps_hold" ? dose.hold : null,
     holdUnit: dose.kind === "reps_hold" ? dose.holdUnit : null,
     free: dose.kind === "free" ? dose.text : "",
     optional: coachingContent(exercise.instructions).optional,
+    off: Boolean(exercise.off),
   };
 }
 
-/**
- * How the tick buttons are laid out: one "Mark as done" (one unit, also a
- * timed row without sides and one set), "Set 1".."Set N", "First side" /
- * "Other side" (a timed each side, one set), or one line per set with First
- * side / Other side (a timed each side with sets).
- */
+/** The exercise has a timer (a hold inside a rep dose is not one). */
+export const isTimed = (ask: ExerciseAsk | undefined): boolean => Boolean(ask) && ask!.kind === "time" && ask!.highSec > 0;
+
+/** One unit ("Mark as done"), "Set 1".."Set N", left / right side, or sides inside sets. */
 export type TickLayout = "single" | "sets" | "sides" | "set-sides";
 
 export function tickLayout(ask: ExerciseAsk): TickLayout {
@@ -98,21 +109,17 @@ export function tickLayout(ask: ExerciseAsk): TickLayout {
   return "sets";
 }
 
-/** Grid columns for `count` boxes in one block: 4 as a 2 × 2 grid, otherwise up to 3 per line. */
-export const tickColumns = (count: number): number => (count === 4 ? 2 : Math.max(1, Math.min(count, 3)));
-
 // ---------------------------------------------------------------------------
-// The coaching text in the open row
+// The coaching text on an exercise's page
 
 export interface WorkoutCoaching {
-  /** The Goal, shown plain and muted (empty when there is none). */
+  /** The Goal, shown as the short purpose line (empty when there is none). */
   goal: RichBlock[];
-  /** "Tempo · <text>" as one plain line, or null. */
+  /** The tempo as one plain line, or null. */
   tempo: string | null;
   /**
-   * "How to do it": everything else, WITHOUT the goal, the tempo and the
-   * Sets × Reps part (the row's sets / reps are the truth; the text's
-   * "Sets × Reps" can disagree with them).
+   * Everything else, WITHOUT the goal, the tempo and the Sets × Reps part (the
+   * row's sets / reps are the truth; the text's "Sets × Reps" can disagree).
    */
   howTo: CoachingContent;
 }
@@ -147,88 +154,128 @@ export function workoutCoaching(instructions: string | null | undefined): Workou
   return { goal, tempo, howTo: { optional: content.optional, sections } };
 }
 
+/** The cues shown on the page itself; the rest is behind "All steps". */
+export const CUES_ON_PAGE = 3;
+
+export interface PageCoaching {
+  goal: RichBlock[];
+  tempo: string | null;
+  /** What the page shows of the how-to: the first cues, or the whole text when it has no cue list. */
+  shown: CoachingSection[];
+  /** There is more than `shown`: the page offers "All steps". */
+  more: boolean;
+  /** The whole how-to, for the sheet. */
+  all: CoachingSection[];
+}
+
+/**
+ * The short version on the exercise's page: the purpose, the tempo and the
+ * first three cues. A text without a cue list is shown whole (it is what
+ * Alişan wrote, and nothing says which part of it could wait).
+ */
+export function pageCoaching(instructions: string | null | undefined): PageCoaching {
+  const { goal, tempo, howTo } = workoutCoaching(instructions);
+  const all = howTo.sections;
+  const cues = all.find((s): s is Extract<CoachingSection, { kind: "cues" }> => s.kind === "cues");
+  if (!cues) return { goal, tempo, shown: all, more: false, all };
+  let left = CUES_ON_PAGE;
+  let cut = false;
+  const blocks: RichBlock[] = [];
+  for (const block of cues.part.blocks) {
+    if (left <= 0) {
+      cut = true;
+      break;
+    }
+    if (block.type === "paragraph") {
+      blocks.push(block);
+      left -= 1;
+      continue;
+    }
+    const items = block.items.slice(0, left);
+    if (items.length < block.items.length) cut = true;
+    left -= items.length;
+    blocks.push({ ...block, items });
+  }
+  return { goal, tempo, shown: [{ kind: "cues", part: { ...cues.part, blocks } }], more: cut || all.length > 1, all };
+}
+
 // ---------------------------------------------------------------------------
 // Session
 
+/** Time to get into position before the count, and between the two sides. */
+export const PREP_MS = 5000;
+/** The set button ignores a second tap within this time (a double tap is one set). */
+export const DOUBLE_TAP_MS = 400;
+/** A running workout whose last tick is older than this is closed on the next load. */
+export const WORKOUT_AUTO_CLOSE_MS = 12 * 60 * 60 * 1000;
+/** Finished this long after the last tick: the time stops at that tick (the phone was forgotten). */
+export const FORGOTTEN_MS = 15 * 60 * 1000;
+
 /**
- * The ring timer of ONE timed row: running while `since` is set; elapsed =
- * baseMs + (now - since). `targetTicked`: the lower bound was reached and its
- * unit ticked; the timer now runs the extra time up to the upper bound.
+ * The timer of ONE exercise, counting its current unit. `prep`: the 5 seconds
+ * to get into position (never paused); `run`: the count itself, paused while
+ * `since` is null. Elapsed = baseMs + (now - since).
  */
 export interface WorkoutTimer {
   position: number;
+  phase: "prep" | "run";
   baseMs: number;
   since: number | null;
-  targetTicked: boolean;
-}
-
-/**
- * The Up next card, shown inside the row `from` once it is fully ticked. Its
- * 5 s countdown runs from `startedAt` until `held` (any interaction outside
- * the card, or "Not yet").
- */
-export interface UpNextState {
-  from: number;
-  startedAt: number;
-  held: boolean;
 }
 
 export interface WorkoutSession {
-  startedAt: number;
-  /** The last tick or untick (Start until the first one). The minutes and the 12 h auto-close use it. */
-  lastTickAt: number;
+  /** The first tap on the stopwatch or the first tick; null = only looking so far. */
+  startedAt: number | null;
+  /** The stopwatch: baseMs + (now - since) while it runs. */
+  baseMs: number;
+  since: number | null;
+  /** The last tick or untick, else the start. The auto-close uses it. */
+  lastTickAt: number | null;
   /** Ticked units per position, 0..units. */
   ticks: number[];
-  /** Optional rows skipped today ("Skipped today: <name> · Undo"). */
-  hidden: boolean[];
-  /** Optional rows the client does today ("Do it", or ticked). */
-  accepted: boolean[];
-  /** The one open row, or none. */
-  open: number | null;
-  upNext: UpNextState | null;
+  /** Optional exercises skipped today ("Skipped, Undo"). */
+  skipped: boolean[];
+  /** The exercise on the screen. */
+  at: number;
   timer: WorkoutTimer | null;
-  /** Set by Finish (or the last Up next): the caller writes the log entry and drops the session. */
+  /** Set by Finish: the caller writes the record and drops the session. */
   finishedAt: number | null;
 }
 
 export type WorkoutAction =
-  /** A tick box of a row (box = 0-based). */
-  | { type: "tick"; position: number; box: number; now: number }
-  /** Open a row (by hand, "Go back to", the strip's button), or close every row (null). */
-  | { type: "open"; position: number | null; now: number }
-  /** Any interaction outside the Up next card, or its "Not yet": the countdown stops for good. */
-  | { type: "hold"; now: number }
-  /** The card's Next exercise / Finish and save, or the end of its countdown. */
-  | { type: "next"; now: number }
-  /** "Skip today" on an optional row (its own link, or the card's button). */
-  | { type: "skipOptional"; position: number; now: number }
-  /** "Undo" on a skipped row. */
-  | { type: "unhide"; position: number; now: number }
-  /** The card's "Do it" on an optional row below. */
-  | { type: "acceptOptional"; position: number; now: number }
-  /** A tap on a row's ring timer: start, pause, resume, or stop in the extra time. */
-  | { type: "ring"; position: number; now: number }
-  /** Time passes: the timer ticks at its lower bound and stops at its upper bound. */
+  /** The set button, "Mark as done", or a timed exercise's "Done": one more unit. */
+  | { type: "tick"; position: number; now: number }
+  /** The small undo: one unit less, or a skipped exercise back. */
+  | { type: "undo"; position: number; now: number }
+  /** The check in the list of all exercises: everything ticked, or nothing. */
+  | { type: "setAll"; position: number; done: boolean; now: number }
+  /** Another exercise on the screen. */
+  | { type: "go"; position: number; now: number }
+  /** "Skip this exercise" on an optional one. */
+  | { type: "skip"; position: number; now: number }
+  /** The big button of a timed exercise: start, start now, pause, resume. */
+  | { type: "timer"; position: number; now: number }
+  /** The stopwatch: start, pause, resume. */
+  | { type: "stopwatch"; now: number }
+  /** Time passes: the prep turns into the count, the count ticks its unit. */
   | { type: "clock"; now: number }
-  /** The strip's Finish (or Finish and save on its panel). */
-  | { type: "finish"; now: number };
+  /** Back to the days: a running count waits, paused; the stopwatch goes on. */
+  | { type: "leave"; now: number }
+  /** Finish and save, with "Mark the rest as done too" or without. */
+  | { type: "finish"; markRest: boolean; now: number };
 
-export const UP_NEXT_MS = 5000;
-/** The UI ignores a second tap on the tick buttons within this time. */
-export const DOUBLE_TAP_MS = 600;
-/** A running workout whose last tick is older than this is closed on the next load. */
-export const WORKOUT_AUTO_CLOSE_MS = 12 * 60 * 60 * 1000;
+/** An action as the screens send it; its time is added where it is applied. */
+export type WorkoutInput = WorkoutAction extends infer A ? (A extends { now: number } ? Omit<A, "now"> : never) : never;
 
-export function newSession(asks: readonly ExerciseAsk[], now: number): WorkoutSession {
-  const n = asks.length;
+export function newSession(asks: readonly ExerciseAsk[], at = 0): WorkoutSession {
   return {
-    startedAt: now,
-    lastTickAt: now,
-    ticks: Array.from({ length: n }, () => 0),
-    hidden: Array.from({ length: n }, () => false),
-    accepted: Array.from({ length: n }, () => false),
-    open: n > 0 ? 0 : null,
-    upNext: null,
+    startedAt: null,
+    baseMs: 0,
+    since: null,
+    lastTickAt: null,
+    ticks: asks.map(() => 0),
+    skipped: asks.map(() => false),
+    at: Math.min(Math.max(0, at), Math.max(0, asks.length - 1)),
     timer: null,
     finishedAt: null,
   };
@@ -237,237 +284,141 @@ export function newSession(asks: readonly ExerciseAsk[], now: number): WorkoutSe
 const inRange = (asks: readonly ExerciseAsk[], position: number) =>
   Number.isInteger(position) && position >= 0 && position < asks.length;
 
+export const isStarted = (s: WorkoutSession): boolean => s.startedAt !== null;
+export const hasTicks = (s: WorkoutSession): boolean => s.ticks.some((n) => n > 0);
+
 export const isComplete = (s: WorkoutSession, asks: readonly ExerciseAsk[], i: number): boolean =>
   (s.ticks[i] ?? 0) >= (asks[i]?.units ?? 1);
 
-/** Counts for progress, Finish and the log: not hidden, and not optional unless accepted. */
-export const isRequired = (s: WorkoutSession, asks: readonly ExerciseAsk[], i: number): boolean =>
-  !s.hidden[i] && (!asks[i]?.optional || s.accepted[i]);
+/** Must be done today: not optional, not skipped by Alişan. */
+export const isRequired = (asks: readonly ExerciseAsk[], i: number): boolean => !asks[i]?.optional && !asks[i]?.off;
 
-/** An optional row the client has not answered (not accepted, not hidden). */
-const unanswered = (s: WorkoutSession, asks: readonly ExerciseAsk[], i: number) =>
-  Boolean(asks[i]?.optional) && !s.accepted[i] && !s.hidden[i];
+/** Nothing left to do here: ticked, skipped by the client or skipped by Alişan. */
+export const isSettled = (s: WorkoutSession, asks: readonly ExerciseAsk[], i: number): boolean =>
+  Boolean(asks[i]?.off) || Boolean(s.skipped[i]) || isComplete(s, asks, i);
+
+/** The required exercises that are not fully ticked, in order. */
+export const notTicked = (s: WorkoutSession, asks: readonly ExerciseAsk[]): number[] =>
+  asks.map((_, i) => i).filter((i) => isRequired(asks, i) && !isComplete(s, asks, i));
 
 /**
- * The first row BELOW `from` that is not hidden and not complete. An optional
- * row the client has not answered counts (the Up next card asks). Never wraps
- * upwards.
+ * Where the set button leads once `from` is settled: the first unsettled
+ * exercise below it (an optional one too), else the first required one left
+ * above, else null (offer Finish).
  */
-export function nextForward(s: WorkoutSession, asks: readonly ExerciseAsk[], from: number): number | null {
-  for (let j = Math.max(-1, from) + 1; j < asks.length; j++) {
-    if (s.hidden[j] || isComplete(s, asks, j)) continue;
-    return j;
-  }
-  return null;
-}
-
-/** The first required, unfinished row ABOVE `from` (offered as a link, never opened by itself). */
-export function leftoverAbove(s: WorkoutSession, asks: readonly ExerciseAsk[], from: number): number | null {
+export function nextPosition(s: WorkoutSession, asks: readonly ExerciseAsk[], from: number): number | null {
+  for (let j = from + 1; j < asks.length; j++) if (!isSettled(s, asks, j)) return j;
   for (let j = 0; j < Math.min(from, asks.length); j++) {
-    if (isRequired(s, asks, j) && !isComplete(s, asks, j)) return j;
+    if (isRequired(asks, j) && !isSettled(s, asks, j)) return j;
   }
   return null;
 }
 
-export function allRequiredTicked(s: WorkoutSession, asks: readonly ExerciseAsk[]): boolean {
-  return asks.every((_, i) => !isRequired(s, asks, i) || isComplete(s, asks, i));
+// --- the stopwatch ----------------------------------------------------------
+
+export const stopwatchMs = (s: WorkoutSession, now: number): number =>
+  s.baseMs + (s.since === null ? 0 : Math.max(0, now - s.since));
+
+/** Any tick starts the stopwatch, also a paused one. */
+function running(s: WorkoutSession, now: number): WorkoutSession {
+  if (s.since !== null) return s;
+  return { ...s, startedAt: s.startedAt ?? now, since: now, lastTickAt: s.lastTickAt ?? now };
 }
 
-export const hasTicks = (s: WorkoutSession): boolean => s.ticks.some((n) => n > 0);
-
-/** The thin line under the strip: ticked units of the required rows over all their units. */
-export function progressFraction(s: WorkoutSession, asks: readonly ExerciseAsk[]): number {
-  let all = 0;
-  let got = 0;
-  asks.forEach((ask, i) => {
-    if (!isRequired(s, asks, i)) return;
-    all += ask.units;
-    got += Math.min(s.ticks[i] ?? 0, ask.units);
-  });
-  return all ? got / all : 0;
+/** The seconds a finished workout took (see FORGOTTEN_MS), at least one. */
+export function workoutSeconds(s: WorkoutSession, finishedAt: number): number {
+  const last = s.lastTickAt ?? finishedAt;
+  const end = finishedAt - last > FORGOTTEN_MS ? last : finishedAt;
+  return Math.max(1, Math.round(stopwatchMs(s, end) / 1000));
 }
 
-/** "<Day> · N min" in the strip: whole minutes since Start, at least one. */
-export const elapsedMinutes = (s: WorkoutSession, now: number): number =>
-  Math.max(1, Math.round((now - s.startedAt) / 60_000));
-
-/**
- * The row the strip's button goes to: the open one, else the first required
- * unfinished row from the top, else the first unanswered optional one, else
- * none (everything is done).
- */
-export function currentPosition(s: WorkoutSession, asks: readonly ExerciseAsk[]): number | null {
-  if (s.open !== null) return s.open;
-  for (let j = 0; j < asks.length; j++) if (isRequired(s, asks, j) && !isComplete(s, asks, j)) return j;
-  for (let j = 0; j < asks.length; j++) if (unanswered(s, asks, j) && !isComplete(s, asks, j)) return j;
-  return null;
-}
-
-// --- the Up next card -------------------------------------------------------
-
-export type UpNextKind = "next" | "optional-next" | "last-done" | "leftover";
-
-export interface UpNextView {
-  kind: UpNextKind;
-  /** The row the card shows in (fully ticked). */
-  from: number;
-  /** The row below it shows (next / optional-next), else null. */
-  target: number | null;
-  /** The row above to go back to (leftover), else null. */
-  leftover: number | null;
-  /** Only "next" and "last-done" count down and then move on / finish. */
-  counts: boolean;
-}
-
-/** The card of the open row, or null (no card, or its row is not the open one). */
-export function upNextView(s: WorkoutSession, asks: readonly ExerciseAsk[]): UpNextView | null {
-  const up = s.upNext;
-  if (!up || up.from !== s.open) return null;
-  const target = nextForward(s, asks, up.from);
-  if (target !== null) {
-    const optional = unanswered(s, asks, target);
-    return { kind: optional ? "optional-next" : "next", from: up.from, target, leftover: null, counts: !optional };
-  }
-  const leftover = leftoverAbove(s, asks, up.from);
-  if (leftover !== null) return { kind: "leftover", from: up.from, target: null, leftover, counts: false };
-  return { kind: "last-done", from: up.from, target: null, leftover: null, counts: true };
-}
-
-/** How far the Next exercise button is filled (0..1). A held card, optional-next and leftover do not fill. */
-export function upNextFraction(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): number {
-  const up = s.upNext;
-  if (!up || up.held || !upNextView(s, asks)?.counts) return 0;
-  return Math.min(1, Math.max(0, (now - up.startedAt) / UP_NEXT_MS));
-}
-
-/** The countdown ran out: move on (next) or finish (last-done). The UI skips this with reduced motion. */
-export function upNextDue(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): boolean {
-  if (!s.upNext || s.upNext.held || s.finishedAt !== null) return false;
-  const view = upNextView(s, asks);
-  return Boolean(view?.counts) && now - s.upNext.startedAt >= UP_NEXT_MS;
-}
-
-// --- the ring timer ---------------------------------------------------------
-
-const lowMsOf = (ask: ExerciseAsk) => Math.max(0, ask.lowSec) * 1000;
-/** A reversed range reads as its lower bound only; a fixed time ("20 sec") has no extra time. */
-const highMsOf = (ask: ExerciseAsk) => Math.max(lowMsOf(ask), ask.highSec * 1000);
+// --- the timer --------------------------------------------------------------
 
 const elapsedOf = (timer: WorkoutTimer, now: number) =>
-  Math.max(0, timer.baseMs + (timer.since === null ? 0 : Math.max(0, now - timer.since)));
+  timer.baseMs + (timer.since === null ? 0 : Math.max(0, now - timer.since));
 
-export type TimerPhase = "idle" | "running" | "paused" | "extra" | "done";
-
-export interface TimerState {
-  /** idle = armed (one tap starts it), extra = past the lower bound (big check, "+0:05"), done = the row is complete. */
-  phase: TimerPhase;
-  /** Left until the lower bound. */
-  remainingMs: number;
-  /** Past the lower bound (the "+0:05"). */
-  extraMs: number;
-  /** The ring: 0 to 1 while counting down, then full. */
+export interface TimerView {
+  /** idle = one tap starts it; prep = "Left side in 4"; run / paused = counting. */
+  phase: "idle" | "prep" | "run" | "paused";
+  /** Left of the prep, or of the count. */
+  leftMs: number;
+  /** How far the current unit is filled, 0..1. */
   fraction: number;
+  /** The lower bound of a range is reached: "Done" lights up. */
+  enough: boolean;
 }
 
-/** What a timed row's ring shows at `now`. */
-export function timerState(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number, now: number): TimerState {
-  const ask = asks[position];
-  const lowMs = ask ? lowMsOf(ask) : 0;
-  const timer = s.timer && s.timer.position === position ? s.timer : null;
-  if (!timer) {
-    if (isComplete(s, asks, position)) return { phase: "done", remainingMs: 0, extraMs: 0, fraction: 1 };
-    return { phase: "idle", remainingMs: lowMs, extraMs: 0, fraction: 0 };
-  }
-  const elapsed = Math.min(ask ? highMsOf(ask) : 0, elapsedOf(timer, now));
-  if (timer.targetTicked) return { phase: "extra", remainingMs: 0, extraMs: Math.max(0, elapsed - lowMs), fraction: 1 };
-  const counted = Math.min(lowMs, elapsed);
+export function timerView(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number, now: number): TimerView {
+  const highMs = (asks[position]?.highSec ?? 0) * 1000;
+  const timer = s.timer?.position === position ? s.timer : null;
+  if (!timer) return { phase: "idle", leftMs: highMs, fraction: 0, enough: false };
+  const elapsed = elapsedOf(timer, now);
+  if (timer.phase === "prep") return { phase: "prep", leftMs: Math.max(0, PREP_MS - elapsed), fraction: 0, enough: false };
   return {
-    phase: timer.since === null ? "paused" : "running",
-    remainingMs: lowMs - counted,
-    extraMs: 0,
-    fraction: lowMs > 0 ? counted / lowMs : 1,
+    phase: timer.since === null ? "paused" : "run",
+    leftMs: Math.max(0, highMs - elapsed),
+    fraction: highMs > 0 ? Math.min(1, elapsed / highMs) : 0,
+    enough: elapsed >= (asks[position]?.lowSec ?? 0) * 1000,
   };
 }
 
-/** The unit a timed row's ring is on: which side (0 first, 1 other) of which set (1-based). */
-export function timedUnit(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number): { side: 0 | 1; set: number } {
+/** The unit a position is on: which side (0 left, 1 right) of which set (1-based). */
+export function currentUnit(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number): { side: 0 | 1; set: number } {
   const ask = asks[position];
-  const timer = s.timer && s.timer.position === position ? s.timer : null;
-  const units = ask?.units ?? 1;
-  const unit = Math.min(units - 1, Math.max(0, (s.ticks[position] ?? 0) - (timer?.targetTicked ? 1 : 0)));
+  const unit = Math.min((ask?.units ?? 1) - 1, Math.max(0, s.ticks[position] ?? 0));
   const sides = ask?.timedSides ?? 1;
   return { side: (sides === 2 ? unit % 2 : 0) as 0 | 1, set: Math.floor(unit / sides) + 1 };
 }
 
-// --- the reducer -------------------------------------------------------------
+// --- the reducer ------------------------------------------------------------
 
 const withAt = <T>(list: readonly T[], index: number, value: T): T[] => list.map((v, i) => (i === index ? value : v));
 
-/** The card for a row that just got complete (only the open row shows one). */
-const cardFor = (s: WorkoutSession, position: number, now: number): UpNextState | null =>
-  position === s.open ? { from: position, startedAt: now, held: false } : s.upNext;
-
-/** One unit of `position` ticked (by the timer or by hand) at `at`. */
-function addTick(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number, at: number): WorkoutSession {
-  const ask = asks[position];
+/** `position` has `count` ticks from now on; its timer and its "skipped" are gone. */
+function setTicks(s: WorkoutSession, position: number, count: number, at: number): WorkoutSession {
   return {
     ...s,
-    ticks: withAt(s.ticks, position, Math.min(ask.units, s.ticks[position] + 1)),
-    accepted: ask.optional ? withAt(s.accepted, position, true) : s.accepted,
-    lastTickAt: Math.max(s.lastTickAt, at),
+    ticks: withAt(s.ticks, position, count),
+    skipped: s.skipped[position] ? withAt(s.skipped, position, false) : s.skipped,
+    timer: s.timer?.position === position ? null : s.timer,
+    lastTickAt: Math.max(s.lastTickAt ?? at, at),
   };
 }
 
-/** The timer stopped (by itself at the upper bound, or a tap in the extra time). */
-function stopTimer(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): WorkoutSession {
-  const position = s.timer?.position;
-  if (position === undefined) return s;
-  const next = { ...s, timer: null };
-  return isComplete(next, asks, position) ? { ...next, upNext: cardFor(next, position, now) } : next;
-}
-
 /**
- * Let time pass up to `now`: a running timer ticks one unit at its lower
- * bound (at that exact moment) and stops at its upper bound (a fixed time
- * stops right at the tick). Returns the same object when nothing happens.
+ * Let time pass up to `now`. The prep turns into the count; the count ticks
+ * its unit at the exact moment it ends, and after a first side the other one
+ * gets ready by itself. Not when that moment is long past (the phone was
+ * locked): a side nobody was shown is never counted. Returns the same object
+ * when nothing happens.
  */
 function settle(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): WorkoutSession {
   const timer = s.timer;
   if (!timer || timer.since === null) return s;
   const ask = asks[timer.position];
-  if (!ask || ask.kind !== "time") return { ...s, timer: null };
-  const lowMs = lowMsOf(ask);
-  const highMs = highMsOf(ask);
+  if (!isTimed(ask)) return { ...s, timer: null };
   const elapsed = elapsedOf(timer, now);
-  let out = s;
-  if (!timer.targetTicked && elapsed >= lowMs) {
-    out = addTick(out, asks, timer.position, timer.since + Math.max(0, lowMs - timer.baseMs));
-    if (elapsed < highMs) return { ...out, timer: { ...timer, targetTicked: true } };
-    return stopTimer(out, asks, now);
+  if (timer.phase === "prep") {
+    if (elapsed < PREP_MS) return s;
+    const since = timer.since + Math.max(0, PREP_MS - timer.baseMs);
+    return settle({ ...s, timer: { position: timer.position, phase: "run", baseMs: 0, since } }, asks, now);
   }
-  if (timer.targetTicked && elapsed >= highMs) return stopTimer(out, asks, now);
-  return out;
+  const highMs = ask.highSec * 1000;
+  if (elapsed < highMs) return s;
+  const endedAt = timer.since + Math.max(0, highMs - timer.baseMs);
+  const count = Math.min(ask.units, s.ticks[timer.position] + 1);
+  const out = setTicks(s, timer.position, count, endedAt);
+  const otherSide = ask.timedSides === 2 && count % 2 === 1 && now - endedAt < PREP_MS;
+  return otherSide ? { ...out, timer: { position: timer.position, phase: "prep", baseMs: 0, since: endedAt } } : out;
 }
 
-/** Leaving the timer's row: a countdown pauses (kept), the extra time stops. */
-function leaveTimer(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number | null, now: number): WorkoutSession {
+/** Leaving the timer's exercise: the count is kept, paused; the prep is dropped. */
+function leaveTimer(s: WorkoutSession, position: number, now: number): WorkoutSession {
   const timer = s.timer;
   if (!timer || timer.position === position) return s;
-  if (timer.targetTicked) return { ...s, timer: null };
+  if (timer.phase === "prep") return { ...s, timer: null };
   if (timer.since === null) return s;
-  const ask = asks[timer.position];
-  const baseMs = Math.min(ask ? lowMsOf(ask) : 0, elapsedOf(timer, now));
-  return { ...s, timer: { ...timer, baseMs, since: null } };
-}
-
-/** Open `position` (or none): the card goes unless it is that row's, the timer of another row pauses or stops. */
-function openRow(s: WorkoutSession, asks: readonly ExerciseAsk[], position: number | null, now: number): WorkoutSession {
-  const left = leaveTimer(s, asks, position, now);
-  return {
-    ...left,
-    open: position,
-    upNext: left.upNext && left.upNext.from === position ? left.upNext : null,
-  };
+  return { ...s, timer: { ...timer, baseMs: elapsedOf(timer, now), since: null } };
 }
 
 /**
@@ -484,203 +435,219 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
     case "clock":
       return s;
 
+    case "leave":
+      return leaveTimer(s, -1, now);
+
     case "tick": {
-      const { position, box } = action;
-      if (!inRange(asks, position) || s.hidden[position]) return s;
-      const ask = asks[position];
-      if (!Number.isInteger(box) || box < 0 || box >= ask.units) return s;
-      const before = s.ticks[position];
-      // An unticked box k ticks up to it; a ticked box takes ONE tick away.
-      const after = box < before ? before - 1 : box + 1;
-      if (after === before) return s;
-      let out: WorkoutSession = {
-        ...s,
-        ticks: withAt(s.ticks, position, after),
-        accepted: ask.optional && after > 0 ? withAt(s.accepted, position, true) : s.accepted,
-        lastTickAt: Math.max(s.lastTickAt, now),
-        timer: s.timer?.position === position ? null : s.timer,
-      };
-      if (after < ask.units) {
-        if (out.upNext?.from === position) out = { ...out, upNext: null };
-      } else if (before < ask.units) {
-        out = { ...out, upNext: cardFor(out, position, now) };
-      }
-      return out;
-    }
-
-    case "open": {
       const { position } = action;
-      if (position !== null && !inRange(asks, position)) return s;
-      if (position === s.open) return s;
-      return openRow(s, asks, position, now);
+      if (!inRange(asks, position) || asks[position].off || isComplete(s, asks, position)) return s;
+      return setTicks(running(s, now), position, s.ticks[position] + 1, now);
     }
 
-    case "hold":
-      return s.upNext && !s.upNext.held ? { ...s, upNext: { ...s.upNext, held: true } } : s;
-
-    case "next": {
-      const up = s.upNext;
-      if (!up || up.from !== s.open) return s;
-      const target = nextForward(s, asks, up.from);
-      if (target === null) return { ...s, upNext: null, timer: null, finishedAt: now };
-      return openRow({ ...s, upNext: null }, asks, target, now);
-    }
-
-    case "skipOptional": {
+    case "undo": {
       const { position } = action;
-      if (!inRange(asks, position) || !asks[position].optional || s.hidden[position]) return s;
-      const out: WorkoutSession = {
-        ...s,
-        hidden: withAt(s.hidden, position, true),
-        timer: s.timer?.position === position ? null : s.timer,
-      };
-      // Its own "Skip today" link: the next row below opens (or none).
-      if (position === s.open) return { ...out, open: nextForward(out, asks, position), upNext: null };
-      // The card's "Skip today": the card stays and counts down again for what comes next.
-      if (out.upNext) return { ...out, upNext: { from: out.upNext.from, startedAt: now, held: false } };
-      return out;
+      if (!inRange(asks, position)) return s;
+      if (s.skipped[position]) return { ...s, skipped: withAt(s.skipped, position, false) };
+      if (s.ticks[position] <= 0) return s;
+      return setTicks(s, position, s.ticks[position] - 1, now);
     }
 
-    case "unhide": {
-      const { position } = action;
-      if (!inRange(asks, position) || !s.hidden[position]) return s;
-      return { ...s, hidden: withAt(s.hidden, position, false) };
+    case "setAll": {
+      const { position, done } = action;
+      if (!inRange(asks, position) || asks[position].off) return s;
+      const count = done ? asks[position].units : 0;
+      if (s.ticks[position] === count && !s.skipped[position]) return s;
+      return setTicks(done ? running(s, now) : s, position, count, now);
     }
 
-    case "acceptOptional": {
+    case "go": {
       const { position } = action;
-      if (!inRange(asks, position) || !asks[position].optional || s.hidden[position]) return s;
-      return openRow({ ...s, accepted: withAt(s.accepted, position, true), upNext: null }, asks, position, now);
+      if (!inRange(asks, position) || position === s.at) return s;
+      return { ...leaveTimer(s, position, now), at: position };
     }
 
-    case "ring": {
+    case "skip": {
       const { position } = action;
-      if (!inRange(asks, position) || s.hidden[position] || asks[position].kind !== "time") return s;
-      const timer = s.timer;
-      if (!timer || timer.position !== position) {
+      if (!inRange(asks, position) || !asks[position].optional || asks[position].off) return s;
+      if (s.skipped[position] || isComplete(s, asks, position)) return s;
+      return { ...s, skipped: withAt(s.skipped, position, true), timer: s.timer?.position === position ? null : s.timer };
+    }
+
+    case "timer": {
+      const { position } = action;
+      if (!inRange(asks, position) || !isTimed(asks[position]) || asks[position].off) return s;
+      const timer = s.timer?.position === position ? s.timer : null;
+      if (!timer) {
         if (isComplete(s, asks, position)) return s;
-        return { ...s, timer: { position, baseMs: 0, since: now, targetTicked: false } };
+        const skipped = s.skipped[position] ? withAt(s.skipped, position, false) : s.skipped;
+        return { ...running(s, now), skipped, timer: { position, phase: "prep", baseMs: 0, since: now } };
       }
-      if (timer.targetTicked) return stopTimer(s, asks, now);
-      if (timer.since !== null) {
-        const baseMs = Math.min(lowMsOf(asks[position]), elapsedOf(timer, now));
-        return { ...s, timer: { ...timer, baseMs, since: null } };
-      }
-      return { ...s, timer: { ...timer, since: now } };
+      if (timer.phase === "prep") return { ...s, timer: { position, phase: "run", baseMs: 0, since: now } };
+      if (timer.since !== null) return { ...s, timer: { ...timer, baseMs: elapsedOf(timer, now), since: null } };
+      return { ...running(s, now), timer: { ...timer, since: now } };
     }
 
-    case "finish":
-      return { ...s, upNext: null, finishedAt: now };
+    case "stopwatch":
+      return s.since === null ? running(s, now) : { ...s, baseMs: stopwatchMs(s, now), since: null };
+
+    case "finish": {
+      const ticks = action.markRest
+        ? s.ticks.map((n, i) => (isRequired(asks, i) ? asks[i].units : n))
+        : s.ticks;
+      return { ...s, ticks, timer: null, finishedAt: now };
+    }
 
     default:
       return s;
   }
 }
 
-/** A running workout whose last tick is more than 12 h old: closed on the next load. */
-export const isStale = (s: WorkoutSession, now: number): boolean => now - s.lastTickAt > WORKOUT_AUTO_CLOSE_MS;
+/** A started workout whose last tick is more than 12 h old: closed on the next load. */
+export const isStale = (s: WorkoutSession, now: number): boolean =>
+  now - (s.lastTickAt ?? s.startedAt ?? now) > WORKOUT_AUTO_CLOSE_MS;
 
 // ---------------------------------------------------------------------------
-// The log (kept on the phone; round 3 uploads these entries as they are)
+// The record of a finished workout. The phone's log is its first place;
+// a signed-in client's records are also sent to the server from there.
+
+export type RecordState =
+  /** Every unit ticked. */
+  | "done"
+  /** Some units ticked. */
+  | "part"
+  /** An optional exercise the client skipped. */
+  | "skipped"
+  /** Nothing ticked. */
+  | "none"
+  /** Skipped by Alişan. */
+  | "off";
+
+export interface RecordedExercise {
+  key: string;
+  name: string;
+  /** Units done and asked (sets, or sides of sets for a timed "each side"). */
+  done: number;
+  asked: number;
+  state: RecordState;
+}
 
 export interface WorkoutLogEntry {
+  /** Made on the phone, so sending it twice changes nothing. Null for a record from before the deck. */
+  id: string | null;
   /** 1-based day number in the program. */
   dayNumber: number;
   dayTitle: string;
+  /** Null for a record from before the deck. */
+  startedAt: number | null;
   finishedAt: number;
-  /** lastTickAt - startedAt, rounded, at least one; null for a single-exercise day ("Mark as done today"). */
-  minutes: number | null;
-  /** Required rows fully ticked / all required rows. */
+  /** Null when the old list kept no time (a day with one exercise). */
+  seconds: number | null;
+  /** Exercises fully ticked / that counted (required ones, and optional ones the client did). */
   done: number;
   total: number;
-  /** The names of the required rows left unfinished, in list order. */
+  /** The names of the required exercises left unticked, in order. */
   leftOut: string[];
+  /** Every exercise of the day, or null for a record from before the deck. */
+  exercises: RecordedExercise[] | null;
 }
 
-/** The log entry for a finished (or auto-closed) workout; null when nothing was ticked (just reset). */
+/** The record of a finished (or auto-closed) workout; null when nothing was ticked. */
 export function finishEntry(
   s: WorkoutSession,
   asks: readonly ExerciseAsk[],
-  { dayNumber, dayTitle }: { dayNumber: number; dayTitle: string },
+  { id, dayNumber, dayTitle }: { id: string; dayNumber: number; dayTitle: string },
   finishedAt: number,
 ): WorkoutLogEntry | null {
   if (!hasTicks(s)) return null;
-  const counted = asks.map((_, i) => i).filter((i) => isRequired(s, asks, i));
-  const done = counted.filter((i) => isComplete(s, asks, i));
+  const exercises = asks.map((ask, i): RecordedExercise => {
+    const done = Math.min(s.ticks[i] ?? 0, ask.units);
+    const state: RecordState = ask.off
+      ? "off"
+      : done >= ask.units
+        ? "done"
+        : done > 0
+          ? "part"
+          : s.skipped[i]
+            ? "skipped"
+            : "none";
+    return { key: ask.key, name: ask.name, done, asked: ask.units, state };
+  });
+  const counted = asks.map((_, i) => i).filter((i) => isRequired(asks, i) || (!asks[i].off && s.ticks[i] > 0));
   return {
+    id,
     dayNumber,
     dayTitle,
+    startedAt: s.startedAt ?? finishedAt,
     finishedAt,
-    minutes: Math.max(1, Math.round((s.lastTickAt - s.startedAt) / 60_000)),
-    done: done.length,
+    seconds: workoutSeconds(s, finishedAt),
+    done: counted.filter((i) => isComplete(s, asks, i)).length,
     total: counted.length,
-    leftOut: counted.filter((i) => !isComplete(s, asks, i)).map((i) => asks[i].name),
+    leftOut: notTicked(s, asks).map((i) => asks[i].name),
+    exercises,
   };
 }
 
-/** "Mark as done today" on a day with one exercise: an entry without minutes. */
-export function singleDoneEntry({ dayNumber, dayTitle }: { dayNumber: number; dayTitle: string }, now: number): WorkoutLogEntry {
-  return { dayNumber, dayTitle, finishedAt: now, minutes: null, done: 1, total: 1, leftOut: [] };
-}
+export const WORKOUT_LOG_MAX = 60;
 
-export const WORKOUT_LOG_MAX = 30;
-
-/**
- * The log with `entry` added, newest first by finishedAt (an auto-closed old
- * workout lands below newer entries), at most 30 entries.
- */
+/** The log with `entry` added, newest first by finishedAt, at most WORKOUT_LOG_MAX entries. */
 export function addLogEntry(log: readonly WorkoutLogEntry[], entry: WorkoutLogEntry): WorkoutLogEntry[] {
-  return [entry, ...log].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, WORKOUT_LOG_MAX);
+  return [entry, ...log.filter((e) => entry.id === null || e.id !== entry.id)]
+    .sort((a, b) => b.finishedAt - a.finishedAt)
+    .slice(0, WORKOUT_LOG_MAX);
 }
 
-const sameEntry = (a: WorkoutLogEntry, b: WorkoutLogEntry) =>
-  a.dayNumber === b.dayNumber && a.finishedAt === b.finishedAt && a.dayTitle === b.dayTitle;
-
-/** The log without `entry` (a single-exercise day's tick taken back). */
-export function removeLogEntry(log: readonly WorkoutLogEntry[], entry: WorkoutLogEntry): WorkoutLogEntry[] {
-  const index = log.findIndex((e) => sameEntry(e, entry));
-  return index < 0 ? [...log] : log.filter((_, i) => i !== index);
-}
-
-/** The newest entry for a day ("Last done <weekday> · N min"), or null. */
+/** The newest entry for a day ("Last done Thursday, 46 min"), or null. */
 export const lastEntryFor = (log: readonly WorkoutLogEntry[], dayNumber: number): WorkoutLogEntry | null =>
   log.find((e) => e.dayNumber === dayNumber) ?? null;
 
 const isInt = (v: unknown, min = 0): v is number => typeof v === "number" && Number.isInteger(v) && v >= min;
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((n) => typeof n === "string");
+const RECORD_STATES: ReadonlySet<string> = new Set<RecordState>(["done", "part", "skipped", "none", "off"]);
 
+function asExercises(v: unknown): RecordedExercise[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: RecordedExercise[] = [];
+  for (const row of v) {
+    if (!row || typeof row !== "object") return null;
+    const { key, name, done, asked, state } = row as Record<string, unknown>;
+    if (typeof key !== "string" || typeof name !== "string" || !isInt(done) || !isInt(asked, 1)) return null;
+    if (typeof state !== "string" || !RECORD_STATES.has(state)) return null;
+    out.push({ key, name, done, asked, state: state as RecordState });
+  }
+  return out;
+}
+
+/** One stored entry, of this version or of the old list (minutes only, no exercises); null when broken. */
 function asLogEntry(v: unknown): WorkoutLogEntry | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   if (!isInt(o.dayNumber, 1) || typeof o.dayTitle !== "string" || !isTime(o.finishedAt)) return null;
-  if (!(o.minutes === null || isInt(o.minutes, 0)) || !isInt(o.done) || !isInt(o.total) || o.done > o.total) return null;
-  if (!Array.isArray(o.leftOut) || !o.leftOut.every((n) => typeof n === "string")) return null;
-  return {
+  if (!isInt(o.done) || !isInt(o.total) || o.done > o.total || !isStrings(o.leftOut)) return null;
+  const base = {
     dayNumber: o.dayNumber,
     dayTitle: o.dayTitle,
     finishedAt: o.finishedAt,
-    minutes: o.minutes as number | null,
     done: o.done,
     total: o.total,
-    leftOut: [...(o.leftOut as string[])],
+    leftOut: [...o.leftOut],
   };
+  if ("minutes" in o) {
+    if (!(o.minutes === null || isInt(o.minutes))) return null;
+    return { ...base, id: null, startedAt: null, seconds: o.minutes === null ? null : o.minutes * 60, exercises: null };
+  }
+  if (!(o.id === null || (typeof o.id === "string" && o.id)) || !(o.startedAt === null || isTime(o.startedAt))) return null;
+  if (!(o.seconds === null || isInt(o.seconds))) return null;
+  const exercises = asExercises(o.exercises);
+  if (o.exercises !== null && !exercises) return null;
+  return { ...base, id: o.id as string | null, startedAt: o.startedAt as number | null, seconds: o.seconds as number | null, exercises };
 }
 
 export function serializeLog(log: readonly WorkoutLogEntry[]): string {
-  return JSON.stringify(
-    log.map(({ dayNumber, dayTitle, finishedAt, minutes, done, total, leftOut }) => ({
-      dayNumber,
-      dayTitle,
-      finishedAt,
-      minutes,
-      done,
-      total,
-      leftOut,
-    })),
-  );
+  return JSON.stringify(log);
 }
 
-/** The stored log; broken data gives [], broken entries are dropped. Never throws. */
+/** The stored log, also the old list's; broken data gives [], broken entries are dropped. Never throws. */
 export function parseLog(raw: string | null | undefined): WorkoutLogEntry[] {
   if (!raw) return [];
   try {
@@ -696,18 +663,18 @@ export function parseLog(raw: string | null | undefined): WorkoutLogEntry[] {
 }
 
 // ---------------------------------------------------------------------------
-// Storage (localStorage on the client's own phone; nothing goes to the server)
+// Storage formats (localStorage, only through components/workout/workout-storage)
 
-export const WORKOUT_STORAGE_VERSION = 2;
+export const WORKOUT_STORAGE_VERSION = 3;
 /** Round 1's overlay sessions: ignored and removed. */
 export const LEGACY_WORKOUT_PREFIX = "twa-workout:v1:";
 
-/** twa-workout:v2:<scope>:<dayNumber> (scope = program id, or a hash of the link token). */
-export function workoutStorageKey(scope: string, dayNumber: number): string {
-  return `twa-workout:v${WORKOUT_STORAGE_VERSION}:${scope}:${dayNumber}`;
+/** twa-workout:v3:<scope>:<dayNumber> (scope = program id, or a hash of the link token). */
+export function workoutStorageKey(scope: string, dayNumber: number, version = WORKOUT_STORAGE_VERSION): string {
+  return `twa-workout:v${version}:${scope}:${dayNumber}`;
 }
 
-/** twa-workout-log:v1:<scope>: the program's finished workouts, newest first. */
+/** twa-workout-log:v1:<scope>: the program's finished workouts, newest first (old and new entries). */
 export function workoutLogKey(scope: string): string {
   return `twa-workout-log:v1:${scope}`;
 }
@@ -728,79 +695,78 @@ export function dayFingerprint(names: readonly string[]): string {
 }
 
 export function serializeSession(s: WorkoutSession, fingerprint: string): string {
-  return JSON.stringify({
-    v: WORKOUT_STORAGE_VERSION,
-    fp: fingerprint,
-    startedAt: s.startedAt,
-    lastTickAt: s.lastTickAt,
-    ticks: s.ticks,
-    hidden: s.hidden,
-    accepted: s.accepted,
-    open: s.open,
-    upNext: s.upNext,
-    timer: s.timer,
-    finishedAt: s.finishedAt,
-  });
+  return JSON.stringify({ v: WORKOUT_STORAGE_VERSION, fp: fingerprint, ...s });
 }
+
+function storedObject(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const isInts = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.length === n && v.every((t) => isInt(t));
+const isBools = (v: unknown, n: number): v is boolean[] =>
+  Array.isArray(v) && v.length === n && v.every((b) => typeof b === "boolean");
 
 /**
  * A stored session, or null when it can't be used: unparsable, another
  * version, another day (fingerprint), a broken shape, or finished. Ticks are
- * clamped to today's units (Alişan may have lowered the sets); a timer on a
- * row that is no longer timed is dropped; the Up next card comes back HELD (a
- * reload never moves on by itself). Age is the caller's business (isStale).
- * Never throws.
+ * clamped to today's units (Alişan may have lowered the sets); a timer on an
+ * exercise that is no longer timed is dropped. The list's running workout
+ * (v2) is read too, so nobody loses one on the day the deck arrives. Age is
+ * the caller's business (isStale). Never throws.
  */
 export function parseStoredSession(
   raw: string | null | undefined,
   fingerprint: string,
   asks: readonly ExerciseAsk[],
 ): WorkoutSession | null {
-  if (!raw) return null;
-  let o: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    o = parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
+  const o = storedObject(raw);
   const n = asks.length;
-  if (o.v !== WORKOUT_STORAGE_VERSION || o.fp !== fingerprint || n === 0) return null;
-  if (!isTime(o.startedAt) || !isTime(o.lastTickAt) || o.finishedAt !== null) return null;
-  const { ticks, hidden, accepted } = o;
-  if (!Array.isArray(ticks) || ticks.length !== n || !ticks.every((t) => isInt(t))) return null;
-  if (!Array.isArray(hidden) || hidden.length !== n || !hidden.every((b) => typeof b === "boolean")) return null;
-  if (!Array.isArray(accepted) || accepted.length !== n || !accepted.every((b) => typeof b === "boolean")) return null;
-  if (!(o.open === null || (isInt(o.open) && o.open < n))) return null;
-  const open = o.open as number | null;
+  if (!o || o.fp !== fingerprint || n === 0 || o.finishedAt !== null) return null;
+  if (!isInts(o.ticks, n)) return null;
+  const ticks = o.ticks.map((t, i) => Math.min(t, asks[i].units));
 
-  let upNext: UpNextState | null = null;
-  if (o.upNext !== null && o.upNext !== undefined) {
-    const u = o.upNext as Record<string, unknown>;
-    if (typeof u !== "object" || !isInt(u.from) || u.from >= n || !isTime(u.startedAt)) return null;
-    upNext = u.from === open ? { from: u.from, startedAt: u.startedAt, held: true } : null;
+  if (o.v === 2) {
+    if (!isTime(o.startedAt) || !isTime(o.lastTickAt) || !isBools(o.hidden, n)) return null;
+    const open = isInt(o.open) && o.open < n ? o.open : null;
+    const first = ticks.findIndex((t, i) => t < asks[i].units);
+    return {
+      startedAt: o.startedAt,
+      baseMs: 0,
+      since: o.startedAt,
+      lastTickAt: Math.max(o.startedAt, o.lastTickAt),
+      ticks,
+      skipped: [...o.hidden],
+      at: open ?? Math.max(0, first),
+      timer: null,
+      finishedAt: null,
+    };
   }
 
+  if (o.v !== WORKOUT_STORAGE_VERSION || !isBools(o.skipped, n) || !isInt(o.at) || !isTime(o.baseMs)) return null;
+  if (![o.startedAt, o.since, o.lastTickAt].every((t) => t === null || isTime(t))) return null;
   let timer: WorkoutTimer | null = null;
   if (o.timer !== null && o.timer !== undefined) {
     const t = o.timer as Record<string, unknown>;
     if (typeof t !== "object" || !isInt(t.position) || t.position >= n || !isTime(t.baseMs)) return null;
-    if (!(t.since === null || isTime(t.since)) || typeof t.targetTicked !== "boolean") return null;
-    timer =
-      asks[t.position].kind === "time"
-        ? { position: t.position, baseMs: t.baseMs, since: t.since as number | null, targetTicked: t.targetTicked }
-        : null;
+    if (!(t.since === null || isTime(t.since)) || (t.phase !== "prep" && t.phase !== "run")) return null;
+    if (isTimed(asks[t.position])) {
+      timer = { position: t.position, phase: t.phase, baseMs: t.baseMs, since: t.since as number | null };
+    }
   }
-
   return {
-    startedAt: o.startedAt,
-    lastTickAt: Math.max(o.startedAt, o.lastTickAt),
-    ticks: (ticks as number[]).map((t, i) => Math.min(t, asks[i].units)),
-    hidden: [...(hidden as boolean[])],
-    accepted: [...(accepted as boolean[])],
-    open,
-    upNext,
+    startedAt: o.startedAt as number | null,
+    baseMs: o.baseMs,
+    since: o.since as number | null,
+    lastTickAt: o.lastTickAt as number | null,
+    ticks,
+    skipped: [...o.skipped],
+    at: Math.min(o.at, n - 1),
     timer,
     finishedAt: null,
   };

@@ -33,9 +33,9 @@
   --brand-solid: #111111;
   --brand-solid-hover: #2b2b29;
   --brand-solid-fg: #ffffff;
-  /* The Up next button's 5 s fill, drawn over --brand-solid; --brand-solid-fg
-     stays readable on both (white on warm grey here, ink on khaki in dark). */
-  --brand-solid-fill: #4a4943;
+  /* The workout's set button fills with it, set by set, over --brand-solid;
+     --brand-solid-fg stays readable on both (white here, ink in dark). */
+  --brand-solid-fill: #6b6845;
 
   /* Play badge on video thumbnails: khaki disc + ink icon in both themes
      (it sits on a photo, not on the canvas). Same pair as the PDF. */
@@ -238,6 +238,71 @@ body {
 
 .animate-toast-in {
   animation: toast-in 0.2s ease-out;
+}
+
+/* A sheet from the bottom of the phone, a centred card from 640 px up
+   (components/sheet.tsx, on the browser's own <dialog>). */
+.twa-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 94dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  animation: twa-sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.twa-sheet::backdrop {
+  background: var(--scrim);
+  animation: twa-fade-in 0.2s;
+}
+.twa-sheet__body {
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 640px) {
+  .twa-sheet {
+    inset: 0;
+    width: min(480px, calc(100% - 48px));
+    height: fit-content;
+    max-height: 86dvh;
+    margin: auto;
+    border-radius: 24px;
+  }
+  .twa-sheet__body {
+    padding: 24px;
+  }
+}
+@keyframes twa-sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes twa-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .twa-sheet,
+  .twa-sheet::backdrop {
+    animation: none;
+  }
+}
+
+/* White words on a day's picture, in both themes. */
+.twa-card-shade {
+  background: linear-gradient(
+    color-mix(in srgb, var(--video-tile) 0%, transparent) 5%,
+    color-mix(in srgb, var(--video-tile) 74%, transparent) 60%,
+    color-mix(in srgb, var(--video-tile) 92%, transparent)
+  );
 }
 
 /* ==========================================================================

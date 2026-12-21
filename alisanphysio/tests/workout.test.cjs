@@ -1,40 +1,34 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Uses the existing dependency-free Node test loader. */
-// Workout mode logic (src/lib/workout.ts), the workout that runs INSIDE the
-// programme list: what one exercise asks for (units = sets x sides), the tick
-// rule, the Up next card and its variants, the ring timer with its extra
-// time, finishing (the log entry), the 12 h auto-close, the log and the
-// localStorage format. Pure: every action carries its own `now`.
+// The workout deck's logic (src/lib/workout.ts): what one exercise asks for
+// (units = sets x sides), ticking and undoing, skipping, where "next" leads,
+// the timer with its 5 s to get ready, the stopwatch, the record of a finished
+// workout, the 12 h auto-close, the log and the localStorage formats. Pure:
+// every action carries its own `now`.
 require("./load-ts.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
-const W = require("../src/lib/workout.ts");
 const {
   exerciseAsk,
   workoutCoaching,
+  pageCoaching,
   newSession,
   workoutStep,
   isRequired,
   isComplete,
-  nextForward,
-  leftoverAbove,
-  upNextView,
-  upNextFraction,
-  upNextDue,
-  allRequiredTicked,
-  progressFraction,
-  currentPosition,
-  elapsedMinutes,
-  hasTicks,
-  timerState,
-  timedUnit,
-  tickLayout,
-  tickColumns,
-  finishEntry,
-  singleDoneEntry,
+  isSettled,
+  isStarted,
   isStale,
+  hasTicks,
+  notTicked,
+  nextPosition,
+  stopwatchMs,
+  workoutSeconds,
+  timerView,
+  currentUnit,
+  tickLayout,
+  finishEntry,
   addLogEntry,
-  removeLogEntry,
   lastEntryFor,
   serializeLog,
   parseLog,
@@ -44,11 +38,11 @@ const {
   dayFingerprint,
   serializeSession,
   parseStoredSession,
-  UP_NEXT_MS,
-  DOUBLE_TAP_MS,
+  PREP_MS,
+  FORGOTTEN_MS,
   WORKOUT_AUTO_CLOSE_MS,
   WORKOUT_LOG_MAX,
-} = W;
+} = require("../src/lib/workout.ts");
 
 const T0 = 1_700_000_000_000;
 const MIN = 60_000;
@@ -63,15 +57,13 @@ const DAY = [
   { name: "Leg Curl", sets: null, reps: "8-12", instructions: null }, // 5: one unit
 ];
 const ASKS = DAY.map(exerciseAsk);
-const act = (s, action) => workoutStep(s, action, ASKS);
-const tick = (s, position, box, now) => act(s, { type: "tick", position, box, now });
-/** Tick every unit of a row, one box at a time. */
-const fill = (s, position, now) => {
+const act = (s, action, asks = ASKS) => workoutStep(s, action, asks);
+const tick = (s, position, now, asks) => act(s, { type: "tick", position, now }, asks);
+const fill = (s, position, now, asks = ASKS) => {
   let out = s;
-  for (let k = out.ticks[position]; k < ASKS[position].units; k++) out = tick(out, position, k, now);
+  while (!isComplete(out, asks, position)) out = tick(out, position, now, asks);
   return out;
 };
-const openAt = (s, position, now) => act(s, { type: "open", position, now });
 
 // ---------------------------------------------------------------------------
 // What one exercise asks for
@@ -129,576 +121,385 @@ test("workoutCoaching: goal and tempo apart; How to without the goal, the tempo 
   assert.deepEqual(workoutCoaching(null), { goal: [], tempo: null, howTo: { optional: false, sections: [] } });
 });
 
-test("tickLayout: one unit, sets, sides, sets x sides; 4 boxes as a 2 x 2 grid", () => {
-  assert.equal(tickLayout(ASKS[1]), "single");
-  assert.equal(tickLayout(ASKS[0]), "sets");
-  assert.equal(tickLayout(ASKS[2]), "sides");
-  assert.equal(tickLayout(exerciseAsk({ name: "x", sets: 3, reps: "20 sec each side", instructions: null })), "set-sides");
-  assert.equal(tickLayout(exerciseAsk({ name: "x", sets: 1, reps: "30 sec", instructions: null })), "single", "timed without sides: the ring + Mark as done");
-  assert.equal(tickColumns(1), 1);
-  assert.equal(tickColumns(2), 2);
-  assert.equal(tickColumns(3), 3);
-  assert.equal(tickColumns(4), 2);
-  assert.equal(tickColumns(5), 3);
-  assert.equal(tickColumns(6), 3);
+test("a row with neither sets nor reps takes the dose its text states clearly; any dose of its own wins", () => {
+  const text = "Sets × Reps: 2 × 15\n\nCues\n- Slow";
+  const row = exerciseAsk({ name: "Nerve Slider", sets: null, reps: null, instructions: text });
+  assert.deepEqual([row.sets, row.units, row.kind, row.amount], [2, 2, "reps", "15"]);
+  for (const own of [{ sets: 4, reps: null }, { sets: null, reps: "8" }]) {
+    const ask = exerciseAsk({ name: "x", ...own, instructions: text });
+    assert.notEqual(ask.amount, "15", JSON.stringify(own));
+  }
+  const vague = exerciseAsk({ name: "x", sets: null, reps: "  ", instructions: "Sets x Reps: as you like" });
+  assert.deepEqual([vague.kind, vague.units], ["free", 1]);
+});
+
+test("the record key: the library id, else the name without case, accents of the keyboard or spaces", () => {
+  const { exerciseKey } = require("../src/lib/exercise-key.ts");
+  assert.equal(exerciseKey("lib-1", "Cat-Cow"), "lib-1");
+  assert.equal(exerciseKey(null, "  Child’s   Pose "), "child's pose");
+  assert.equal(exerciseKey(null, "CHILD'S POSE"), exerciseKey(undefined, "Child’s Pose"));
+  assert.equal(exerciseKey(null, "KALÇA AÇIŞ İki"), exerciseKey(null, "Kalça açış iki"));
+  assert.equal(exerciseAsk({ name: "Row", sets: 1, reps: "8", instructions: null, libraryId: "lib-9" }).key, "lib-9");
+});
+
+test("pageCoaching: the first three cues on the page, everything behind All steps; no cue list = the whole text", () => {
+  const long = pageCoaching("Goal: Open the hips.\n\nCues\n- one\n- two\n- three\n- four\n\nImportant: Stop if it hurts.");
+  assert.equal(long.goal.length, 1);
+  assert.equal(long.shown.length, 1);
+  assert.match(JSON.stringify(long.shown), /one.*two.*three/);
+  assert.doesNotMatch(JSON.stringify(long.shown), /four|Stop if/);
+  assert.equal(long.more, true);
+  assert.match(JSON.stringify(long.all), /four.*Stop if/);
+
+  const short = pageCoaching("Cues\n- one\n- two");
+  assert.equal(short.more, false, "nothing left to show");
+  const plain = pageCoaching("Lie on your back and breathe.");
+  assert.equal(plain.more, false);
+  assert.deepEqual(plain.shown, plain.all, "no cue list: what Alişan wrote, whole");
+  assert.deepEqual(pageCoaching(null), { goal: [], tempo: null, shown: [], more: false, all: [] });
+});
+
+test("tickLayout: one unit, sets, sides, sets x sides", () => {
+  const layout = (sets, reps) => tickLayout(exerciseAsk({ name: "x", sets, reps, instructions: null }));
+  assert.equal(layout(1, "8"), "single");
+  assert.equal(layout(3, "8 each side"), "sets");
+  assert.equal(layout(1, "30 sec each side"), "sides");
+  assert.equal(layout(2, "30 sec each side"), "set-sides");
 });
 
 // ---------------------------------------------------------------------------
-// Session and the tick rule
+// Ticking
 
-test("a new session: nothing ticked or hidden, the first row open, no card, no timer", () => {
-  const s = newSession(ASKS, T0);
-  assert.deepEqual(s.ticks, [0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(s.hidden, [false, false, false, false, false, false]);
-  assert.deepEqual(s.accepted, [false, false, false, false, false, false]);
-  assert.equal(s.open, 0);
-  assert.equal(s.upNext, null);
-  assert.equal(s.timer, null);
+test("a new session: nothing started, nothing ticked, the first exercise", () => {
+  const s = newSession(ASKS);
+  assert.deepEqual(s, {
+    startedAt: null,
+    baseMs: 0,
+    since: null,
+    lastTickAt: null,
+    ticks: [0, 0, 0, 0, 0, 0],
+    skipped: [false, false, false, false, false, false],
+    at: 0,
+    timer: null,
+    finishedAt: null,
+  });
+  assert.equal(isStarted(s), false);
+  assert.equal(newSession(ASKS, 99).at, 5, "never outside the day");
+  assert.equal(newSession([]).at, 0);
+});
+
+test("a tap is one set; the first one starts the stopwatch; a full exercise takes no more", () => {
+  let s = tick(newSession(ASKS), 0, T0);
+  assert.deepEqual([s.ticks[0], s.startedAt, s.since, s.lastTickAt], [1, T0, T0, T0]);
+  s = tick(tick(s, 0, T0 + 1000), 0, T0 + 2000);
+  assert.equal(isComplete(s, ASKS, 0), true);
+  assert.equal(tick(s, 0, T0 + 3000), s, "the same object: nothing changed");
+  assert.equal(s.at, 0, "nothing moves by itself");
+  assert.equal(tick(s, 99, T0), s);
+  assert.equal(tick(s, -1, T0), s);
+});
+
+test("undo takes one set back, or a skipped exercise; the list's check ticks or clears a whole one", () => {
+  let s = tick(tick(newSession(ASKS), 0, T0), 0, T0 + 1);
+  s = act(s, { type: "undo", position: 0, now: T0 + 2 });
+  assert.equal(s.ticks[0], 1);
+  s = act(s, { type: "undo", position: 0, now: T0 + 3 });
+  assert.equal(act(s, { type: "undo", position: 0, now: T0 + 4 }), s, "nothing left to undo");
+
+  const all = act(newSession(ASKS), { type: "setAll", position: 2, done: true, now: T0 });
+  assert.equal(all.ticks[2], 2);
+  assert.equal(all.startedAt, T0, "a check in the list starts the stopwatch too");
+  assert.equal(act(all, { type: "setAll", position: 2, done: true, now: T0 }), all);
+  assert.equal(act(all, { type: "setAll", position: 2, done: false, now: T0 }).ticks[2], 0);
+});
+
+test("skip: only an optional exercise with sets left; skipped is not missing, and a tick brings it back", () => {
+  const s0 = newSession(ASKS);
+  assert.equal(act(s0, { type: "skip", position: 0, now: T0 }), s0, "a required one can't be skipped");
+  const s = act(s0, { type: "skip", position: 4, now: T0 });
+  assert.equal(s.skipped[4], true);
+  assert.equal(isStarted(s), false, "skipping is not training");
+  assert.equal(isSettled(s, ASKS, 4), true);
+  assert.equal(notTicked(s, ASKS).includes(4), false);
+  assert.equal(act(s, { type: "undo", position: 4, now: T0 }).skipped[4], false);
+  const back = tick(s, 4, T0);
+  assert.deepEqual([back.skipped[4], back.ticks[4]], [false, 1]);
+  assert.equal(act(fill(s0, 4, T0), { type: "skip", position: 4, now: T0 }).skipped[4], false, "done is done");
+});
+
+test("next: the first open one below, an optional too; then the required ones above; then nothing", () => {
+  const s0 = newSession(ASKS);
+  assert.equal(nextPosition(s0, ASKS, 0), 1);
+  assert.equal(nextPosition(fill(s0, 1, T0), ASKS, 0), 2, "a finished one is passed over");
+  assert.equal(nextPosition(s0, ASKS, 3), 4, "an optional one is offered");
+  assert.equal(nextPosition(act(s0, { type: "skip", position: 4, now: T0 }), ASKS, 3), 5, "a skipped one is not");
+  assert.equal(nextPosition(s0, ASKS, 5), 0, "at the end: back to what was left out above");
+  let s = s0;
+  for (const i of [0, 1, 2, 3, 5]) s = fill(s, i, T0);
+  assert.equal(nextPosition(s, ASKS, 5), null, "an untouched optional above never holds up Finish");
+  assert.deepEqual(notTicked(s, ASKS), []);
+});
+
+test("an exercise Alişan skipped: stays in the day, takes no ticks, is never missing and never next", () => {
+  const asks = [...DAY.slice(0, 2), { ...DAY[5], off: true }, DAY[3]].map(exerciseAsk);
+  const s0 = newSession(asks);
+  assert.equal(isRequired(asks, 2), false);
+  assert.equal(tick(s0, 2, T0, asks), s0);
+  assert.equal(act(s0, { type: "setAll", position: 2, done: true, now: T0 }, asks), s0);
+  assert.equal(nextPosition(s0, asks, 1), 3);
+  assert.deepEqual(notTicked(s0, asks), [0, 1, 3]);
+  const entry = finishEntry(tick(s0, 0, T0, asks), asks, { id: "a", dayNumber: 1, dayTitle: "x" }, T0);
+  assert.equal(entry.exercises[2].state, "off");
+  assert.equal(entry.total, 3);
+});
+
+// ---------------------------------------------------------------------------
+// The stopwatch
+
+test("stopwatch: starts on a tap, pauses, goes on; a tick while it is paused carries it on", () => {
+  let s = act(newSession(ASKS), { type: "stopwatch", now: T0 });
+  assert.equal(stopwatchMs(s, T0 + 5000), 5000);
+  s = act(s, { type: "stopwatch", now: T0 + 5000 });
+  assert.equal(s.since, null);
+  assert.equal(stopwatchMs(s, T0 + 60_000), 5000, "paused");
+  assert.equal(isStarted(s), true);
+  s = tick(s, 0, T0 + 60_000);
+  assert.equal(stopwatchMs(s, T0 + 61_000), 6000);
+  assert.equal(s.startedAt, T0, "still the first start");
+});
+
+test("the time of a finished workout: until Finish, but only until the last tick when the phone was forgotten", () => {
+  let s = tick(newSession(ASKS), 0, T0);
+  s = tick(s, 0, T0 + 20 * MIN);
+  assert.equal(workoutSeconds(s, T0 + 25 * MIN), 25 * 60);
+  assert.equal(workoutSeconds(s, T0 + 20 * MIN + FORGOTTEN_MS + 1), 20 * 60, "forgotten");
+  assert.equal(workoutSeconds(tick(newSession(ASKS), 0, T0), T0), 1, "never zero");
+});
+
+// ---------------------------------------------------------------------------
+// The timer
+
+const timer = (s, position, now, asks) => act(s, { type: "timer", position, now }, asks);
+const clock = (s, now, asks) => act(s, { type: "clock", now }, asks);
+
+test("timer: 5 seconds to get ready, then the count; both sides by themselves, then done", () => {
+  let s = timer(newSession(ASKS, 2), 2, T0);
   assert.equal(s.startedAt, T0);
-  assert.equal(s.lastTickAt, T0);
-  assert.equal(s.finishedAt, null);
-  assert.equal(hasTicks(s), false);
-});
+  assert.equal(timerView(s, ASKS, 2, T0 + 1000).phase, "prep");
+  assert.equal(timerView(s, ASKS, 2, T0 + 1000).leftMs, 4000);
+  assert.deepEqual(currentUnit(s, ASKS, 2), { side: 0, set: 1 });
 
-test("tick rule: an unticked box k sets k + 1; a ticked box removes ONE tick, never several", () => {
-  let s = newSession(ASKS, T0);
-  s = tick(s, 0, 0, T0 + 1000);
-  assert.equal(s.ticks[0], 1);
-  assert.equal(s.lastTickAt, T0 + 1000);
-  s = tick(s, 0, 2, T0 + 2000);
-  assert.equal(s.ticks[0], 3, "tapping box 3 ticks up to it");
-  s = tick(s, 0, 0, T0 + 3000);
-  assert.equal(s.ticks[0], 2, "tapping ticked box 1 removes one tick, not two");
-  s = tick(s, 0, 1, T0 + 4000);
-  assert.equal(s.ticks[0], 1);
-  assert.equal(s.lastTickAt, T0 + 4000, "unticking counts as a tick action too");
-  // Out of range, negative or fractional boxes are ignored (same object).
-  assert.equal(tick(s, 0, 3, T0 + 5000), s);
-  assert.equal(tick(s, 0, -1, T0 + 5000), s);
-  assert.equal(tick(s, 0, 0.5, T0 + 5000), s);
-  assert.equal(tick(s, 9, 0, T0 + 5000), s);
-});
+  s = clock(s, T0 + PREP_MS + 200);
+  let v = timerView(s, ASKS, 2, T0 + PREP_MS + 10_000);
+  assert.deepEqual([v.phase, v.leftMs, v.enough], ["run", 35_000, false]);
+  v = timerView(s, ASKS, 2, T0 + PREP_MS + 30_000);
+  assert.equal(v.enough, true, "the lower end of 30-45 is reached: Done lights up");
 
-test("any number of units: 5 sets complete box by box, and a long row of 8 sets completes", () => {
-  const asks = [
-    exerciseAsk({ name: "Five", sets: 5, reps: "10", instructions: null }),
-    exerciseAsk({ name: "Eight", sets: 8, reps: "10", instructions: null }),
-  ];
-  let s = newSession(asks, T0);
-  for (let k = 0; k < 5; k++) s = workoutStep(s, { type: "tick", position: 0, box: k, now: T0 + k }, asks);
-  assert.equal(s.ticks[0], 5);
-  assert.equal(isComplete(s, asks, 0), true);
-  assert.equal(s.upNext?.from, 0, "the fifth tick completes the row");
-  s = workoutStep(s, { type: "open", position: 1, now: T0 + 10 }, asks);
-  s = workoutStep(s, { type: "tick", position: 1, box: 7, now: T0 + 11 }, asks);
-  assert.equal(s.ticks[1], 8);
-  assert.equal(isComplete(s, asks, 1), true);
-});
+  const leftDone = T0 + PREP_MS + 45_000;
+  s = clock(s, leftDone + 100);
+  assert.equal(s.ticks[2], 1);
+  assert.equal(s.lastTickAt, leftDone, "ticked at the moment it ended");
+  assert.equal(timerView(s, ASKS, 2, leftDone + 100).phase, "prep", "the other side gets ready");
+  assert.deepEqual(currentUnit(s, ASKS, 2), { side: 1, set: 1 });
 
-test("completing the open row shows the Up next card; unticking it takes the card away", () => {
-  let s = newSession(ASKS, T0);
-  s = tick(s, 0, 0, T0 + 1000);
-  s = tick(s, 0, 1, T0 + 2000);
-  assert.equal(s.upNext, null);
-  s = tick(s, 0, 2, T0 + 3000);
-  assert.deepEqual(s.upNext, { from: 0, startedAt: T0 + 3000, held: false });
-  s = tick(s, 0, 2, T0 + 4000);
-  assert.equal(s.ticks[0], 2);
-  assert.equal(s.upNext, null, "no longer complete: no card");
-});
-
-test("ticking an optional row means doing it (accepted); a hidden row takes no ticks", () => {
-  let s = openAt(newSession(ASKS, T0), 4, T0);
-  assert.equal(isRequired(s, ASKS, 4), false, "an unanswered optional does not count");
-  s = tick(s, 4, 0, T0 + 1000);
-  assert.equal(s.accepted[4], true);
-  assert.equal(isRequired(s, ASKS, 4), true);
-  const hidden = act(s, { type: "skipOptional", position: 4, now: T0 + 2000 });
-  assert.equal(hidden.hidden[4], true);
-  assert.equal(isRequired(hidden, ASKS, 4), false, "hidden rows never count");
-  assert.equal(tick(hidden, 4, 1, T0 + 3000), hidden);
-});
-
-// ---------------------------------------------------------------------------
-// Where the flow goes: never upwards by itself
-
-test("nextForward: the first row BELOW that is not hidden and not complete; an unanswered optional counts; never wraps", () => {
-  let s = newSession(ASKS, T0);
-  assert.equal(nextForward(s, ASKS, 0), 1);
-  s = openAt(s, 1, T0);
-  s = fill(s, 1, T0 + 1);
-  assert.equal(nextForward(s, ASKS, 0), 2, "complete rows are passed over");
-  assert.equal(nextForward(s, ASKS, 3), 4, "an unanswered optional row counts (the card asks)");
-  s = act(s, { type: "skipOptional", position: 4, now: T0 + 2 });
-  assert.equal(nextForward(s, ASKS, 3), 5, "hidden rows are passed over");
-  assert.equal(nextForward(s, ASKS, 5), null, "nothing below the last row");
-  // Row 0 is unfinished, but the flow never goes back up.
-  s = openAt(s, 5, T0 + 3);
-  s = fill(s, 5, T0 + 4);
-  assert.equal(nextForward(s, ASKS, 5), null);
-});
-
-test("leftoverAbove: the first required, unfinished row above; unanswered optionals and hidden rows are not leftovers", () => {
-  let s = newSession(ASKS, T0);
-  for (const p of [0, 1, 2, 3, 5]) s = fill(openAt(s, p, T0), p, T0 + 1);
-  assert.equal(leftoverAbove(s, ASKS, 5), null, "only the optional row 4 is open: not a leftover");
-  s = tick(openAt(s, 1, T0 + 2), 1, 0, T0 + 3);
-  assert.equal(s.ticks[1], 0);
-  assert.equal(leftoverAbove(s, ASKS, 5), 1);
-  s = act(s, { type: "acceptOptional", position: 4, now: T0 + 4 });
-  s = fill(openAt(s, 1, T0 + 5), 1, T0 + 6);
-  assert.equal(leftoverAbove(s, ASKS, 5), 4, "an accepted optional is required");
-});
-
-test("Up next variants: next, optional-next, last-done and leftover; only next and last-done count down", () => {
-  // next: a required row below.
-  let s = fill(newSession(ASKS, T0), 0, T0 + 1);
-  assert.deepEqual(upNextView(s, ASKS), { kind: "next", from: 0, target: 1, leftover: null, counts: true });
-
-  // optional-next: the next row below is an unanswered optional.
-  s = newSession(ASKS, T0);
-  for (const p of [0, 1, 2]) s = fill(openAt(s, p, T0), p, T0 + 1);
-  s = fill(openAt(s, 3, T0 + 2), 3, T0 + 3);
-  assert.deepEqual(upNextView(s, ASKS), { kind: "optional-next", from: 3, target: 4, leftover: null, counts: false });
-
-  // last-done: nothing below, nothing left above.
-  s = newSession(ASKS, T0);
-  s = act(s, { type: "skipOptional", position: 4, now: T0 });
-  for (const p of [0, 1, 2, 3, 5]) s = fill(openAt(s, p, T0), p, T0 + 1);
-  assert.deepEqual(upNextView(s, ASKS), { kind: "last-done", from: 5, target: null, leftover: null, counts: true });
-
-  // leftover: nothing below, but something above is still open.
-  s = newSession(ASKS, T0);
-  s = act(s, { type: "skipOptional", position: 4, now: T0 });
-  for (const p of [0, 2, 3, 5]) s = fill(openAt(s, p, T0), p, T0 + 1);
-  assert.deepEqual(upNextView(s, ASKS), { kind: "leftover", from: 5, target: null, leftover: 1, counts: false });
-
-  // No card when the row with it is not the open one.
-  assert.equal(upNextView(openAt(s, 1, T0 + 2), ASKS), null);
-});
-
-test("the countdown: 5 s, then due; a hold stops it for good but the card stays; optional-next and leftover never count", () => {
-  assert.equal(UP_NEXT_MS, 5000);
-  assert.equal(DOUBLE_TAP_MS, 600);
-  let s = fill(newSession(ASKS, T0), 0, T0);
-  assert.equal(upNextFraction(s, ASKS, T0 + 2500), 0.5);
-  assert.equal(upNextDue(s, ASKS, T0 + 4999), false);
-  assert.equal(upNextDue(s, ASKS, T0 + 5000), true);
-  assert.equal(upNextFraction(s, ASKS, T0 + 9000), 1);
-
-  const held = act(s, { type: "hold", now: T0 + 1000 });
-  assert.equal(held.upNext.held, true);
-  assert.equal(upNextDue(held, ASKS, T0 + 60_000), false, "held for good");
-  assert.equal(upNextFraction(held, ASKS, T0 + 3000), 0, "a held card does not fill");
-  assert.equal(upNextView(held, ASKS).kind, "next", "the card and its button stay");
-  assert.equal(act(held, { type: "hold", now: T0 + 2000 }), held, "holding twice changes nothing");
-  assert.equal(act(newSession(ASKS, T0), { type: "hold", now: T0 }).upNext, null);
-
-  // optional-next never counts down.
-  s = newSession(ASKS, T0);
-  for (const p of [0, 1, 2]) s = fill(openAt(s, p, T0), p, T0);
-  s = fill(openAt(s, 3, T0), 3, T0);
-  assert.equal(upNextDue(s, ASKS, T0 + 60_000), false);
-  assert.equal(upNextFraction(s, ASKS, T0 + 2500), 0);
-});
-
-test("next: opens the next row below and drops the card; at the end it finishes", () => {
-  let s = fill(newSession(ASKS, T0), 0, T0 + 1000);
-  s = act(s, { type: "next", now: T0 + 6000 });
-  assert.equal(s.open, 1);
-  assert.equal(s.upNext, null);
-  assert.equal(s.finishedAt, null);
-
-  // last-done: next finishes.
-  s = newSession(ASKS, T0);
-  s = act(s, { type: "skipOptional", position: 4, now: T0 });
-  for (const p of [0, 1, 2, 3, 5]) s = fill(openAt(s, p, T0), p, T0 + MIN);
-  s = act(s, { type: "next", now: T0 + 2 * MIN });
-  assert.equal(s.finishedAt, T0 + 2 * MIN);
-  assert.equal(workoutStep(s, { type: "tick", position: 0, box: 0, now: T0 + 3 * MIN }, ASKS), s, "a finished session takes no more actions");
-
-  // Without a card or an open row: nothing.
-  const idle = openAt(newSession(ASKS, T0), null, T0);
-  assert.equal(act(idle, { type: "next", now: T0 + 1 }), idle);
-});
-
-test("Skip today from the card hides the optional row and restarts the countdown on the next one", () => {
-  let s = newSession(ASKS, T0);
-  for (const p of [0, 1, 2]) s = fill(openAt(s, p, T0), p, T0);
-  s = fill(openAt(s, 3, T0), 3, T0 + 1000);
-  assert.equal(upNextView(s, ASKS).kind, "optional-next");
-  s = act(s, { type: "skipOptional", position: 4, now: T0 + 3000 });
-  assert.equal(s.hidden[4], true);
-  assert.equal(s.open, 3, "the card stays in its row");
-  assert.deepEqual(s.upNext, { from: 3, startedAt: T0 + 3000, held: false });
-  assert.deepEqual(upNextView(s, ASKS), { kind: "next", from: 3, target: 5, leftover: null, counts: true });
-  // Undo brings it back.
-  const undone = act(s, { type: "unhide", position: 4, now: T0 + 4000 });
-  assert.equal(undone.hidden[4], false);
-  assert.equal(upNextView(undone, ASKS).kind, "optional-next");
-});
-
-test("Skip today from the optional row itself: hidden, the next row below opens (or none)", () => {
-  let s = openAt(newSession(ASKS, T0), 4, T0);
-  s = act(s, { type: "skipOptional", position: 4, now: T0 + 1 });
-  assert.equal(s.hidden[4], true);
-  assert.equal(s.open, 5);
-  assert.equal(s.upNext, null);
-  // The last row optional: nothing below, the row just closes.
-  const asks = [exerciseAsk({ name: "A", sets: 1, reps: "10", instructions: null }), exerciseAsk({ name: "B", sets: 1, reps: "10", instructions: "Optional" })];
-  let t = workoutStep(newSession(asks, T0), { type: "open", position: 1, now: T0 }, asks);
-  t = workoutStep(t, { type: "skipOptional", position: 1, now: T0 + 1 }, asks);
-  assert.equal(t.open, null);
-  // A required row can't be skipped.
-  assert.equal(act(s, { type: "skipOptional", position: 0, now: T0 + 2 }), s);
-});
-
-test("Do it: the optional row is accepted, opened, and then counts as required", () => {
-  let s = newSession(ASKS, T0);
-  for (const p of [0, 1, 2]) s = fill(openAt(s, p, T0), p, T0);
-  s = fill(openAt(s, 3, T0), 3, T0);
-  s = act(s, { type: "acceptOptional", position: 4, now: T0 + 1 });
-  assert.equal(s.accepted[4], true);
-  assert.equal(s.open, 4);
-  assert.equal(s.upNext, null);
-  assert.equal(isRequired(s, ASKS, 4), true);
-});
-
-test("open by hand: the card goes when another row opens; closing every row is allowed", () => {
-  let s = fill(newSession(ASKS, T0), 0, T0);
-  assert.ok(s.upNext);
-  s = openAt(s, 3, T0 + 1);
-  assert.equal(s.open, 3);
-  assert.equal(s.upNext, null);
-  s = openAt(s, null, T0 + 2);
-  assert.equal(s.open, null);
-  assert.equal(currentPosition(s, ASKS), 1, "the strip's button opens the first unfinished required row");
-  assert.equal(currentPosition(openAt(s, 5, T0 + 3), ASKS), 5, "an open row is the current one");
-  assert.equal(act(s, { type: "open", position: 99, now: T0 }), s, "out of range: ignored");
-});
-
-test("currentPosition: falls back to an unanswered optional, then null when everything is done", () => {
-  let s = newSession(ASKS, T0);
-  for (const p of [0, 1, 2, 3, 5]) s = fill(openAt(s, p, T0), p, T0);
-  s = openAt(s, null, T0);
-  assert.equal(currentPosition(s, ASKS), 4);
-  s = act(s, { type: "skipOptional", position: 4, now: T0 });
-  assert.equal(currentPosition(s, ASKS), null);
-});
-
-test("the flow never moves upwards by itself: a whole day ticked in order ends with last-done, never on an earlier row", () => {
-  let s = newSession(ASKS, T0);
-  let now = T0;
-  const opened = [s.open];
-  while (s.finishedAt === null) {
-    const p = s.open;
-    s = fill(s, p, (now += MIN));
-    const view = upNextView(s, ASKS);
-    if (view.kind === "optional-next") s = act(s, { type: "skipOptional", position: view.target, now: (now += 1000) });
-    assert.ok(upNextDue(s, ASKS, now + UP_NEXT_MS));
-    s = act(s, { type: "next", now: now + UP_NEXT_MS });
-    if (s.finishedAt === null) {
-      assert.ok(s.open > p, `moved from ${p} to ${s.open}: never upwards`);
-      opened.push(s.open);
-    }
-  }
-  assert.deepEqual(opened, [0, 1, 2, 3, 5]);
-});
-
-// ---------------------------------------------------------------------------
-// The ring timer
-
-test("timer 30-45 sec each side: down to 30 (auto tick), extra time up to 45 (stops by itself), armed for the other side, then complete", () => {
-  let s = openAt(newSession(ASKS, T0), 2, T0);
-  assert.deepEqual(timerState(s, ASKS, 2, T0), { phase: "idle", remainingMs: 30_000, extraMs: 0, fraction: 0 });
-  s = act(s, { type: "ring", position: 2, now: T0 + 1000 });
-  assert.deepEqual(s.timer, { position: 2, baseMs: 0, since: T0 + 1000, targetTicked: false });
-  assert.deepEqual(timedUnit(s, ASKS, 2), { side: 0, set: 1 });
-
-  s = act(s, { type: "clock", now: T0 + 11_000 });
-  assert.equal(s.ticks[2], 0);
-  assert.deepEqual(timerState(s, ASKS, 2, T0 + 11_000), { phase: "running", remainingMs: 20_000, extraMs: 0, fraction: 1 / 3 });
-
-  s = act(s, { type: "clock", now: T0 + 31_250 });
-  assert.equal(s.ticks[2], 1, "the lower bound ticks one unit by itself");
-  assert.equal(s.lastTickAt, T0 + 31_000, "at the exact moment the lower bound was reached");
-  assert.equal(s.timer.targetTicked, true);
-  assert.deepEqual(timerState(s, ASKS, 2, T0 + 36_000), { phase: "extra", remainingMs: 0, extraMs: 5000, fraction: 1 });
-  assert.deepEqual(timedUnit(s, ASKS, 2), { side: 0, set: 1 }, "still the first side while its extra time runs");
-
-  s = act(s, { type: "clock", now: T0 + 46_000 });
-  assert.equal(s.timer, null, "stops by itself at the upper bound");
-  assert.equal(s.ticks[2], 1, "the stop never ticks twice");
-  assert.equal(s.upNext, null, "one side left: armed, no card");
-  assert.deepEqual(timerState(s, ASKS, 2, T0 + 46_000), { phase: "idle", remainingMs: 30_000, extraMs: 0, fraction: 0 });
-  assert.deepEqual(timedUnit(s, ASKS, 2), { side: 1, set: 1 });
-
-  // Other side: a tap during the extra time stops it, and the row is complete.
-  s = act(s, { type: "ring", position: 2, now: T0 + 50_000 });
-  s = act(s, { type: "clock", now: T0 + 80_000 });
-  assert.equal(s.ticks[2], 2);
-  s = act(s, { type: "ring", position: 2, now: T0 + 82_000 });
+  s = clock(clock(s, leftDone + PREP_MS + 10), leftDone + PREP_MS + 45_000);
+  assert.equal(isComplete(s, ASKS, 2), true);
   assert.equal(s.timer, null);
-  assert.deepEqual(s.upNext, { from: 2, startedAt: T0 + 82_000, held: false });
-  assert.equal(timerState(s, ASKS, 2, T0 + 82_000).phase, "done");
-  assert.equal(act(s, { type: "ring", position: 2, now: T0 + 83_000 }), s, "a complete row's ring does nothing");
+  assert.equal(timer(s, 2, leftDone + 99_000), s, "a finished one has no timer any more");
 });
 
-test("timer: pause and resume while counting down; a fixed time has no extra time", () => {
-  let s = openAt(newSession(ASKS, T0), 2, T0);
-  s = act(s, { type: "ring", position: 2, now: T0 });
-  s = act(s, { type: "ring", position: 2, now: T0 + 10_000 });
-  assert.deepEqual(s.timer, { position: 2, baseMs: 10_000, since: null, targetTicked: false });
-  assert.equal(timerState(s, ASKS, 2, T0 + 99_000).phase, "paused");
-  assert.equal(timerState(s, ASKS, 2, T0 + 99_000).remainingMs, 20_000);
-  assert.equal(act(s, { type: "clock", now: T0 + 999_000 }), s, "a paused timer does not move");
-  s = act(s, { type: "ring", position: 2, now: T0 + 100_000 });
-  s = act(s, { type: "clock", now: T0 + 120_000 });
-  assert.equal(s.ticks[2], 1);
-  assert.equal(s.lastTickAt, T0 + 120_000);
-
-  const asks = [exerciseAsk({ name: "Hip Flexor", sets: null, reps: "20 sec each side", instructions: null }), exerciseAsk({ name: "Breathing", sets: 1, reps: "3 min", instructions: null })];
-  let f = workoutStep(newSession(asks, T0), { type: "ring", position: 0, now: T0 }, asks);
-  f = workoutStep(f, { type: "clock", now: T0 + 20_000 }, asks);
-  assert.equal(f.ticks[0], 1);
-  assert.equal(f.timer, null, "20 sec: ticks and stops at once (no extra time)");
-  f = workoutStep(f, { type: "ring", position: 0, now: T0 + 30_000 }, asks);
-  f = workoutStep(f, { type: "clock", now: T0 + 50_000 }, asks);
-  assert.equal(f.ticks[0], 2);
-  assert.equal(f.upNext.from, 0);
-  let b = workoutStep(f, { type: "next", now: T0 + 51_000 }, asks);
-  assert.equal(b.open, 1);
-  b = workoutStep(b, { type: "ring", position: 1, now: T0 + 60_000 }, asks);
-  b = workoutStep(b, { type: "clock", now: T0 + 60_000 + 179_999 }, asks);
-  assert.equal(b.ticks[1], 0);
-  b = workoutStep(b, { type: "clock", now: T0 + 60_000 + 180_000 }, asks);
-  assert.equal(b.ticks[1], 1);
-  assert.equal(b.timer, null);
+test("timer: a tap in the 5 seconds starts at once; then a tap pauses and the next goes on", () => {
+  let s = timer(timer(newSession(ASKS), 2, T0), 2, T0 + 2000);
+  assert.equal(timerView(s, ASKS, 2, T0 + 3000).phase, "run");
+  assert.equal(timerView(s, ASKS, 2, T0 + 3000).leftMs, 44_000);
+  s = timer(s, 2, T0 + 12_000);
+  assert.deepEqual([timerView(s, ASKS, 2, T0 + 99_000).phase, timerView(s, ASKS, 2, T0 + 99_000).leftMs], ["paused", 35_000]);
+  assert.equal(clock(s, T0 + 500_000), s, "paused stays paused");
+  s = timer(s, 2, T0 + 600_000);
+  assert.equal(timerView(s, ASKS, 2, T0 + 601_000).leftMs, 34_000);
 });
 
-test("timer after a locked phone: far past the upper bound it ticks once and stops; every action settles the clock first", () => {
-  let s = openAt(newSession(ASKS, T0), 2, T0);
-  s = act(s, { type: "ring", position: 2, now: T0 });
-  s = act(s, { type: "clock", now: T0 + 10 * MIN });
-  assert.equal(s.ticks[2], 1);
-  assert.equal(s.timer, null);
-  assert.equal(s.lastTickAt, T0 + 30_000);
+test("timer: Done without it ticks one side and stops it; another exercise pauses the count and drops the 5 seconds", () => {
+  let s = clock(timer(newSession(ASKS), 2, T0), T0 + PREP_MS + 1000);
+  const byHand = tick(s, 2, T0 + PREP_MS + 2000);
+  assert.deepEqual([byHand.ticks[2], byHand.timer], [1, null]);
 
-  // A tap on the ring just after the lower bound, before any clock action: the tick lands first, the tap stops it.
-  let r = openAt(newSession(ASKS, T0), 2, T0);
-  r = act(r, { type: "ring", position: 2, now: T0 });
-  r = act(r, { type: "ring", position: 2, now: T0 + 33_000 });
-  assert.equal(r.ticks[2], 1);
-  assert.equal(r.timer, null);
+  s = act(s, { type: "go", position: 3, now: T0 + PREP_MS + 3000 });
+  assert.equal(s.at, 3);
+  assert.deepEqual([s.timer.position, s.timer.since, s.timer.baseMs], [2, null, 3000], "waits, paused");
+  const prep = act(timer(newSession(ASKS), 2, T0), { type: "go", position: 0, now: T0 + 1000 });
+  assert.equal(act(prep, { type: "go", position: 2, now: T0 + 1000 }).timer?.phase ?? null, prep.timer?.phase ?? null);
+  const dropped = act(timer(newSession(ASKS, 2), 2, T0), { type: "go", position: 0, now: T0 + 1000 });
+  assert.equal(dropped.timer, null);
+
+  const left = act(clock(timer(newSession(ASKS, 2), 2, T0), T0 + PREP_MS), { type: "leave", now: T0 + PREP_MS + 4000 });
+  assert.deepEqual([left.timer.since, left.timer.baseMs, left.at], [null, 4000, 2], "back on the days: paused");
+  assert.equal(left.since, T0, "the stopwatch goes on");
 });
 
-test("timer and the boxes: a tick by hand clears the row's timer; opening another row pauses a countdown and stops extra time", () => {
-  let s = openAt(newSession(ASKS, T0), 2, T0);
-  s = act(s, { type: "ring", position: 2, now: T0 });
-  s = tick(s, 2, 0, T0 + 5000);
-  assert.equal(s.ticks[2], 1);
-  assert.equal(s.timer, null, "the box is the by-hand path");
-
-  s = act(s, { type: "ring", position: 2, now: T0 + 6000 });
-  s = openAt(s, 3, T0 + 16_000);
-  assert.deepEqual(s.timer, { position: 2, baseMs: 10_000, since: null, targetTicked: false }, "paused while away");
-  s = openAt(s, 2, T0 + 20_000);
-  s = act(s, { type: "ring", position: 2, now: T0 + 21_000 });
-  s = act(s, { type: "clock", now: T0 + 41_000 });
-  assert.equal(s.ticks[2], 2);
-  assert.equal(s.timer.targetTicked, true);
-  s = openAt(s, 3, T0 + 42_000);
-  assert.equal(s.timer, null, "extra time stops when the row is left");
-  assert.equal(s.upNext, null, "and no card shows for a row that is not open");
+test("timer after a locked phone: the side that was running is ticked, the next one is never counted unseen", () => {
+  const s = clock(timer(newSession(ASKS), 2, T0), T0 + PREP_MS);
+  const late = clock(s, T0 + 20 * MIN);
+  assert.equal(late.ticks[2], 1);
+  assert.equal(late.timer, null, "the other side waits for a tap");
 });
 
-test("timer sets x sides: 3 sets of 20 sec each side is six units; the side and set follow the ticks", () => {
-  const asks = [exerciseAsk({ name: "Side Plank", sets: 3, reps: "20 sec each side", instructions: null })];
-  let s = newSession(asks, T0);
+test("timer: only on a timed exercise; a hold inside a rep dose is not one; sets x sides counts every side", () => {
+  const s0 = newSession(ASKS);
+  for (const i of [0, 1, 3]) assert.equal(timer(s0, i, T0), s0, DAY[i].name);
+  const asks = [exerciseAsk({ name: "Side Plank", sets: 2, reps: "20 sec each side", instructions: null })];
+  let s = newSession(asks);
   const seen = [];
-  for (let u = 0; u < 6; u++) {
-    seen.push(timedUnit(s, asks, 0));
-    s = workoutStep(s, { type: "ring", position: 0, now: T0 + u * 60_000 }, asks);
-    s = workoutStep(s, { type: "clock", now: T0 + u * 60_000 + 20_000 }, asks);
+  for (let k = 0; k < 4; k++) {
+    seen.push(currentUnit(s, asks, 0));
+    s = tick(s, 0, T0 + k, asks);
   }
-  assert.deepEqual(seen, [
-    { side: 0, set: 1 }, { side: 1, set: 1 }, { side: 0, set: 2 }, { side: 1, set: 2 }, { side: 0, set: 3 }, { side: 1, set: 3 },
-  ]);
-  assert.equal(s.ticks[0], 6);
+  assert.deepEqual(seen, [{ side: 0, set: 1 }, { side: 1, set: 1 }, { side: 0, set: 2 }, { side: 1, set: 2 }]);
   assert.equal(isComplete(s, asks, 0), true);
 });
 
 // ---------------------------------------------------------------------------
-// Progress and finishing
+// Finishing and the record
 
-test("progress: ticked units of the required rows over all their units; hidden and unanswered optionals left out", () => {
-  let s = newSession(ASKS, T0);
-  // required units: 3 + 1 + 2 + 1 + 1 = 8
-  assert.equal(progressFraction(s, ASKS), 0);
-  s = tick(s, 0, 1, T0);
-  assert.equal(progressFraction(s, ASKS), 2 / 8);
-  s = act(s, { type: "acceptOptional", position: 4, now: T0 });
-  assert.equal(progressFraction(s, ASKS), 2 / 11);
-  s = act(s, { type: "skipOptional", position: 4, now: T0 });
-  assert.equal(progressFraction(s, ASKS), 2 / 8);
-  assert.equal(allRequiredTicked(s, ASKS), false);
-  for (const p of [0, 1, 2, 3, 5]) s = fill(openAt(s, p, T0), p, T0);
-  assert.equal(progressFraction(s, ASKS), 1);
-  assert.equal(allRequiredTicked(s, ASKS), true);
+const META = { id: "3f2b0c1e-0000-4000-8000-000000000001", dayNumber: 2, dayTitle: "Lower body" };
+
+test("finishEntry: the time, what was done, what was left out, every exercise with its state", () => {
+  let s = fill(newSession(ASKS), 0, T0);
+  s = tick(s, 2, T0 + 10 * MIN);
+  s = act(s, { type: "skip", position: 4, now: T0 + 11 * MIN });
+  const e = finishEntry(s, ASKS, META, T0 + 12 * MIN);
+  assert.deepEqual(
+    { ...e, exercises: e.exercises.map((x) => [x.key, x.done, x.asked, x.state].join("|")) },
+    {
+      ...META,
+      startedAt: T0,
+      finishedAt: T0 + 12 * MIN,
+      seconds: 720,
+      done: 1,
+      total: 5,
+      leftOut: ["Isometric Neck Rotation", "Hip Flexor Stretch", "Wall Jefferson Curl", "Leg Curl"],
+      exercises: [
+        "mini-band clamshell|3|3|done",
+        "isometric neck rotation|0|1|none",
+        "hip flexor stretch|1|2|part",
+        "wall jefferson curl|0|1|none",
+        "seated cable row|0|3|skipped",
+        "leg curl|0|1|none",
+      ],
+    },
+  );
+  const extra = finishEntry(fill(s, 4, T0), ASKS, META, T0 + 12 * MIN);
+  assert.deepEqual([extra.done, extra.total], [2, 6], "an optional one that was done counts");
+  assert.equal(finishEntry(newSession(ASKS), ASKS, META, T0), null, "nothing ticked: nothing to keep");
 });
 
-test("elapsedMinutes: whole minutes since Start, at least one", () => {
-  const s = newSession(ASKS, T0);
-  assert.equal(elapsedMinutes(s, T0), 1);
-  assert.equal(elapsedMinutes(s, T0 + 24 * MIN + 20_000), 24);
-  assert.equal(elapsedMinutes(s, T0 + 24 * MIN + 40_000), 25);
+test("finish: as it is, or the rest marked as done too (never an optional one); then no more actions", () => {
+  const s = tick(newSession(ASKS), 0, T0);
+  const plain = act(s, { type: "finish", markRest: false, now: T0 + 5 });
+  assert.deepEqual(plain.ticks, [1, 0, 0, 0, 0, 0]);
+  assert.equal(plain.finishedAt, T0 + 5);
+  const rest = act(s, { type: "finish", markRest: true, now: T0 + 5 });
+  assert.deepEqual(rest.ticks, [3, 1, 2, 1, 0, 1]);
+  assert.deepEqual(finishEntry(rest, ASKS, META, T0 + 5).leftOut, []);
+  assert.equal(tick(rest, 4, T0 + 6), rest);
 });
 
-test("finishEntry: minutes from Start to the last tick, done / total of the required rows, the names left out", () => {
-  const meta = { dayNumber: 2, dayTitle: "Lower body" };
-  let s = newSession(ASKS, T0);
-  assert.equal(finishEntry(s, ASKS, meta, T0 + MIN), null, "zero ticks: no entry");
-  s = act(s, { type: "skipOptional", position: 4, now: T0 });
-  s = tick(openAt(s, 1, T0), 1, 0, T0 + 10 * MIN);
-  s = tick(s, 1, 0, T0 + 11 * MIN); // ticked, then unticked again
-  for (const p of [0, 2, 3]) s = fill(openAt(s, p, T0 + 12 * MIN), p, T0 + 40 * MIN + 31_000);
-  const entry = finishEntry(s, ASKS, meta, T0 + 50 * MIN);
-  assert.deepEqual(entry, {
-    dayNumber: 2,
-    dayTitle: "Lower body",
-    finishedAt: T0 + 50 * MIN,
-    minutes: 41,
-    done: 3,
-    total: 5,
-    leftOut: ["Isometric Neck Rotation", "Leg Curl"],
-  });
-  // An accepted optional counts; minutes never below one.
-  let t = newSession(ASKS, T0);
-  t = tick(openAt(t, 4, T0), 4, 0, T0 + 10_000);
-  const quick = finishEntry(t, ASKS, meta, T0 + 20_000);
-  assert.equal(quick.minutes, 1);
-  assert.equal(quick.total, 6);
-  assert.deepEqual(quick.leftOut, ["Mini-Band Clamshell", "Isometric Neck Rotation", "Hip Flexor Stretch", "Wall Jefferson Curl", "Seated Cable Row", "Leg Curl"]);
-
-  // Ticked, then everything unticked again: no entry.
-  let u = tick(newSession(ASKS, T0), 0, 0, T0 + 1000);
-  u = tick(u, 0, 0, T0 + 2000);
-  assert.equal(finishEntry(u, ASKS, meta, T0 + 3000), null);
-});
-
-test("finish: the strip's Finish sets finishedAt; the single-exercise day writes an entry without minutes", () => {
-  const s = act(tick(newSession(ASKS, T0), 0, 0, T0 + MIN), { type: "finish", now: T0 + 2 * MIN });
-  assert.equal(s.finishedAt, T0 + 2 * MIN);
-  assert.deepEqual(singleDoneEntry({ dayNumber: 3, dayTitle: "Daily Physiotherapy Routine" }, T0), {
-    dayNumber: 3,
-    dayTitle: "Daily Physiotherapy Routine",
-    finishedAt: T0,
-    minutes: null,
-    done: 1,
-    total: 1,
-    leftOut: [],
-  });
-});
-
-test("auto-close: a workout whose last tick is more than 12 h old is stale", () => {
-  assert.equal(WORKOUT_AUTO_CLOSE_MS, 12 * 60 * MIN);
-  const s = tick(newSession(ASKS, T0), 0, 0, T0 + MIN);
-  assert.equal(isStale(s, T0 + MIN + WORKOUT_AUTO_CLOSE_MS), false);
-  assert.equal(isStale(s, T0 + MIN + WORKOUT_AUTO_CLOSE_MS + 1), true);
-  assert.equal(isStale(newSession(ASKS, T0), T0 + WORKOUT_AUTO_CLOSE_MS + 1), true, "no ticks: measured from Start");
+test("auto-close: a workout whose last tick is more than 12 h old", () => {
+  const s = tick(newSession(ASKS), 0, T0);
+  assert.equal(isStale(s, T0 + WORKOUT_AUTO_CLOSE_MS), false);
+  assert.equal(isStale(s, T0 + WORKOUT_AUTO_CLOSE_MS + 1), true);
+  assert.equal(isStale(newSession(ASKS), T0), false);
+  assert.equal(finishEntry(s, ASKS, META, s.lastTickAt).finishedAt, T0, "written down as of its last tick");
 });
 
 // ---------------------------------------------------------------------------
-// The log and storage
+// The log
 
-const entry = (n, dayNumber = 1, extra = {}) => ({
+const entry = (id, finishedAt, dayNumber = 1) => ({
+  id,
   dayNumber,
-  dayTitle: `Day ${dayNumber}`,
-  finishedAt: T0 + n * MIN,
-  minutes: 30,
-  done: 5,
-  total: 6,
-  leftOut: ["Leg Curl"],
-  ...extra,
+  dayTitle: "Upper body",
+  startedAt: finishedAt - 60_000,
+  finishedAt,
+  seconds: 60,
+  done: 1,
+  total: 1,
+  leftOut: [],
+  exercises: [{ key: "row", name: "Row", done: 1, asked: 1, state: "done" }],
 });
 
-test("log: newest first, at most 30; the last entry per day; one entry can be taken back", () => {
-  assert.equal(WORKOUT_LOG_MAX, 30);
+test("log: newest first, the same record only once, a limit, the last one per day", () => {
   let log = [];
-  for (let n = 0; n < 35; n++) log = addLogEntry(log, entry(n, (n % 3) + 1));
-  assert.equal(log.length, 30);
-  assert.equal(log[0].finishedAt, T0 + 34 * MIN);
-  assert.equal(log[29].finishedAt, T0 + 5 * MIN);
-  assert.equal(lastEntryFor(log, 1).finishedAt, T0 + 33 * MIN);
-  assert.equal(lastEntryFor(log, 9), null);
-  const removed = removeLogEntry(log, log[0]);
-  assert.equal(removed.length, 29);
-  assert.equal(removed[0].finishedAt, T0 + 33 * MIN);
-  // An auto-closed old workout (finished at its last tick) lands below newer entries.
-  const late = addLogEntry(log, entry(20, 2));
-  assert.equal(late[0].finishedAt, T0 + 34 * MIN);
-  assert.equal(late.findIndex((e) => e.finishedAt === T0 + 20 * MIN && e.dayNumber === 2), 14);
+  for (const e of [entry("a", T0), entry("c", T0 + 2000, 2), entry("b", T0 + 1000)]) log = addLogEntry(log, e);
+  assert.deepEqual(log.map((e) => e.id), ["c", "b", "a"]);
+  assert.equal(addLogEntry(log, entry("b", T0 + 1000)).length, 3, "the same id replaces itself");
+  assert.equal(lastEntryFor(log, 1).id, "b");
+  assert.equal(lastEntryFor(log, 3), null);
+  for (let k = 0; k < WORKOUT_LOG_MAX + 5; k++) log = addLogEntry(log, entry(`n${k}`, T0 + 10_000 + k));
+  assert.equal(log.length, WORKOUT_LOG_MAX);
 });
 
-test("log storage: a round trip keeps the entries exactly; broken data and broken entries are dropped", () => {
-  const log = [entry(2, 1), entry(1, 2, { minutes: null, leftOut: [] })];
+test("log storage: a round trip; the old list's entries are read, without a made-up id, start or exercises; broken ones go", () => {
+  const log = [entry("b", T0 + 1000), entry("a", T0)];
   assert.deepEqual(parseLog(serializeLog(log)), log);
-  assert.deepEqual(Object.keys(JSON.parse(serializeLog(log))[0]).sort(), ["dayNumber", "dayTitle", "done", "finishedAt", "leftOut", "minutes", "total"]);
-  assert.deepEqual(parseLog(null), []);
-  assert.deepEqual(parseLog("{nope"), []);
-  assert.deepEqual(parseLog('{"a":1}'), []);
-  const mixed = JSON.stringify([entry(3), { dayNumber: "x" }, { ...entry(2), leftOut: [1] }, { ...entry(1), minutes: -4 }, entry(0)]);
-  assert.deepEqual(parseLog(mixed), [entry(3), entry(0)]);
+  const old = { dayNumber: 2, dayTitle: "Lower body", finishedAt: T0, minutes: 46, done: 5, total: 6, leftOut: ["Row"] };
+  assert.deepEqual(parseLog(JSON.stringify([old, { ...old, minutes: null }])), [
+    { dayNumber: 2, dayTitle: "Lower body", finishedAt: T0, done: 5, total: 6, leftOut: ["Row"], id: null, startedAt: null, seconds: 2760, exercises: null },
+    { dayNumber: 2, dayTitle: "Lower body", finishedAt: T0, done: 5, total: 6, leftOut: ["Row"], id: null, startedAt: null, seconds: null, exercises: null },
+  ]);
+  const good = entry("ok", T0);
+  const broken = [
+    null, 7, "x", {}, { ...good, dayNumber: 0 }, { ...good, done: 2 }, { ...good, leftOut: [1] }, { ...good, id: 5 },
+    { ...good, exercises: [{ key: "row" }] }, { ...good, exercises: [{ ...good.exercises[0], state: "great" }] }, { ...old, minutes: "46" },
+  ];
+  assert.deepEqual(parseLog(JSON.stringify([...broken, good])).map((e) => e.id), ["ok"]);
+  for (const raw of [null, undefined, "", "{", "{}", "7"]) assert.deepEqual(parseLog(raw), []);
 });
 
-test("storage keys: v2 sessions per day, one v1 log per scope; the v1 prefix is legacy", () => {
-  assert.equal(workoutStorageKey("prog-1", 2), "twa-workout:v2:prog-1:2");
-  assert.equal(workoutLogKey("prog-1"), "twa-workout-log:v1:prog-1");
+// ---------------------------------------------------------------------------
+// The session's storage format
+
+test("storage keys: v3 sessions per day, one log per program; the first version's prefix is legacy", () => {
+  assert.equal(workoutStorageKey("prog", 2), "twa-workout:v3:prog:2");
+  assert.equal(workoutStorageKey("prog", 2, 2), "twa-workout:v2:prog:2");
+  assert.equal(workoutLogKey("prog"), "twa-workout-log:v1:prog");
   assert.equal(LEGACY_WORKOUT_PREFIX, "twa-workout:v1:");
-  assert.ok(!workoutStorageKey("p", 1).startsWith(LEGACY_WORKOUT_PREFIX));
-  const fp = dayFingerprint(DAY.map((d) => d.name));
-  assert.match(fp, /^6-[0-9a-f]{8}$/);
-  assert.notEqual(fp, dayFingerprint(DAY.map((d) => d.name).reverse()));
+  assert.equal(dayFingerprint(["a", "b"]) === dayFingerprint(["b", "a"]), false);
 });
 
-test("session storage: a round trip restores ticks, hidden, accepted, the open row and the timer; the card comes back held", () => {
-  const fp = dayFingerprint(DAY.map((d) => d.name));
-  let s = newSession(ASKS, T0);
-  s = fill(s, 0, T0 + MIN);
-  s = act(s, { type: "skipOptional", position: 4, now: T0 + MIN });
-  s = act(s, { type: "next", now: T0 + 2 * MIN });
-  s = act(s, { type: "unhide", position: 4, now: T0 + 3 * MIN });
-  s = act(s, { type: "acceptOptional", position: 4, now: T0 + 3 * MIN });
-  assert.equal(s.accepted[4], true);
-  s = openAt(s, 2, T0 + 4 * MIN);
-  s = act(s, { type: "ring", position: 2, now: T0 + 5 * MIN });
-  const back = parseStoredSession(serializeSession(s, fp), fp, ASKS);
-  assert.deepEqual(back, s);
+const FP = dayFingerprint(DAY.map((e) => e.name));
 
-  const withCard = fill(openAt(s, 1, T0 + 6 * MIN), 1, T0 + 7 * MIN);
-  assert.equal(withCard.upNext.held, false);
-  const restored = parseStoredSession(serializeSession(withCard, fp), fp, ASKS);
-  assert.deepEqual(restored.upNext, { ...withCard.upNext, held: true }, "a reload never moves on by itself");
+test("session storage: a round trip keeps ticks, skips, the place, the stopwatch and the timer", () => {
+  let s = tick(newSession(ASKS), 0, T0);
+  s = act(s, { type: "skip", position: 4, now: T0 });
+  s = act(s, { type: "go", position: 2, now: T0 });
+  s = clock(timer(s, 2, T0 + 1000), T0 + 1000 + PREP_MS + 500);
+  assert.deepEqual(parseStoredSession(serializeSession(s, FP), FP, ASKS), s);
 });
 
-test("session storage: another version, another day, a broken shape or a finished session gives null; ticks are clamped to the units", () => {
-  const fp = dayFingerprint(DAY.map((d) => d.name));
-  const s = fill(newSession(ASKS, T0), 0, T0 + MIN);
-  const raw = serializeSession(s, fp);
-  assert.equal(parseStoredSession(raw, dayFingerprint(["Other"]), ASKS), null);
-  assert.equal(parseStoredSession(null, fp, ASKS), null);
-  assert.equal(parseStoredSession("{oops", fp, ASKS), null);
-  assert.equal(parseStoredSession(JSON.stringify({ ...JSON.parse(raw), v: 1 }), fp, ASKS), null);
-  assert.equal(parseStoredSession(JSON.stringify({ ...JSON.parse(raw), ticks: [1, 2] }), fp, ASKS), null);
-  assert.equal(parseStoredSession(JSON.stringify({ ...JSON.parse(raw), open: 17 }), fp, ASKS), null);
-  assert.equal(parseStoredSession(JSON.stringify({ ...JSON.parse(raw), finishedAt: T0 }), fp, ASKS), null);
-  // Alişan lowered the sets from 3 to 2 since: the ticks fit the new units.
-  const fewer = ASKS.map((a, i) => (i === 0 ? exerciseAsk({ ...DAY[0], sets: 2 }) : a));
-  assert.equal(parseStoredSession(raw, fp, fewer).ticks[0], 2);
-  // A timer on a row that is no longer timed is dropped.
-  const timed = act(openAt(s, 2, T0), { type: "ring", position: 2, now: T0 });
-  const untimed = ASKS.map((a, i) => (i === 2 ? exerciseAsk({ ...DAY[2], reps: "10" }) : a));
-  assert.equal(parseStoredSession(serializeSession(timed, fp), fp, untimed).timer, null);
-  // The stored value holds positions only, never ids or names.
-  assert.doesNotMatch(raw, /Clamshell|"id"/);
+test("session storage: the running workout of the old list (v2) goes on in the deck", () => {
+  const v2 = {
+    v: 2, fp: FP, startedAt: T0, lastTickAt: T0 + 5000, ticks: [3, 1, 1, 0, 0, 0], hidden: [false, false, false, false, true, false],
+    accepted: [false, false, false, false, false, false], open: null, upNext: null, timer: { position: 2, baseMs: 0, since: T0, targetTicked: false }, finishedAt: null,
+  };
+  const s = parseStoredSession(JSON.stringify(v2), FP, ASKS);
+  assert.deepEqual([s.ticks, s.skipped, s.at, s.startedAt, s.since, s.lastTickAt, s.timer], [v2.ticks, v2.hidden, 2, T0, T0, T0 + 5000, null]);
+  assert.equal(parseStoredSession(JSON.stringify({ ...v2, open: 5 }), FP, ASKS).at, 5);
+  assert.equal(parseStoredSession(JSON.stringify({ ...v2, ticks: [1] }), FP, ASKS), null);
+});
+
+test("session storage: another day, another version, a broken shape or a finished one gives null; ticks fit today's sets", () => {
+  const s = fill(tick(newSession(ASKS), 0, T0), 0, T0 + 1);
+  const raw = JSON.parse(serializeSession(s, FP));
+  const parse = (o) => parseStoredSession(typeof o === "string" ? o : JSON.stringify(o), FP, ASKS);
+  for (const bad of [
+    "", "{", "[]", "null", { ...raw, v: 1 }, { ...raw, v: 4 }, { ...raw, fp: "other" }, { ...raw, finishedAt: T0 }, { ...raw, ticks: [1, 2] },
+    { ...raw, ticks: [-1, 0, 0, 0, 0, 0] }, { ...raw, skipped: [0] }, { ...raw, at: "1" }, { ...raw, since: "now" }, { ...raw, baseMs: -1 },
+    { ...raw, timer: { position: 9, phase: "run", baseMs: 0, since: null } }, { ...raw, timer: { position: 2, phase: "x", baseMs: 0, since: null } },
+  ]) assert.equal(parse(bad), null, JSON.stringify(bad));
+  const fewer = DAY.map((e, i) => exerciseAsk(i === 0 ? { ...e, sets: 2 } : e));
+  assert.equal(parseStoredSession(JSON.stringify(raw), FP, fewer).ticks[0], 2);
+  const noTimer = parse({ ...raw, timer: { position: 0, phase: "run", baseMs: 0, since: T0 } });
+  assert.equal(noTimer.timer, null, "the exercise is not timed any more");
+  assert.equal(hasTicks(noTimer), true);
 });

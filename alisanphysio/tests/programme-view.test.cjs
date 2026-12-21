@@ -30,28 +30,16 @@ test("no total exercise count anywhere in the view; days by number, never by id"
     const src = read(rel);
     assert.doesNotMatch(src, /exercisesCount|exercises\.length\}/, rel);
   }
-  const view = read("components/programme-view/programme-view.tsx");
-  assert.match(view, /dayParamFor\(index\)/);
-  assert.match(view, /replaceState\(null/);
-  assert.doesNotMatch(view, /day\.id|searchParams\.set\("day", d/);
-  assert.doesNotMatch(view, /data-twa-slot="start-workout"/, "the reserved slot became the real entry");
-  assert.doesNotMatch(view, /workout-entry|WorkoutEntry|workout-overlay/, "round 1's entry and overlay are gone");
-  // Workout mode lives in the list: the hook, the sticky strip and the day status under the heading.
-  assert.match(view, /from "@\/components\/workout\/use-programme-workout"/);
-  assert.match(view, /useProgrammeWorkout\(\{ days, scope: workoutScope \?\? null \}\)/, "the storage scope reaches the hook");
-  assert.match(view, /from "@\/components\/workout\/workout-strip"/);
-  assert.match(view, /from "@\/components\/workout\/day-status"/);
-  assert.match(view, /<WorkoutStrip[\s\S]*?onFinish=\{workout\.askFinish\}/);
-  assert.match(view, /<TrainingNow lang=\{lang\} onStart=\{startWorkout\}/, "Training now? under the day heading");
-  assert.match(view, /className=\{`\$\{here \? "" : "sticky top-0 z-20"\}/, "the day tabs stop being sticky in workout mode");
-  // Days by NUMBER in storage and in the log (dayIndex + 1), never by id.
-  const hook = read("components/workout/use-programme-workout.ts");
+  for (const rel of ["programme-view.tsx", "day-cards.tsx", "use-open-day.ts"]) {
+    assert.doesNotMatch(read(`components/programme-view/${rel}`), /day\.id|exercises\.length\}/, rel);
+  }
+  const hook = read("components/workout/use-day-workouts.ts");
   assert.match(hook, /readStoredWorkout\(scope, i \+ 1, /);
-  assert.match(hook, /writeStoredWorkout\(scope, run\.dayIndex \+ 1, /);
-  assert.match(hook, /dayNumber: dayIndex \+ 1/);
+  assert.match(hook, /dayNumber: /);
   assert.doesNotMatch(hook, /day\.id|exercise\.id/);
-  assert.match(view, /\(max-width: 767px\)/, "one open row at a time on phones (browse mode)");
-  assert.match(view, /const keys = isPhone\(\) \? \[key\]/);
+  const view = read("components/programme-view/programme-view.tsx");
+  assert.match(view, /useDayWorkouts\(\{ days, scope: workoutScope \}\)/, "the storage scope reaches the hook");
+  assert.match(view, /saved=\{workoutScope !== null\}/, "the staff preview never says that something was saved");
 });
 
 test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click-to-load kept", () => {
@@ -61,7 +49,7 @@ test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click
   assert.match(embed, /useState\(autoplay\)/, "the facade stays until the tap");
   // The link page sends no Referer (no-referrer), and YouTube refuses to play
   // without one (Error 153): the player gets the ORIGIN only, never the token path.
-  for (const rel of ["components/youtube-embed.tsx", "components/home-video-card.tsx"]) {
+  for (const rel of ["components/youtube-embed.tsx", "components/home-video-card.tsx", "components/deck/deck-player.tsx"]) {
     assert.match(read(rel), /referrerPolicy="strict-origin-when-cross-origin"/, rel);
   }
   assert.match(read("components/home-video-card.tsx"), /playsinline=1/);
@@ -73,7 +61,7 @@ test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click
       else if (/\.tsx$/.test(e.name) && fs.readFileSync(full, "utf8").includes("<iframe")) iframes.push(path.relative(SRC, full));
     }
   })(SRC);
-  assert.deepEqual(iframes.sort(), ["components/home-video-card.tsx", "components/youtube-embed.tsx"].map((p) => p.replace(/\//g, path.sep)).sort());
+  assert.deepEqual(iframes.sort(), ["components/deck/deck-player.tsx", "components/home-video-card.tsx", "components/youtube-embed.tsx"].map((p) => p.replace(/\//g, path.sep)).sort());
 });
 
 test("/p/ is public, never indexed and never leaks its token in a Referer", () => {

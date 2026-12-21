@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Uses the existing dependency-free Node test loader. */
-// Workout mode inside the programme list (src/components/workout +
-// src/components/programme-view): cheap static guards on EVERY file of those
-// two directories (whatever files end up there), the storage helper with a
-// fake localStorage, the i18n copy and the WhatsApp link. The logic itself is
-// tested in tests/workout.test.cjs, the list's render in
-// tests/workout-list.test.cjs, the wake lock in tests/wake-lock.test.cjs.
+// Cheap static guards on EVERY file of the client's program view and workout
+// deck (whatever files end up there), the storage helper with a fake
+// localStorage, the i18n copy and the WhatsApp link. The logic itself is
+// tested in tests/workout.test.cjs, the wording and the deck's rules in
+// tests/deck.test.cjs, the wake lock in tests/wake-lock.test.cjs.
 require("./load-ts.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -28,9 +27,10 @@ function filesIn(rel) {
   walk(path.join(SRC, rel));
   return out;
 }
-const WORKOUT_DIRS = ["components/workout", "components/programme-view"];
+const WORKOUT_DIRS = ["components/workout", "components/programme-view", "components/deck"];
 const workoutFiles = () => {
   const files = WORKOUT_DIRS.flatMap(filesIn);
+  for (const name of ["components/sheet.tsx", "components/week-dots.tsx"]) files.push({ name, src: readSrc(name) });
   assert.ok(files.some((f) => f.name === "components/workout/workout-storage.ts"), "the directories were scanned");
   return files;
 };
@@ -40,18 +40,17 @@ const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\
 // ---------------------------------------------------------------------------
 // Storage: one helper, keys from lib/workout only
 
-test("round 1's overlay is gone", () => {
+test("the old list's workout mode is gone", () => {
   for (const name of [
-    "workout-overlay.tsx",
-    "start-screen.tsx",
-    "exercise-screen.tsx",
-    "finish-screen.tsx",
-    "workout-sheets.tsx",
-    "use-modal.ts",
-    "workout-dock.tsx",
-    "workout-entry.tsx",
-    "use-workout-session.ts",
-    "workout-parts.tsx",
+    "day-status.tsx",
+    "hurt-panel.tsx",
+    "ring-timer.tsx",
+    "thumb.tsx",
+    "tick-buttons.tsx",
+    "up-next-card.tsx",
+    "use-programme-workout.ts",
+    "workout-row.tsx",
+    "workout-strip.tsx",
   ]) {
     assert.equal(fs.existsSync(path.join(SRC, "components/workout", name)), false, `components/workout/${name} still exists`);
   }
@@ -74,7 +73,7 @@ test('no "twa-workout" key literal in src/components: the keys come from lib/wor
     assert.doesNotMatch(c, /["'`]twa-workout(-log)?(["'`]|\$\{)/, `${name} has a "twa-workout" key literal`);
   }
   const lib = readSrc("lib/workout.ts");
-  assert.match(lib, /`twa-workout:v\$\{WORKOUT_STORAGE_VERSION\}:\$\{scope\}:\$\{dayNumber\}`/);
+  assert.match(lib, /`twa-workout:v\$\{version\}:\$\{scope\}:\$\{dayNumber\}`/);
   assert.match(lib, /`twa-workout-log:v1:\$\{scope\}`/);
   const storageSrc = readSrc("components/workout/workout-storage.ts");
   assert.match(storageSrc, /\bworkoutStorageKey\(/);
@@ -134,8 +133,9 @@ const NAMES = ["Clamshell", "Hip Flexor Stretch"];
 const FP = W.dayFingerprint(NAMES);
 const ASKS = NAMES.map((name, i) => W.exerciseAsk({ name, sets: 3, reps: i ? "30 sec" : "10", instructions: null }));
 const DAY = { dayNumber: 2, dayTitle: "Lower body" };
-/** One set of the first exercise ticked: a running session with no Up next card. */
-const running = () => W.workoutStep(W.newSession(ASKS, T0), { type: "tick", position: 0, box: 0, now: T0 + 60_000 }, ASKS);
+/** One set of the first exercise ticked: a running session. */
+const running = () => W.workoutStep(W.newSession(ASKS), { type: "tick", position: 0, now: T0 + 60_000 }, ASKS);
+const entry = (id, meta, at) => W.finishEntry(running(), ASKS, { id, ...meta }, at);
 
 /** Every helper call, for one scope. */
 function everyCall(scope) {
@@ -145,7 +145,7 @@ function everyCall(scope) {
     store.writeStoredWorkout(scope, 2, session, FP),
     store.removeStoredWorkout(scope, 2),
     store.readWorkoutLog(scope),
-    store.writeWorkoutLog(scope, [W.singleDoneEntry(DAY, T0)]),
+    store.writeWorkoutLog(scope, [entry("a", DAY, T0 + 120_000)]),
     store.removeLegacyWorkouts(scope),
   ];
 }
@@ -165,17 +165,17 @@ test("a null or empty scope (staff view-as-client) never touches storage, in all
   assert.deepEqual([...fake.data.keys()], ["twa-workout:v1:prog-1:1"], "removeLegacyWorkouts(null) removed nothing");
 });
 
-test("a v2 session round trip under the lib key", () => {
+test("a session round trip under the lib key", () => {
   const fake = fakeStorage();
   withStorage(fake.storage, () => {
     const session = running();
     assert.equal(session.ticks[0], 1, "one set ticked");
     store.writeStoredWorkout("prog-1", 2, session, FP);
     const key = W.workoutStorageKey("prog-1", 2);
-    assert.equal(key, "twa-workout:v2:prog-1:2");
+    assert.equal(key, "twa-workout:v3:prog-1:2");
     assert.deepEqual([...fake.data.keys()], [key]);
     assert.equal(fake.data.get(key), W.serializeSession(session, FP), "positions only, via serializeSession");
-    assert.equal(JSON.parse(fake.data.get(key)).v, 2);
+    assert.equal(JSON.parse(fake.data.get(key)).v, 3);
     assert.deepEqual(store.readStoredWorkout("prog-1", 2, FP, ASKS), session);
     assert.equal(store.readStoredWorkout("prog-1", 3, FP, ASKS), null, "another day's key is empty");
     assert.equal(store.readStoredWorkout("other", 2, FP, ASKS), null, "another program's key is empty");
@@ -183,6 +183,22 @@ test("a v2 session round trip under the lib key", () => {
     store.removeStoredWorkout("prog-1", 2);
     assert.equal(fake.data.size, 0);
     assert.equal(store.readStoredWorkout("prog-1", 2, FP, ASKS), null);
+  });
+});
+
+test("a workout the old list left running is found, and moves to the new key with the next save", () => {
+  const fake = fakeStorage();
+  withStorage(fake.storage, () => {
+    const old = W.workoutStorageKey("prog-1", 2, 2);
+    fake.data.set(old, JSON.stringify({ v: 2, fp: FP, startedAt: T0, lastTickAt: T0, ticks: [2, 0], hidden: [false, false], open: 0, finishedAt: null }));
+    const session = store.readStoredWorkout("prog-1", 2, FP, ASKS);
+    assert.deepEqual(session.ticks, [2, 0]);
+    assert.deepEqual([...fake.data.keys()], [old], "reading changes nothing");
+    store.writeStoredWorkout("prog-1", 2, session, FP);
+    assert.deepEqual([...fake.data.keys()], [W.workoutStorageKey("prog-1", 2)]);
+    fake.data.set(old, "x");
+    store.removeStoredWorkout("prog-1", 2);
+    assert.equal(fake.data.size, 0, "Finish forgets both");
   });
 });
 
@@ -216,7 +232,7 @@ test("the workout log round trip under its key, newest first", () => {
   const fake = fakeStorage();
   withStorage(fake.storage, () => {
     assert.deepEqual(store.readWorkoutLog("prog-1"), [], "no log yet");
-    const first = W.finishEntry(running(), ASKS, DAY, T0 + 120_000);
+    const first = entry("a", DAY, T0 + 120_000);
     assert.ok(first, "a finished entry");
     const log1 = W.addLogEntry(store.readWorkoutLog("prog-1"), first);
     store.writeWorkoutLog("prog-1", log1);
@@ -225,7 +241,7 @@ test("the workout log round trip under its key, newest first", () => {
     assert.deepEqual([...fake.data.keys()], [key]);
     assert.deepEqual(store.readWorkoutLog("prog-1"), log1);
 
-    const second = W.singleDoneEntry({ dayNumber: 3, dayTitle: "Mobility" }, T0 + 86_400_000);
+    const second = entry("b", { dayNumber: 3, dayTitle: "Mobility" }, T0 + 86_400_000);
     store.writeWorkoutLog("prog-1", W.addLogEntry(store.readWorkoutLog("prog-1"), second));
     assert.deepEqual(store.readWorkoutLog("prog-1"), [second, first]);
     assert.deepEqual(store.readWorkoutLog("other"), [], "per program");
@@ -280,15 +296,14 @@ test("storage that throws on every call, or an accessor that throws, never makes
 });
 
 // ---------------------------------------------------------------------------
-// Workout mode lives in the list: no URL state, no history entries
+// The address holds the open day only
 
-test("no ?workout URL, no history entries, no popstate in workout mode", () => {
+test("only the open day is in the address: no ?workout, and history is written in ONE file", () => {
   for (const { name, src } of workoutFiles()) {
     const c = code(src);
-    assert.doesNotMatch(c, /\?workout\b/, `${name}: ?workout`);
-    assert.doesNotMatch(c, /searchParams\.set\(\s*["'`]workout["'`]/, `${name}: searchParams.set("workout"`);
-    assert.doesNotMatch(c, /\.set\(\s*["'`]workout["'`]/, `${name}: sets a "workout" param`);
-    assert.doesNotMatch(c, /history\.pushState/, `${name}: history.pushState`);
+    assert.doesNotMatch(c, /["'`?]workout["'`=]/, `${name}: a workout parameter`);
+    if (name === "components/programme-view/use-open-day.ts") continue;
+    assert.doesNotMatch(c, /history\.(push|replace)State|history\.back/, `${name}: writes history`);
     assert.doesNotMatch(c, /["'`]popstate["'`]|onpopstate/, `${name}: popstate`);
   }
 });
@@ -386,14 +401,15 @@ function dictionary(name) {
 const EN = dictionary("en");
 const TR = dictionary("tr");
 
-test('every "wo.*" / "view.*" / "prog.*" key the two directories use exists in en and tr', () => {
+test("every key these files use exists in en and tr", () => {
   const used = new Set();
   for (const { src } of workoutFiles()) {
-    for (const m of code(src).matchAll(/["']((?:wo|view|prog)\.[\w.]+)["']/g)) {
-      if (!m[1].endsWith(".")) used.add(m[1]); // "wo.hurt." + n is a prefix, not a key
+    assert.doesNotMatch(code(src), /["']wo\./, "the old list's keys are gone");
+    for (const m of code(src).matchAll(/["']((?:deck|days|week|time|view|prog)\.[\w.]+)["']/g)) {
+      used.add(m[1]);
     }
   }
-  assert.ok(used.size >= 10, `the keys were found (${used.size})`);
+  assert.ok(used.size >= 50, `the keys were found (${used.size})`);
   for (const key of used) {
     assert.ok(EN.has(key), `${key} missing in en`);
     assert.ok(TR.has(key), `${key} missing in tr`);
@@ -407,12 +423,14 @@ test('every "wo.*" / "view.*" / "prog.*" key the two directories use exists in e
 const usesSiz = (text) =>
   /\b(siz|sizin|size)\b|\p{L}(n[ıiuü]z)\b/iu.test(text.replace(/(^|[^\p{L}])(henüz|yalnız)(?!\p{L})/giu, "$1"));
 
-test("wo.* copy: no em or en dashes, Turkish says 'sen', English says 'program'", () => {
+test("the deck's copy: no em or en dashes, Turkish says 'sen', English says 'program'", () => {
   for (const siz of ["Hareketi yapınız.", "Size uygun", "Sizin için", "Devam ediniz"]) assert.equal(usesSiz(siz), true, siz);
   for (const sen of ["Henüz değil", "Yalnız bu set", "Devam et", "Hareketi yap."]) assert.equal(usesSiz(sen), false, sen);
-  const keys = [...EN.keys()].filter((k) => k.startsWith("wo."));
-  assert.ok(keys.length >= 50, `wo.* keys: ${keys.length}`);
-  assert.deepEqual([...TR.keys()].filter((k) => k.startsWith("wo.") && !EN.has(k)), [], "wo.* keys only in tr");
+  const ours = (k) => /^(deck|days|week|time|sheet)\./.test(k);
+  const keys = [...EN.keys()].filter(ours);
+  assert.ok(keys.length >= 50, `keys: ${keys.length}`);
+  assert.deepEqual([...TR.keys()].filter((k) => ours(k) && !EN.has(k)), [], "keys only in tr");
+  assert.deepEqual([...EN.keys()].filter((k) => k.startsWith("wo.")), [], "the old list's copy is gone");
   for (const key of keys) {
     assert.ok(TR.has(key), `${key} missing in tr`);
     for (const [lang, text] of [["en", EN.get(key)], ["tr", TR.get(key)]]) {

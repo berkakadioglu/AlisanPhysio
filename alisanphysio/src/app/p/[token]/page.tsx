@@ -4,7 +4,7 @@ import { pageTitle } from "@/lib/brand";
 import { formatMonth, t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { titleIsMonth } from "@/lib/program-detail";
-import { dayIndexFromParam, sharedPageTitle } from "@/lib/share-link";
+import { sharedPageTitle } from "@/lib/share-link";
 import { loadSharedProgram } from "@/lib/shared-program-server";
 import { workoutScopeForToken } from "@/lib/workout-scope";
 import ProgrammeView from "@/components/programme-view/programme-view";
@@ -14,10 +14,7 @@ import SharedHeader from "./shared-header";
 // Always read at request time: turning a link off or making a new one takes effect at once.
 export const dynamic = "force-dynamic";
 
-type Props = {
-  params: Promise<{ token: string }>;
-  searchParams: Promise<{ day?: string | string[] }>;
-};
+type Props = { params: Promise<{ token: string }> };
 
 /** Never indexed, never followed; the token never leaves in a Referer (headers in next.config too). */
 const PRIVATE: Pick<Metadata, "robots" | "referrer"> = {
@@ -44,8 +41,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * the page. Unknown, disabled and rotated tokens all 404 with the same
  * "no longer shared" page (./not-found.tsx).
  */
-export default async function SharedProgrammePage({ params, searchParams }: Props) {
-  const [{ token }, query, lang] = await Promise.all([params, searchParams, getLang()]);
+export default async function SharedProgrammePage({ params }: Props) {
+  const [{ token }, lang] = await Promise.all([params, getLang()]);
   const program = await loadSharedProgram(token, lang);
   if (!program) notFound();
 
@@ -75,10 +72,9 @@ export default async function SharedProgrammePage({ params, searchParams }: Prop
 
         <ProgrammeView
           lang={lang}
+          title={sharedPageTitle({ lang, monthStart: program.monthStart, title: program.title })}
           notes={program.notes}
           days={program.days}
-          initialDay={dayIndexFromParam(query.day, program.days.length)}
-          bleed
           workoutScope={workoutScopeForToken(token)}
         />
 

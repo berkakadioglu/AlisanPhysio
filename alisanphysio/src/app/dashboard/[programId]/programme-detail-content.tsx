@@ -4,7 +4,7 @@ import type { Bucket } from "@/lib/month";
 import type { ClientProgram, ProgramDay } from "@/lib/types";
 import { titleIsMonth, trainingDays, type ExerciseWithVideo } from "@/lib/program-detail";
 import { viewDaysFromTraining } from "@/lib/programme-view";
-import { dayIndexFromParam } from "@/lib/share-link";
+import { pageTitle } from "@/lib/brand";
 import ProgrammeView from "@/components/programme-view/programme-view";
 import ReviewAction from "../review-action";
 
@@ -17,7 +17,7 @@ const BADGE: Record<Bucket, { key: string; className: string }> = {
 /**
  * One programme's detail page. Shared by the client's own programme route and the
  * staff "view as client" preview; `readOnly` hides the review action and `base`
- * sets the back link. The notes, day tabs and exercise list are THE programme
+ * sets the back link. The notes, the days and the workout deck are THE program
  * view (components/programme-view), the same one the private link page shows.
  */
 export default function ProgrammeDetailContent({
@@ -30,7 +30,6 @@ export default function ProgrammeDetailContent({
   reviewable,
   base,
   readOnly,
-  dayParam,
 }: {
   lang: Lang;
   program: ClientProgram;
@@ -41,8 +40,6 @@ export default function ProgrammeDetailContent({
   reviewable: boolean;
   base: string;
   readOnly: boolean;
-  /** ?day=N from the URL (1-based day number). */
-  dayParam?: string | string[];
 }) {
   const badgeStyle = BADGE[badge];
   const days = viewDaysFromTraining(trainingDays(dayList, items, lang), lang).filter((day) => day.exercises.length > 0);
@@ -76,7 +73,7 @@ export default function ProgrammeDetailContent({
           lang={lang}
           notes={program.notes}
           days={days}
-          initialDay={dayIndexFromParam(dayParam, days.length)}
+          title={pageTitle(t(lang, "dash.tab.programme"))}
           // Staff "view as client" keeps the workout in memory only (never in the browser's storage).
           workoutScope={readOnly ? null : program.id}
           beforeDays={

@@ -1,0 +1,194 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Uses the existing dependency-free Node test loader. */
+// What the client reads in the workout deck and on the day cards: the dose,
+// the set button, the names on Finish, "Last done", the week. And the rules
+// the deck keeps: one player, nothing drawn over it, calm motion.
+require("./load-ts.cjs");
+// CSS modules: every class is its own name.
+require.extensions[".css"] = (module) => {
+  module.exports = { __esModule: true, default: new Proxy({}, { get: (_, name) => String(name) }) };
+};
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const React = require("react");
+const { renderToString } = require("react-dom/server");
+
+const SRC = path.join(__dirname, "../src");
+const read = (rel) => fs.readFileSync(path.join(SRC, rel), "utf8").replace(/\r\n/g, "\n");
+const W = require("../src/lib/workout.ts");
+const { doseStats, doseLine, formatClock, setButtonText, nameList } = require("../src/components/workout/workout-text.ts");
+const Week = require("../src/lib/week.ts");
+const { viewDays, dayPicture } = require("../src/lib/programme-view.ts");
+
+const T0 = 1_700_000_000_000;
+const V = "dQw4w9WgXcQ";
+const askOf = (sets, reps, instructions = null) => W.exerciseAsk({ name: "x", sets, reps, instructions });
+const stats = (lang, ...dose) => doseStats(lang, askOf(...dose)).map((s) => `${s.value} ${s.label}`.trim()).join(" | ");
+
+test("the dose in large numbers, EN and TR", () => {
+  assert.equal(stats("en", 3, "8-12 reps each side"), "3 sets | 8–12 reps | Each side");
+  assert.equal(stats("tr", 3, "8-12 reps each side"), "3 set | 8–12 tekrar | Her taraf");
+  assert.equal(stats("en", 1, "10"), "1 set | 10 reps");
+  assert.equal(stats("en", null, "30-45 sec each side"), "30–45 sec | Each side");
+  assert.equal(stats("en", 2, "20 sec"), "2 sets | 20 sec");
+  assert.equal(stats("en", 1, "8 reps, hold 3-5 sec"), "1 set | 8 reps | 3–5 sec hold");
+  assert.equal(stats("en", null, null), "Your own pace");
+  assert.equal(stats("tr", null, null), "Kendi temponda");
+  assert.equal(stats("en", 4, null), "4 sets");
+  assert.equal(stats("en", null, null, "Sets x Reps: 2 x 15"), "2 sets | 15 reps", "stated only in the text");
+  const own = doseStats("en", askOf(null, "Follow the video"));
+  assert.deepEqual(own, [{ value: "Follow the video", label: "", text: true }]);
+});
+
+test("the dose on one line, for the list of all exercises", () => {
+  const line = (lang, ...dose) => doseLine(lang, askOf(...dose));
+  assert.equal(line("en", 3, "8-12 reps each side"), "3 × 8–12 reps each side");
+  assert.equal(line("tr", 3, "8-12 reps each side"), "3 × 8–12 tekrar her taraf");
+  assert.equal(line("en", null, "30-45 sec each side"), "30–45 sec each side");
+  assert.equal(line("en", 2, "20 sec"), "2 × 20 sec");
+  assert.equal(line("en", 1, "8 reps, hold 3-5 sec"), "1 × 8 reps, 3–5 sec hold");
+  assert.equal(line("en", 4, null), "4 sets");
+  assert.equal(line("en", null, null), "At your own pace");
+  assert.equal(line("en", null, "Follow the video"), "Follow the video");
+});
+
+test("the clock: m:ss, h:mm:ss from an hour on; a countdown never shows 0:00 before it is over", () => {
+  assert.equal(formatClock(0), "0:00");
+  assert.equal(formatClock(59_999), "0:59");
+  assert.equal(formatClock(754_000), "12:34");
+  assert.equal(formatClock(3_661_000), "1:01:01");
+  assert.equal(formatClock(-5), "0:00");
+  assert.equal(formatClock(200, true), "0:01");
+  assert.equal(formatClock(20_000, true), "0:20");
+});
+
+test("the set button says the set, the side, the 5 seconds and the time", () => {
+  const asks = [askOf(3, "10"), askOf(1, "10"), askOf(1, "20 sec each side"), askOf(2, "20 sec each side")];
+  let s = W.newSession(asks);
+  const say = (i, now = T0, lang = "en") => {
+    const b = setButtonText(lang, s, asks, i, now);
+    return [b.icon, b.pre, b.value].join("|");
+  };
+  const act = (action) => (s = W.workoutStep(s, action, asks));
+  assert.equal(say(0), "check|Set|1");
+  assert.equal(setButtonText("en", s, asks, 0, T0).aria, "Set 1 of 3, mark as done");
+  act({ type: "tick", position: 0, now: T0 });
+  assert.equal(say(0), "check|Set|2");
+  assert.equal(say(1), "check||Mark as done");
+  assert.equal(say(1, T0, "tr"), "check||Yaptım");
+  assert.equal(say(2), "play|Left side|20 sec");
+  act({ type: "timer", position: 2, now: T0 });
+  assert.equal(say(2, T0 + 100), "|Left side in|5");
+  assert.equal(say(2, T0 + 4100), "|Left side in|1");
+  assert.equal(say(2, T0 + 100, "tr"), "|Sol taraf başlıyor|5");
+  act({ type: "clock", now: T0 + 5000 });
+  assert.equal(say(2, T0 + 5000), "pause|Left side|0:20");
+  act({ type: "timer", position: 2, now: T0 + 10_000 });
+  assert.equal(say(2, T0 + 60_000), "play|Paused|0:15");
+  act({ type: "tick", position: 2, now: T0 + 60_000 });
+  assert.equal(say(2), "play|Right side|20 sec");
+  assert.equal(say(3), "play|Set 1, left side|20 sec");
+});
+
+test("three names, then 'and more'", () => {
+  assert.equal(nameList("en", ["A", "B"]), "A, B");
+  assert.equal(nameList("en", ["A", "B", "C"]), "A, B, C");
+  assert.equal(nameList("en", ["A", "B", "C", "D"]), "A, B, C and more");
+  assert.equal(nameList("tr", ["A", "B", "C", "D"]), "A, B, C ve diğerleri");
+});
+
+// ---------------------------------------------------------------------------
+// The week and "last done"
+
+test("the week runs from Monday to Sunday, across months and years", () => {
+  assert.deepEqual(Week.weekOf("2026-12-02"), ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
+  assert.equal(Week.weekOf("2026-11-30")[0], "2026-11-30", "a Monday starts its own week");
+  assert.equal(Week.weekOf("2027-01-03")[0], "2026-12-28", "a Sunday ends it");
+  assert.equal(Week.daysBetween("2026-10-24", "2026-10-26"), 2, "the night the clocks change is one day");
+  assert.equal(Week.addDays("2028-02-28", 2), "2028-03-01");
+  assert.equal(Week.weekdayName("tr", "2026-12-02"), "Çarşamba");
+  const d = new Date(2026, 11, 2, 23, 59);
+  assert.equal(Week.localDay(d.getTime()), "2026-12-02", "the device's own day");
+});
+
+test("the training week: a dot per day, two workouts on one day count twice, other weeks not at all", () => {
+  const { dots, workouts } = Week.trainingWeek("en", ["2026-11-30", "2026-12-02", "2026-12-02", "2026-11-29", "2026-12-07"], "2026-12-02");
+  assert.equal(workouts, 3);
+  assert.equal(dots.map((d) => d.letter).join(""), "MTWTFSS");
+  assert.deepEqual(dots.filter((d) => d.trained).map((d) => d.name), ["Monday", "Wednesday"]);
+  assert.deepEqual(dots.filter((d) => d.today).map((d) => d.day), ["2026-12-02"]);
+  assert.equal(Week.trainingWeek("tr", [], "2026-12-02").dots.map((d) => d.letter).join(""), "PSÇPCCP");
+});
+
+test("last done: today, yesterday, the weekday within the week, then the date; with the time when it is known", () => {
+  const say = (lang, day, seconds) => Week.lastDoneText(lang, day && { day, seconds }, "2026-12-02");
+  assert.equal(say("en", null), "Not done yet");
+  assert.equal(say("en", "2026-12-02", 47 * 60), "Done today, 47 min");
+  assert.equal(say("en", "2026-12-02", null), "Done today");
+  assert.equal(say("en", "2026-12-01", 46 * 60), "Last done yesterday, 46 min");
+  assert.equal(say("en", "2026-11-26", 65 * 60), "Last done Thursday, 1 h 5 min");
+  assert.equal(say("en", "2026-11-25", null), "Last done 25 November");
+  assert.equal(say("tr", "2026-11-26", 46 * 60), "Son yapılış: Perşembe, 46 dk");
+  assert.equal(say("tr", "2026-11-25", 120 * 60), "Son yapılış: 25 Kasım, 2 sa");
+  assert.equal(Week.durationText("en", 4), "1 min", "never 0 min");
+});
+
+// ---------------------------------------------------------------------------
+// The days
+
+const raw = (name, media_url, more = {}) => ({ name, sets: 3, reps: "10", instructions: null, media_url, library_video_url: null, ...more });
+
+test("a day's picture: the first landscape video, never a vertical one; none = the plain tile", () => {
+  const [day, vertical, bare] = viewDays(
+    [
+      { title: "A", exercises: [raw("a", `https://youtube.com/shorts/${V}`), raw("b", null), raw("c", "https://youtu.be/AAAAAAAAAAA")] },
+      { title: " ", exercises: [raw("a", `https://youtube.com/shorts/${V}`)] },
+      { title: null, exercises: [raw("a", null, { library_id: "lib-1" })] },
+    ],
+    "tr",
+  );
+  assert.equal(dayPicture(day), "AAAAAAAAAAA");
+  assert.equal(day.exercises[0].vertical, true);
+  assert.equal(dayPicture(vertical), null);
+  assert.equal(vertical.title, "2. Gün");
+  assert.equal(dayPicture(bare), null);
+  assert.equal(bare.exercises[0].libraryId, "lib-1");
+});
+
+test("the day cards: a button per day with its status; no exercise counts; quiet until the records are read", () => {
+  const DayCards = require("../src/components/programme-view/day-cards.tsx").default;
+  const days = viewDays([{ title: "Upper body", exercises: [raw("a", `https://youtu.be/${V}`), raw("b", null)] }, { title: "Lower body", exercises: [raw("c", null)] }, { title: "Mobility", exercises: [raw("d", null)] }], "en");
+  const html = (states) => renderToString(React.createElement(DayCards, { lang: "en", days, states, today: "2026-12-02", onOpen() {} }));
+  const states = [{ running: false, last: { day: "2026-12-02", seconds: 2820 } }, { running: true, last: null }, { running: false, last: null }];
+  const out = html(states);
+  assert.equal(out.match(/<button/g).length, 3);
+  assert.match(out, /Done today, 47 min/);
+  assert.match(out, /In progress, tap to continue/);
+  assert.match(out, /Not done yet/);
+  assert.match(out, new RegExp(`i\\.ytimg\\.com/vi/${V}/`));
+  assert.doesNotMatch(out, /\b\d+ exercises?\b/i);
+  assert.doesNotMatch(html(null), /Not done yet|Done today/);
+});
+
+// ---------------------------------------------------------------------------
+// The deck's own rules
+
+test("ONE player for the whole visit, muted, asked for nothing but the origin; the page offers YouTube when it can't play", () => {
+  const player = read("components/deck/deck-player.tsx");
+  assert.equal(player.match(/<iframe/g).length, 1);
+  assert.match(player, /youtubeDeckUrl\(/);
+  assert.match(player, /referrerPolicy="strict-origin-when-cross-origin"/);
+  assert.doesNotMatch(player, /<script|iframe_api/);
+  for (const file of fs.readdirSync(path.join(SRC, "components/deck"))) {
+    if (file !== "deck-player.tsx") assert.doesNotMatch(read(`components/deck/${file}`), /<iframe/, file);
+  }
+  assert.equal(read("components/deck/deck.tsx").match(/<DeckPlayer/g).length, 1);
+  assert.match(read("components/deck/deck-page.tsx"), /youtubeWatchUrl\([\s\S]*deck\.openYouTube/);
+});
+
+test("the deck calms down when the phone asks for less motion, and uses the theme's colours only", () => {
+  const css = read("components/deck/deck.module.css");
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.deck,\s*\.deck \* \{\s*animation: none !important;\s*transition: none !important;/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i);
+});

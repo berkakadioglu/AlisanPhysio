@@ -1,16 +1,15 @@
 /**
- * The ONLY place workout mode touches localStorage (tests/workout-ui.test.cjs
- * guards this). Sessions and the log stay on the client's own phone; nothing
- * is sent to the server (round 3 uploads the log entries as they are).
+ * The ONLY place the workout deck touches localStorage (tests/workout-ui.test.cjs
+ * guards this). The phone is the first place of every session and record.
  *
  * - A null (or empty) scope is the staff "view as client" preview: storage is
  *   never touched at all, everything lives in memory only.
- * - Keys come from lib/workout: `twa-workout:v2:<scope>:<day>` (one running
- *   session per day) and `twa-workout-log:v1:<scope>` (the finished workouts,
- *   newest first, at most 30). The scope is the program id (dashboard) or a
- *   hash of the link token (lib/workout-scope), never the token itself. The
- *   session value holds positions only (serializeSession).
- * - Round 1's `twa-workout:v1:` sessions are ignored and removed.
+ * - Keys come from lib/workout: `twa-workout:v3:<scope>:<day>` (the running
+ *   session of a day) and `twa-workout-log:v1:<scope>` (the finished workouts,
+ *   newest first). The scope is the program id (dashboard) or a hash of the
+ *   link token (lib/workout-scope), never the token itself.
+ * - A session the old list left behind (v2) is read once and moves to v3 with
+ *   its next save; round 1's `twa-workout:v1:` sessions are removed.
  * - Every call is wrapped: Safari private mode, a full quota or blocked site
  *   data only mean nothing is kept. A session that can't be used (another
  *   version, another day, broken, finished) is removed silently.
@@ -27,6 +26,9 @@ import {
   type WorkoutLogEntry,
   type WorkoutSession,
 } from "@/lib/workout";
+
+/** The old list's session format, still read. */
+const LIST_VERSION = 2;
 
 /** The browser's localStorage, or null (server, blocked, or the accessor throws). */
 function storage(): Storage | null {
@@ -47,13 +49,15 @@ export function readStoredWorkout(
   if (!scope) return null;
   const store = storage();
   if (!store) return null;
-  const key = workoutStorageKey(scope, dayNumber);
   try {
-    const raw = store.getItem(key);
-    if (raw === null) return null;
-    const session = parseStoredSession(raw, fingerprint, asks);
-    if (!session) store.removeItem(key);
-    return session;
+    for (const key of [workoutStorageKey(scope, dayNumber), workoutStorageKey(scope, dayNumber, LIST_VERSION)]) {
+      const raw = store.getItem(key);
+      if (raw === null) continue;
+      const session = parseStoredSession(raw, fingerprint, asks);
+      if (session) return session;
+      store.removeItem(key);
+    }
+    return null;
   } catch {
     return null;
   }
@@ -66,18 +70,20 @@ export function writeStoredWorkout(scope: string | null, dayNumber: number, sess
   if (!store) return;
   try {
     store.setItem(workoutStorageKey(scope, dayNumber), serializeSession(session, fingerprint));
+    store.removeItem(workoutStorageKey(scope, dayNumber, LIST_VERSION));
   } catch {
     /* quota or private mode: the workout still runs, it just isn't kept */
   }
 }
 
-/** Forget this day's session (Finish, Discard, auto-close). Never throws. */
+/** Forget this day's session (Finish, auto-close). Never throws. */
 export function removeStoredWorkout(scope: string | null, dayNumber: number): void {
   if (!scope) return;
   const store = storage();
   if (!store) return;
   try {
     store.removeItem(workoutStorageKey(scope, dayNumber));
+    store.removeItem(workoutStorageKey(scope, dayNumber, LIST_VERSION));
   } catch {
     /* nothing to do */
   }

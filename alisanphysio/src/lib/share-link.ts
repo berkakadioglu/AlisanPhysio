@@ -74,19 +74,20 @@ export function whatsappUrl(text: string): string {
 }
 
 /**
- * `?day=2` → index 1. Days are addressed by their NUMBER (1-based), never by
- * id (day ids change on every Save). Anything else opens the first day.
+ * `?day=2` → index 1, that day's workout. Days are addressed by their NUMBER
+ * (1-based), never by id (day ids change on every Save). Anything else is
+ * null: the page shows the days.
  */
-export function dayIndexFromParam(param: string | string[] | undefined | null, count: number): number {
+export function openDayFromParam(param: string | string[] | undefined | null, count: number): number | null {
   const value = Array.isArray(param) ? param[0] : param;
-  if (!value || !/^[1-9]\d{0,2}$/.test(value)) return 0;
+  if (!value || !/^[1-9]\d{0,2}$/.test(value)) return null;
   const index = Number(value) - 1;
-  return index < count ? index : 0;
+  return index < count ? index : null;
 }
 
-/** The `day` query value for a day index (the first day keeps a clean URL). */
-export function dayParamFor(index: number): string | null {
-  return index > 0 ? String(index + 1) : null;
+/** The `day` query value for a day index. */
+export function dayParamFor(index: number): string {
+  return String(index + 1);
 }
 
 /** "<Month> program | Train with Alisan" (a catalogue programme: "<title> | Train with Alisan"). */

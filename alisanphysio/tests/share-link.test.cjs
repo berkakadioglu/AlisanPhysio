@@ -10,7 +10,7 @@ const {
   shareUrl,
   shareMessage,
   whatsappUrl,
-  dayIndexFromParam,
+  openDayFromParam,
   dayParamFor,
   sharedPageTitle,
 } = require("../src/lib/share-link.ts");
@@ -85,15 +85,15 @@ test("WhatsApp: wa.me with the whole message encoded", () => {
   assert.equal(url.includes("&z="), false, "the & inside the message is encoded");
 });
 
-test("?day=N: 1-based numbers in the URL, never ids", () => {
-  assert.equal(dayIndexFromParam("2", 3), 1);
-  assert.equal(dayIndexFromParam("1", 3), 0);
-  assert.equal(dayIndexFromParam(["3", "1"], 3), 2);
-  for (const bad of [undefined, "", "0", "4", "-1", "1.5", "abc", "2abc", "00000000-0000-0000-0000-000000000000"]) {
-    assert.equal(dayIndexFromParam(bad, 3), 0, String(bad));
+test("?day=N: 1-based numbers in the URL, never ids; without a usable one the days are shown", () => {
+  assert.equal(openDayFromParam("2", 3), 1);
+  assert.equal(openDayFromParam("1", 3), 0);
+  assert.equal(openDayFromParam(["3", "1"], 3), 2);
+  for (const none of [undefined, null, "", "0", "4", "-1", "1.5", "abc", "2abc", "00000000-0000-0000-0000-000000000000"]) {
+    assert.equal(openDayFromParam(none, 3), null, String(none));
   }
-  assert.equal(dayIndexFromParam("1", 0), 0);
-  assert.equal(dayParamFor(0), null, "the first day keeps a clean URL");
+  assert.equal(openDayFromParam("1", 0), null);
+  assert.equal(dayParamFor(0), "1", "an open first day has an address of its own");
   assert.equal(dayParamFor(1), "2");
 });
 
