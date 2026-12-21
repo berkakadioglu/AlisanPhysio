@@ -80,27 +80,6 @@ export async function loadNutritionPlan(
   };
 }
 
-/** Does this user have a nutrition plan, and how many meals? (dashboard card). */
-export async function nutritionPlanSummary(
-  supabase: SupabaseClient,
-  clientId: string,
-): Promise<{ hasPlan: boolean; mealCount: number }> {
-  if (!await nutritionEnabled(supabase, clientId)) return { hasPlan: false, mealCount: 0 };
-  const { data: plan } = await supabase
-    .from("nutrition_plans")
-    .select("id")
-    .eq("client_id", clientId)
-    .maybeSingle<{ id: string }>();
-  if (!plan) return { hasPlan: false, mealCount: 0 };
-
-  const { count } = await supabase
-    .from("meals")
-    .select("id", { count: "exact", head: true })
-    .eq("plan_id", plan.id);
-
-  return { hasPlan: true, mealCount: count ?? 0 };
-}
-
 /** Always fail closed when a profile is missing or the flag cannot be read. */
 export async function nutritionEnabled(supabase: SupabaseClient, clientId: string): Promise<boolean> {
   const { data, error } = await supabase.from("profiles").select("nutrition_enabled").eq("id", clientId).maybeSingle();

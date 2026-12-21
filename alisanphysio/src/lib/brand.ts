@@ -30,11 +30,11 @@ export function pageTitle(page: string): string {
  */
 export const COACH_WHATSAPP: string = "";
 
-/** https://wa.me/<digits>?text=<encoded>, or null when no valid number is set. */
+/** https://wa.me/<digits>?text=<encoded> (no text: just the chat), or null when no valid number is set. */
 export function coachWhatsAppUrl(text: string, number: string = COACH_WHATSAPP): string | null {
   const digits = number.trim();
   if (!/^\d{8,15}$/.test(digits)) return null;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
 
 /**

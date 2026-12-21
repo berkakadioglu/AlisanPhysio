@@ -2,45 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CalendarClock, Megaphone, MessageSquareText, Ruler } from "lucide-react";
+import { Bell, Megaphone, MessageSquareText } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Notification } from "@/lib/types";
 import { useI18n } from "@/app/i18n-provider";
 
-/**
- * Map a stored notification `type` to one of three display categories, each
- * with its own label, icon and color chip in the panel:
- *   - Measurement request (missing_info / height + measurement nudge)
- *   - Feedback request (program_review nudge)
- *   - Availability request (staff asked when the client is free)
- *   - Appointment reminder / cancellation
- *   - Other (manual sends + any other system notice, e.g. membership expiry)
- */
+/** A stored notification's label, icon and colours; older kinds (sessions, height) read as "Other". */
 function categoryOf(type: string): {
   labelKey: string;
   Icon: typeof Bell;
   chip: string;
 } {
-  if (type === "missing_info")
-    return { labelKey: "notif.cat.measurement", Icon: Ruler, chip: "bg-brand-tint text-brand" };
-  if (type === "availability")
-    return {
-      labelKey: "notif.cat.availability",
-      Icon: CalendarClock,
-      chip: "bg-[var(--brand-tint)] text-brand-bright",
-    };
-  if (type === "appointment_reminder")
-    return {
-      labelKey: "notif.cat.appointment_reminder",
-      Icon: CalendarClock,
-      chip: "bg-[var(--brand-tint)] text-brand-bright",
-    };
-  if (type === "appointment_cancelled")
-    return {
-      labelKey: "notif.cat.appointment_cancelled",
-      Icon: CalendarClock,
-      chip: "bg-[var(--warning-tint)] text-[var(--warning)]",
-    };
   if (type === "program_review")
     return {
       labelKey: "notif.cat.feedback",
@@ -70,7 +42,7 @@ export default function NotificationBell() {
     setItems(data ?? []);
   }, []);
 
-  // Fetch on mount (system notifications are generated server-side on load).
+  // Fetch on mount.
   useEffect(() => {
     let active = true;
     (async () => {

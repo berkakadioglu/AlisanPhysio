@@ -46,6 +46,9 @@
      in BOTH themes, so a video always reads as a video. Bone text on it. */
   --video-tile: #1a1a18;
   --video-tile-fg: #f2f1ec;
+  /* The chat with Alişan: his bubbles, and the client's own. */
+  --bubble: #ffffff;
+  --bubble-own: #dfdbc3;
 
   /* Text */
   --text: #111111; /* headings and body — ink */
@@ -119,6 +122,8 @@
   --brand-solid-hover: #dedcd3;
   --brand-solid-fg: #111111;
   --brand-solid-fill: #c2bb93;
+  --bubble: #2a2a25;
+  --bubble-own: #45422f;
 
   /* Text — off-white → warm greys */
   --text: #f2f1ec;

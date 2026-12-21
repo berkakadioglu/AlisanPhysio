@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import type { Measurement } from "@/lib/types";
 import DashboardSectionIntro from "@/components/dashboard-section-intro";
-import { ProgressMeasurements } from "@/app/dashboard/profile/profile-view";
+import { ProgressMeasurements } from "@/app/dashboard/progress/measurements";
 
 export const metadata: Metadata = {
   title: pageTitle("Progress"),

@@ -5,7 +5,7 @@
  * on the browser's own <dialog>: it keeps the focus inside, closes with Esc
  * and gives the focus back. A tap beside it closes it too.
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 export default function Sheet({
@@ -25,7 +25,9 @@ export default function Sheet({
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
+  // Before React takes the dialog away: one that is closed too late gives the
+  // focus back to nobody.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
     dialog.showModal();

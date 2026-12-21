@@ -22,7 +22,6 @@ export function setLangCookie(lang: Lang): void {
 type Dict = Record<string, string>;
 
 const en: Dict = {
-  // ---- Rich text (formatting toolbar, text view, pasted text) ----
   // [i18n:rich-text:en]
   "rt.toolbar": "Text formatting",
   "rt.bold": "Bold",
@@ -36,7 +35,6 @@ const en: Dict = {
   "rt.formattedViewHint": "Back to the formatted editor",
   "rt.textViewHelp": "**bold**   *italic*   ~~strikethrough~~   - bullet",
   "rt.textViewAria": "{label} (text view)",
-  // ---- Programme editor (day rail, exercise rows, prescription, video) ----
   // [i18n:editor-v2:en]
   "ed.error.stillSaving": "Still saving. Try again in a moment.",
   "ed.error.unnamedExercise": "Exercise {n} on Day {day} needs a name. Pick it from the library, type a name, or remove the row.",
@@ -146,7 +144,6 @@ const en: Dict = {
   "ed.chip.secHold": "sec hold",
   "ed.chip.toFailure": "to failure",
   "ed.chip.amrap": "AMRAP",
-  // ---- Saved days (save / insert dialogs, saved days tab, recently deleted) ----
   // [i18n:saved-days:en]
   "ed.dose.reps": "reps",
   "ed.dose.sec": "sec",
@@ -336,13 +333,10 @@ const en: Dict = {
   "lib.sync.exists": "Your library already has “{name}”. Pick it from the list to link this row.",
   "lib.sync.addUndone": "“{name}” removed from the library",
   "lib.sync.gone": "This exercise is no longer in the library.",
-  // ---- PDF export (cover, exercise blocks) ----
   // [i18n:pdf-v2:en]
   "pdf.forClient": "for {name}",
-  // ---- Profile delete errors ----
   // [i18n:profile-fix:en]
   "err.measurementDelete": "This measurement couldn't be deleted. Please refresh the page and try again.",
-  "err.noteDelete": "This note couldn't be deleted. Please refresh the page and try again.",
   "studio.createdBefore": "Created by ",
   "studio.builtBefore": "Built by ",
   "studio.after": "",
@@ -427,59 +421,24 @@ const en: Dict = {
     "Accounts are created by your practitioner. Contact Alişan if you need access.",
 
   // Client dashboard
-  "dash.welcomeName": "Welcome back, {name}",
-  "dash.welcome": "Welcome back",
   "dash.thisMonth": "This month",
   "dash.pastPrograms": "Past programs",
   "dash.upcomingPrograms": "Upcoming programs",
-  "dash.noThisMonthTitle": "No program scheduled for this month yet",
-  "dash.noThisMonthBody": "Alişan will add your next program soon.",
   "dash.clientFallback": "Client",
   // ---- Staff "View as client" (read-only client dashboard) ----
   "view.banner": "Viewing as {name} · read only",
-  "view.profile": "Profile",
-  "view.scheduleTitle": "Appointments",
-  "view.scheduleBody": "{name}’s sessions as they see them. Booking and cancelling stay with the client.",
-  "view.upcoming": "Upcoming",
-  "dash.coachLine": "Coach: {name}",
-  "dash.coachingSince": "Coaching since {date}",
-  "dash.avatarLabel": "{name}'s initials",
   "dash.navigationLabel": "Client dashboard",
-  "dash.tab.overview": "Overview",
   "dash.tab.programme": "Program",
   "dash.tab.nutrition": "Nutrition",
   "dash.tab.progress": "Progress",
-  "dash.tab.schedule": "Schedule",
-  "dash.overviewEyebrow": "Your coaching",
-  "dash.metric.trainingDays": "Training days this month",
-  "dash.metric.exercises": "Exercises this month",
-  "dash.metric.meals": "Meals in your plan",
-  "dash.metric.measurements": "Progress entries",
-  "dash.openProgramme": "Open program",
-  "dash.appointmentEyebrow": "Next appointment",
   "dash.appointmentTitle": "Your next coaching session",
   "dash.noAppointmentTitle": "No appointment recorded yet",
   "dash.noAppointmentBody":
     "Sessions are arranged directly. If Alişan needs your availability, the request will appear in Schedule.",
-  "dash.coachNoteEyebrow": "Coach note",
-  "dash.coachNoteTitle": "A note for this month",
-  "dash.noCoachNoteTitle": "No coach note yet",
-  "dash.noCoachNoteBody": "Any program note from Alişan will appear here.",
-  "dash.checkInEyebrow": "Monthly review",
-  "dash.checkInTitle": "Monthly reflection",
-  "dash.checkInBody": "Share how this training month went. Submit once during the last seven days of the month.",
-  "dash.noCheckInBody": "Your monthly review opens during the last seven days of the month.",
-  "dash.programmeEyebrow": "Training program",
-  "dash.programmeTitle": "Program",
 
   // Buckets / lists
   "bucket.upcoming": "Upcoming",
   "bucket.past": "Past",
-  "list.pastTitle": "Past programs",
-  "list.upcomingTitle": "Upcoming programs",
-  "list.backToThisMonth": "Back to this month",
-  "list.emptyPast": "No past programs yet.",
-  "list.emptyUpcoming": "Nothing scheduled yet.",
 
   // Program detail (client)
   "prog.back": "Back to dashboard",
@@ -590,8 +549,6 @@ const en: Dict = {
   "admin.emptyUpcoming": "Nothing scheduled.",
   "admin.emptyPast": "No past programs.",
 
-  // New program menu + copy modal
-
   // Program editor
   "editor.backToClient": "Back to client",
   "editor.month": "Month",
@@ -698,17 +655,12 @@ const en: Dict = {
 
   // Staff nav — personal program view
   "nav.personalExercises": "Personal Exercises",
-  "nav.adminPanel": "Admin",
   "nav.templates": "Templates",
-
-  // Day templates
 
   // Monthly-review indicators + inline add-review
   "review.submitted": "Review submitted",
-  "review.add": "Add review",
 
   // Notification categories (bell panel)
-  "notif.cat.measurement": "Measurement request",
   "notif.cat.feedback": "Feedback request",
   "notif.cat.other": "Other",
 
@@ -722,39 +674,16 @@ const en: Dict = {
   "toast.exerciseAdded": "Exercise added",
   "toast.exerciseSaved": "Exercise saved",
   "toast.exerciseDeleted": "Exercise deleted",
-  "toast.profileSaved": "Profile updated",
   "toast.measurementAdded": "Measurement added",
   "toast.measurementDeleted": "Measurement deleted",
-  "toast.noteAdded": "Note added",
-  "toast.noteDeleted": "Note deleted",
 
   // Client Profile — header link + page chrome
-  "profile.link": "My Profile",
-  "profile.heading": "My Profile",
   "profile.clientDataHeading": "Client data",
   "profile.clientDataSubtitle": "A read-only view of what {name} sees.",
 
   // Profile — personal info
-  "profile.personalHeading": "Personal information",
-  "profile.fullName": "Full name",
   "profile.height": "Height (cm)",
   "profile.heightHint": "Used to calculate your BMI.",
-  "profile.heightUnset": "Not set",
-  "profile.timezone": "Time zone",
-  "profile.timezoneUnset": "Not set",
-  "profile.timezoneDetected": "Detected from this device: {timezone}",
-  "profile.timezoneHint": "Use an IANA time zone such as Europe/Istanbul.",
-  "profile.email": "Email / username",
-  "profile.emailReadonlyHint":
-    "This is your login. To change it, ask Alişan to update it for you.",
-  "profile.savePersonal": "Save changes",
-
-  // Profile — change password
-  "profile.passwordHeading": "Change password",
-  "profile.passwordSub": "Set a new password for your account.",
-  "profile.newPassword": "New password",
-  "profile.confirmPassword": "Confirm new password",
-  "profile.updatePassword": "Update password",
 
   // Profile — measurements
   "profile.measurementsHeading": "Measurements",
@@ -784,17 +713,6 @@ const en: Dict = {
   "profile.bmiNeedsHeightReadonly": "No height set, so BMI can't be shown.",
   "profile.chartEmpty": "Add a measurement with a weight to see your trend.",
   "profile.chartEmptyReadonly": "No weight data to chart yet.",
-
-  // Profile — complaints / notes
-  "profile.complaintsHeading": "Complaints & notes",
-  "profile.complaintsSub":
-    "Tell Alişan how you're feeling — any pain or issues.",
-  "profile.complaintPlaceholder":
-    "How are you feeling? Any pain or issues this week?",
-  "profile.addNote": "Add note",
-  "profile.noComplaints": "No notes yet.",
-  "profile.noComplaintsReadonly": "No notes from this client yet.",
-  "profile.confirmDeleteComplaint": "Delete this note?",
 
   // Admin — view client data
   "admin.viewData": "View as client",
@@ -841,13 +759,6 @@ const en: Dict = {
   "notif.minutesAgo": "{n}m ago",
   "notif.hoursAgo": "{n}h ago",
   "notif.daysAgo": "{n}d ago",
-
-  // System notifications (generated on load)
-  "notif.missingInfo.title": "Add your height",
-  "notif.missingInfo.body":
-    "Please add your height so we can track your BMI.",
-  "notif.review.title": "Your monthly review is ready",
-  "notif.review.body": "Tell Alişan how this month went before the month ends.",
 
   // Manual send (staff)
   "manage.sendNotification": "Send notification",
@@ -904,7 +815,6 @@ const en: Dict = {
   "err.heightRange": "Enter a valid height between 50 and 260 cm.",
   "err.measurementDate": "Pick a valid measurement date.",
   "err.numberRange": "Please enter valid numbers.",
-  "err.emptyNote": "Write something before saving.",
   "err.weightRequired": "Please enter a weight for this measurement.",
   "err.endDate": "Pick a valid membership end date.",
   "err.notAClient": "This account can't be deleted here.",
@@ -1053,8 +963,6 @@ const en: Dict = {
   "toast.nutritionDeleted": "Nutrition plan deleted",
 
   // Nutrition — client-facing
-  "nutriClient.card": "Nutrition",
-  "nutriClient.empty": "No nutrition plan yet",
   "nutriClient.emptyHint": "Alişan will add one if it's part of your plan.",
   "nutriClient.heading": "Nutrition",
   "nutriClient.emptyFull": "You don't have a nutrition plan yet.",
@@ -1078,15 +986,12 @@ const en: Dict = {
   "nutriClient.proteinShort": "P",
   "nutriClient.carbsShort": "C",
   "nutriClient.fatShort": "F",
-  "profile.accountEyebrow": "Account settings",
   "progress.eyebrow": "Progress",
   "progress.title": "Progress",
 
   // Mobile navigation (hamburger drawer)
   "nav.menu": "Menu",
   "nav.closeMenu": "Close menu",
-  "nav.home": "Home",
-  "nav.me": "Me",
 
   // PDF export (button + generated document)
   "export.pdf": "Save as PDF",
@@ -1174,240 +1079,6 @@ const en: Dict = {
   "share.error": "The link couldn't be changed. Please try again.",
   "share.turnedOn": "Private link on",
   "share.turnedOff": "Private link off. The link shows “no longer shared”.",
-
-  // Availability — nav + staff area
-  "nav.availability": "Availability",
-  "avail.staffHeading": "Availability",
-  "avail.staffSubtitle":
-    "Ask clients when they're free, then arrange the sessions yourself.",
-  "avail.week": "Week",
-  "avail.sendHeading": "Send a request",
-  "avail.sendSubtitle": "Pick a week and ask clients when they're free.",
-  "avail.sendAllActive": "Send to all active clients",
-  "avail.sendAllActiveCount": "Send to all {n} active clients",
-  "avail.sendSelected": "Send to selected",
-  "avail.sendSelectedCount": "Send to {n} selected",
-  "avail.selectClients": "Or pick individual clients",
-  "avail.selectClientsHint":
-    "Sending again for the same week is safe — clients already asked are skipped.",
-  "avail.noActiveClients": "No clients yet — add clients first.",
-  "avail.activeBadge": "Active",
-  "avail.inactiveBadge": "Inactive",
-  "avail.sending": "Sending…",
-  "avail.responsesHeading": "Responses",
-  "avail.responsesSubtitle": "What each client submitted for {range}.",
-  "avail.noRequests": "No requests sent for this week yet.",
-  "avail.responded": "Responded",
-  "avail.notResponded": "Not responded yet",
-  "avail.requestedOn": "Asked {date}",
-  "toast.availabilitySent": "Requests sent",
-
-  // Availability — client form
-  "avail.clientHeading": "Your availability",
-  "avail.clientSubtitle": "Let Alişan know when you're free for {range}.",
-  "avail.clientIntro": "Tick the days you're free and add a time range.",
-  "avail.available": "I'm available",
-  "avail.from": "From",
-  "avail.to": "To",
-  "avail.timePlaceholderFrom": "e.g. 18:00",
-  "avail.timePlaceholderTo": "e.g. 20:00",
-  "avail.dayNote": "Note",
-  "avail.dayNotePlaceholder": "e.g. after work, mornings only…",
-  "avail.submit": "Submit availability",
-  "avail.update": "Update availability",
-  "avail.submittedBadge": "Submitted",
-  "avail.submittedHint": "You can edit and resend anytime.",
-  "avail.emptyTitle": "No availability request right now",
-  "avail.emptyBody": "Alişan will ask when he needs to schedule sessions.",
-  "schedule.eyebrow": "Schedule",
-  "schedule.body": "Your sessions, booking options and appointment history.",
-  "schedule.nav": "Schedule",
-  "schedule.metaTitle": "Schedule",
-  "schedule.clientTitle": "Schedule",
-  "schedule.nextEyebrow": "Up next",
-  "schedule.nextAppointment": "Next appointment",
-  "schedule.noNextTitle": "No upcoming appointment",
-  "schedule.noNextBody": "Your next confirmed or pending session will appear here.",
-  "schedule.noAppointments": "No appointments yet",
-  "schedule.noAppointmentsBody": "Book or propose a time from your schedule.",
-  "schedule.viewSchedule": "View schedule",
-  "schedule.appointmentFallbackTitle": "Coaching session",
-  "schedule.duration": "{n} min",
-  "schedule.durationLabel": "Duration (minutes)",
-  "schedule.durationMinutes": "{n} min",
-  "schedule.status.pending": "Pending",
-  "schedule.status.confirmed": "Confirmed",
-  "schedule.status.cancelled": "Cancelled",
-  "schedule.status.completed": "Completed",
-  "schedule.joinMeeting": "Join meeting",
-  "schedule.meetingWindowHint":
-    "The secure meeting link appears 30 minutes before a confirmed session.",
-  "schedule.cancelAction": "Cancel appointment",
-  "schedule.cancelHeading": "Cancel this appointment?",
-  "schedule.cancelBody":
-    "It will remain in your history and your coach will be notified.",
-  "schedule.cancelReason": "Reason (optional)",
-  "schedule.cancelReasonLabel": "Cancellation reason",
-  "schedule.cancelReasonPlaceholder": "Add a short explanation if helpful…",
-  "schedule.confirmCancel": "Cancel appointment",
-  "schedule.cancelling": "Cancelling…",
-  "schedule.cancelledToast": "Appointment cancelled",
-  "schedule.timezonePromptTitle": "Confirm your time zone",
-  "schedule.timezonePromptBody":
-    "Times are currently shown in {zone}. Save your time zone in your profile before proposing a time.",
-  "schedule.setTimezone": "Set time zone",
-  "schedule.viewerZone": "Shown in {zone}",
-  "schedule.pendingProposalsTitle": "Proposal awaiting review",
-  "schedule.pendingProposalsBody":
-    "Alişan will accept one of these times or let you know if another time is needed.",
-  "schedule.calendarTitle": "Appointment calendar",
-  "schedule.previousMonth": "Previous month",
-  "schedule.nextMonth": "Next month",
-  "schedule.calendarDaySlots": "{date}: {n} open times",
-  "schedule.slotModeBody": "Choose an open time published by Alişan.",
-  "schedule.proposalModeBody": "Choose a day, then propose one or more suitable times.",
-  "schedule.availableTimes": "Available times for {date}",
-  "schedule.noSlotsTitle": "No open times on this day",
-  "schedule.noSlotsBody": "Choose another highlighted day or check again later.",
-  "schedule.noSlotsPublishedTitle": "No times published yet",
-  "schedule.noSlotsPublishedBody":
-    "Alişan has not published an open time for this month. Check another month or come back later.",
-  "schedule.bookSlot": "Book",
-  "schedule.booking": "Booking…",
-  "schedule.slotBookedToast": "Time requested — awaiting confirmation",
-  "schedule.proposalDate": "Option {n}: date",
-  "schedule.proposalTime": "Time",
-  "schedule.addProposal": "Add another time",
-  "schedule.removeProposal": "Remove proposed time",
-  "schedule.proposalNote": "Note (optional)",
-  "schedule.proposalNotePlaceholder": "Anything Alişan should consider…",
-  "schedule.sendProposals": "Send proposed times",
-  "schedule.proposalsSending": "Sending…",
-  "schedule.proposalsSentToast": "{n} proposed times sent",
-  "schedule.laterAppointments": "Later appointments",
-  "schedule.historyTitle": "Appointment history",
-  "schedule.noHistoryTitle": "No past appointments",
-  "schedule.noHistoryBody": "Completed and cancelled sessions will stay here.",
-
-  // Scheduling — coach panel
-  "schedule.adminEyebrow": "Scheduling",
-  "schedule.adminTitle": "Appointments and availability",
-  "schedule.adminBody":
-    "Publish, review and manage sessions. Coach-facing times use {timezone}.",
-  "schedule.previousWeek": "Previous week",
-  "schedule.nextWeek": "Next week",
-  "schedule.settingsTitle": "Booking settings",
-  "schedule.settingsBody":
-    "Choose the active client flow without changing existing appointments.",
-  "schedule.mode": "Booking mode",
-  "schedule.mode.coachSlots": "Coach publishes times",
-  "schedule.mode.clientProposal": "Clients propose times",
-  "schedule.defaultDuration": "Default duration (minutes)",
-  "schedule.coachTimezone": "Coach time zone",
-  "schedule.saveSettings": "Save settings",
-  "schedule.weekTitle": "Week view",
-  "schedule.weekBody": "Slots and appointments in {timezone}.",
-  "schedule.dayEmpty": "Nothing scheduled",
-  "schedule.slotStatus.open": "Open",
-  "schedule.slotStatus.booked": "Booked",
-  "schedule.slotStatus.closed": "Closed",
-  "schedule.closeSlot": "Close time",
-  "schedule.reopenSlot": "Reopen time",
-  "schedule.publishTitle": "Publish availability",
-  "schedule.publishBody":
-    "Add one or more local times in {timezone}; repeats every seven days keep the same wall-clock time across DST.",
-  "schedule.publishInactiveMode":
-    "Published times are preserved, but clients cannot book them while proposal mode is active.",
-  "schedule.firstDate": "First date",
-  "schedule.repeatWeeks": "Repeat for weeks",
-  "schedule.slotNumber": "Time {n}",
-  "schedule.time": "Time",
-  "schedule.slotNote": "Public note (optional)",
-  "schedule.slotNotePlaceholder": "e.g. online session",
-  "schedule.removeSlot": "Remove time",
-  "schedule.addAnotherTime": "Add another time",
-  "schedule.publish": "Publish times",
-  "schedule.publishing": "Publishing…",
-  "schedule.directTitle": "Create an appointment directly",
-  "schedule.directBody": "Enter the appointment in {timezone}; the client sees it locally.",
-  "schedule.client": "Client",
-  "schedule.date": "Date",
-  "schedule.agenda": "Agenda",
-  "schedule.meetingUrl": "Meeting URL",
-  "schedule.coachNote": "Private coach note",
-  "schedule.createAppointment": "Create confirmed appointment",
-  "schedule.noClients": "Add a client before creating an appointment.",
-  "schedule.unnamedClient": "Unnamed client",
-  "schedule.clientLocalTime": "Client: {time}",
-  "schedule.pendingTitle": "Pending queue",
-  "schedule.pendingBody":
-    "Bookings and proposals remain here regardless of the active mode.",
-  "schedule.pendingEmpty": "Nothing needs a decision.",
-  "schedule.pendingBookings": "Bookings ({n})",
-  "schedule.pendingProposals": "Proposals ({n})",
-  "schedule.noPendingBookings": "No pending bookings.",
-  "schedule.noPendingProposals": "No pending proposals.",
-  "schedule.confirm": "Confirm",
-  "schedule.decline": "Decline",
-  "schedule.accept": "Accept",
-  "schedule.declineReason": "Decline note (optional)",
-  "schedule.declineReasonPlaceholder": "Optional reason for declining…",
-  "schedule.saveDetails": "Save appointment details",
-  "schedule.cancelAppointment": "Cancel appointment",
-  "schedule.toast.settingsSaved": "Scheduling settings saved",
-  "schedule.toast.slotsPublished": "{n} times published",
-  "schedule.toast.slotClosed": "Time closed",
-  "schedule.toast.slotOpened": "Time reopened",
-  "schedule.toast.appointmentCreated": "Appointment created",
-  "schedule.toast.detailsSaved": "Appointment details saved",
-  "schedule.toast.cancelled": "Appointment cancelled",
-  "schedule.toast.confirmed": "Appointment confirmed",
-  "schedule.toast.declined": "Booking declined and time reopened",
-  "schedule.toast.proposalAccepted": "Proposal accepted",
-  "schedule.toast.proposalDeclined": "Proposal declined",
-  "schedule.err.settingsInvalid": "Check the mode, duration and IANA time zone.",
-  "schedule.err.slotInvalid": "Check the date, times, duration and repeat count.",
-  "schedule.err.appointmentInvalid": "Check the client, date, time and duration.",
-  "schedule.err.clientInvalid": "Choose a valid client.",
-  "schedule.err.meetingUrl": "Meeting links must be complete https URLs.",
-  "schedule.err.pastTime": "Choose a future time.",
-  "schedule.err.dstGap": "That local time does not exist because of a daylight-saving change.",
-  "schedule.err.dstAmbiguous":
-    "That local time occurs twice because of a daylight-saving change. Choose another time.",
-  "schedule.err.slotTaken": "That time was just taken. Please choose another.",
-  "schedule.err.proposalDecided": "That proposal has already been decided.",
-  "schedule.err.saveFailed": "The scheduling change could not be saved. Please try again.",
-  "err.scheduleInvalid": "Check the scheduling details and try again.",
-  "err.scheduleWrongMode": "The booking mode changed. Refresh and try again.",
-  "err.scheduleSlotTaken": "That time was just taken. Please choose another.",
-  "err.scheduleSave": "Your scheduling request could not be saved.",
-  "err.scheduleTimezoneRequired": "Save your time zone in your profile first.",
-  "err.scheduleInvalidTime": "Choose a valid date and time.",
-  "err.scheduleAmbiguousTime":
-    "That local time occurs twice because of a daylight-saving change. Choose another.",
-  "err.scheduleNonexistentTime":
-    "That local time does not exist because of a daylight-saving change.",
-  "err.schedulePastTime": "Choose a future time.",
-  "err.scheduleDuplicateTime": "Each proposed time must be different.",
-  "err.scheduleCancel": "The appointment could not be cancelled.",
-  "err.timezoneInvalid": "Enter a valid IANA time zone.",
-  "toast.availabilitySaved": "Availability saved",
-
-  // Availability — client dashboard entry point
-  "avail.card": "Availability",
-  "avail.cardPending": "Alişan asked when you're free",
-
-  // Availability — notification (staff-sent) + bell category
-  "notif.cat.availability": "Availability request",
-  "notif.cat.appointment_reminder": "Appointment reminder",
-  "notif.cat.appointment_cancelled": "Appointment update",
-  "notif.availability.title": "When are you free?",
-  "notif.availability.body": "Alişan wants your availability for {range}.",
-
-  // Availability — errors
-  "err.availWeek": "Pick a valid week.",
-  "err.availNoClients": "Select at least one client.",
-  "err.availNoRequest": "There's no availability request for this week.",
   // The workout deck
   "deck.start": "Start",
   "deck.watch.start": "Start the stopwatch",
@@ -1478,6 +1149,51 @@ const en: Dict = {
   "days.lastDone": "Last done {when}",
   "days.lastDoneTime": "Last done {when}, {time}",
   "days.yesterday": "yesterday",
+  // The client's home: the chat with Alişan, and the menu behind the initials
+  "home.today": "Today",
+  "home.whichDay": "Which day today?",
+  "home.carryOn": "Carry on with {day}?",
+  "home.doneToday": "{day} done. Anything else today?",
+  "home.thisIs": "This is your {month} program.",
+  "home.notReady": "Your {month} program isn't ready yet. Keep going with {old}.",
+  "home.nextReady": "{month} is ready too.",
+  "home.openMonth": "Open {month}",
+  "home.reviewDue": "{month} is almost over. How did it go?",
+  "home.reviewWrite": "Write my review",
+  "home.reviewSent": "Thanks for your {month} review.",
+  "home.reviewSee": "See my review",
+  "home.empty": "Your first program isn't here yet. It will appear in this chat as soon as it's ready.",
+  "home.emptyName": "Hi {name}. Your first program isn't here yet. It will appear in this chat as soon as it's ready.",
+  "home.emptyStaff": "You have no program of your own yet.",
+  "home.writeOwn": "Write my program",
+  "home.chooseDay": "Choose a day",
+  "home.earlier": "Earlier programs",
+  "home.backTo": "Back to {month}",
+  "home.whatsapp": "Message Alişan on WhatsApp",
+  "home.chat": "Chat with Alişan",
+  "home.openProgress": "Open Progress",
+  "account.open": "Your account",
+  "account.since": "With Alişan since {month}",
+  "account.language": "Language",
+  "account.appearance": "Appearance",
+  "account.light": "Light",
+  "account.dark": "Dark",
+  "account.system": "System",
+  "account.password": "Change password",
+  "account.passwordHint": "At least 8 characters.",
+  "account.newPassword": "New password",
+  "account.savePassword": "Save password",
+  "account.passwordSaved": "Your password is changed.",
+  "account.admin": "Staff area",
+  "account.back": "Back",
+  "toast.heightSaved": "Height saved.",
+  "admin.clientNotes": "Older notes from the client",
+  "account.show": "Show",
+  "account.hide": "Hide",
+  "account.failed": "That didn't work. Please try again.",
+  "week.none": "Nothing yet this week",
+  "week.one": "1 workout this week",
+  "week.many": "{n} workouts this week",
   "week.first": "First workout this week",
   "week.nth": "Workout {n} this week",
   "time.min": "{n} min",
@@ -1486,7 +1202,6 @@ const en: Dict = {
 };
 
 const tr: Dict = {
-  // ---- Rich text (formatting toolbar, text view, pasted text) ----
   // [i18n:rich-text:tr]
   "rt.toolbar": "Metin biçimlendirme",
   "rt.bold": "Kalın",
@@ -1500,7 +1215,6 @@ const tr: Dict = {
   "rt.formattedViewHint": "Biçimli düzenleyiciye dön",
   "rt.textViewHelp": "**kalın**   *italik*   ~~üstü çizili~~   - madde",
   "rt.textViewAria": "{label} (metin görünümü)",
-  // ---- Programme editor (day rail, exercise rows, prescription, video) ----
   // [i18n:editor-v2:tr]
   "ed.error.stillSaving": "Hâlâ kaydediliyor. Birazdan tekrar deneyin.",
   "ed.error.unnamedExercise": "{day}. gündeki {n}. egzersizin bir adı olmalı. Kütüphaneden seçin, bir ad yazın ya da satırı silin.",
@@ -1610,7 +1324,6 @@ const tr: Dict = {
   "ed.chip.secHold": "sn bekleme",
   "ed.chip.toFailure": "tükenene kadar",
   "ed.chip.amrap": "AMRAP",
-  // ---- Saved days (save / insert dialogs, saved days tab, recently deleted) ----
   // [i18n:saved-days:tr]
   "ed.dose.reps": "tekrar",
   "ed.dose.sec": "sn",
@@ -1799,13 +1512,10 @@ const tr: Dict = {
   "lib.sync.exists": "Kütüphanenizde zaten “{name}” var. Bu satırı bağlamak için listeden seçin.",
   "lib.sync.addUndone": "“{name}” kütüphaneden kaldırıldı",
   "lib.sync.gone": "Bu egzersiz artık kütüphanede değil.",
-  // ---- PDF export (cover, exercise blocks) ----
   // [i18n:pdf-v2:tr]
   "pdf.forClient": "{name} için",
-  // ---- Profile delete errors ----
   // [i18n:profile-fix:tr]
   "err.measurementDelete": "Bu ölçüm silinemedi. Lütfen sayfayı yenileyip tekrar deneyin.",
-  "err.noteDelete": "Bu not silinemedi. Lütfen sayfayı yenileyip tekrar deneyin.",
   "studio.createdBefore": "",
   "studio.builtBefore": "",
   "studio.after": " tarafından geliştirildi",
@@ -1890,59 +1600,24 @@ const tr: Dict = {
     "Hesaplar uzmanınız tarafından oluşturulur. Erişim için Alişan ile iletişime geçin.",
 
   // Client dashboard
-  "dash.welcomeName": "Tekrar hoş geldiniz, {name}",
-  "dash.welcome": "Tekrar hoş geldiniz",
   "dash.thisMonth": "Bu ay",
   "dash.pastPrograms": "Geçmiş programlar",
   "dash.upcomingPrograms": "Yaklaşan programlar",
-  "dash.noThisMonthTitle": "Bu ay için henüz bir program yok",
-  "dash.noThisMonthBody": "Alişan yakında bir sonraki programınızı ekleyecek.",
   "dash.clientFallback": "Danışan",
   // ---- Personel "Danışan gözüyle gör" (salt okunur danışan paneli) ----
   "view.banner": "{name} olarak görüntüleniyor · salt okunur",
-  "view.profile": "Profil",
-  "view.scheduleTitle": "Randevular",
-  "view.scheduleBody": "{name} adlı danışanın gördüğü haliyle seanslar. Randevu alma ve iptal etme danışana bırakılır.",
-  "view.upcoming": "Yaklaşan",
-  "dash.coachLine": "Koç: {name}",
-  "dash.coachingSince": "{date} tarihinden beri koçluk alıyor",
-  "dash.avatarLabel": "{name} için baş harfler",
   "dash.navigationLabel": "Danışan paneli",
-  "dash.tab.overview": "Genel Bakış",
   "dash.tab.programme": "Program",
   "dash.tab.nutrition": "Beslenme",
   "dash.tab.progress": "İlerleme",
-  "dash.tab.schedule": "Takvim",
-  "dash.overviewEyebrow": "Koçluk planınız",
-  "dash.metric.trainingDays": "Bu ayki antrenman günleri",
-  "dash.metric.exercises": "Bu ayki egzersizler",
-  "dash.metric.meals": "Planınızdaki öğünler",
-  "dash.metric.measurements": "İlerleme kayıtları",
-  "dash.openProgramme": "Programı aç",
-  "dash.appointmentEyebrow": "Sıradaki randevu",
   "dash.appointmentTitle": "Sıradaki koçluk seansınız",
   "dash.noAppointmentTitle": "Henüz kayıtlı bir randevu yok",
   "dash.noAppointmentBody":
     "Seanslar doğrudan planlanır. Alişan uygunluğunuzu istediğinde talep Takvim bölümünde görünür.",
-  "dash.coachNoteEyebrow": "Koç notu",
-  "dash.coachNoteTitle": "Bu ay için not",
-  "dash.noCoachNoteTitle": "Henüz koç notu yok",
-  "dash.noCoachNoteBody": "Alişan'ın programa eklediği not burada görünür.",
-  "dash.checkInEyebrow": "Aylık değerlendirme",
-  "dash.checkInTitle": "Ayı değerlendirin",
-  "dash.checkInBody": "Bu antrenman ayının nasıl geçtiğini paylaşın. Ayın son yedi gününde bir kez gönderin.",
-  "dash.noCheckInBody": "Aylık değerlendirmeniz ayın son yedi gününde açılır.",
-  "dash.programmeEyebrow": "Antrenman programı",
-  "dash.programmeTitle": "Program",
 
   // Buckets / lists
   "bucket.upcoming": "Yaklaşan",
   "bucket.past": "Geçmiş",
-  "list.pastTitle": "Geçmiş programlar",
-  "list.upcomingTitle": "Yaklaşan programlar",
-  "list.backToThisMonth": "Bu aya dön",
-  "list.emptyPast": "Henüz geçmiş program yok.",
-  "list.emptyUpcoming": "Henüz planlanmış bir şey yok.",
 
   // Program detail (client)
   "prog.back": "Panoya dön",
@@ -2053,8 +1728,6 @@ const tr: Dict = {
   "admin.emptyUpcoming": "Planlanmış bir şey yok.",
   "admin.emptyPast": "Geçmiş program yok.",
 
-  // New program menu + copy modal
-
   // Program editor
   "editor.backToClient": "Danışana dön",
   "editor.month": "Ay",
@@ -2162,17 +1835,12 @@ const tr: Dict = {
 
   // Staff nav — personal program view
   "nav.personalExercises": "Kendi Programım",
-  "nav.adminPanel": "Yönetim",
   "nav.templates": "Taslaklar",
-
-  // Day templates
 
   // Monthly-review indicators + inline add-review
   "review.submitted": "Değerlendirme gönderildi",
-  "review.add": "Değerlendirme ekle",
 
   // Notification categories (bell panel)
-  "notif.cat.measurement": "Ölçüm talebi",
   "notif.cat.feedback": "Değerlendirme talebi",
   "notif.cat.other": "Diğer",
 
@@ -2186,39 +1854,16 @@ const tr: Dict = {
   "toast.exerciseAdded": "Egzersiz eklendi",
   "toast.exerciseSaved": "Egzersiz kaydedildi",
   "toast.exerciseDeleted": "Egzersiz silindi",
-  "toast.profileSaved": "Profil güncellendi",
   "toast.measurementAdded": "Ölçüm eklendi",
   "toast.measurementDeleted": "Ölçüm silindi",
-  "toast.noteAdded": "Not eklendi",
-  "toast.noteDeleted": "Not silindi",
 
   // Client Profile — header link + page chrome
-  "profile.link": "Profilim",
-  "profile.heading": "Profilim",
   "profile.clientDataHeading": "Danışan verileri",
   "profile.clientDataSubtitle": "{name} adlı danışanın gördüğü salt-okunur görünüm.",
 
   // Profile — personal info
-  "profile.personalHeading": "Kişisel bilgiler",
-  "profile.fullName": "Ad soyad",
   "profile.height": "Boy (cm)",
   "profile.heightHint": "Vücut kitle indeksinizi (VKİ) hesaplamak için kullanılır.",
-  "profile.heightUnset": "Belirtilmemiş",
-  "profile.timezone": "Saat dilimi",
-  "profile.timezoneUnset": "Belirtilmemiş",
-  "profile.timezoneDetected": "Bu cihazdan algılandı: {timezone}",
-  "profile.timezoneHint": "Europe/Istanbul gibi bir IANA saat dilimi kullanın.",
-  "profile.email": "E-posta / kullanıcı adı",
-  "profile.emailReadonlyHint":
-    "Bu, giriş bilginizdir. Değiştirmek için Alişan'dan güncellemesini isteyin.",
-  "profile.savePersonal": "Değişiklikleri kaydet",
-
-  // Profile — change password
-  "profile.passwordHeading": "Şifre değiştir",
-  "profile.passwordSub": "Hesabınız için yeni bir şifre belirleyin.",
-  "profile.newPassword": "Yeni şifre",
-  "profile.confirmPassword": "Yeni şifreyi onayla",
-  "profile.updatePassword": "Şifreyi güncelle",
 
   // Profile — measurements
   "profile.measurementsHeading": "Ölçümler",
@@ -2248,17 +1893,6 @@ const tr: Dict = {
   "profile.bmiNeedsHeightReadonly": "Boy belirtilmediği için VKİ gösterilemiyor.",
   "profile.chartEmpty": "Eğiliminizi görmek için kilo içeren bir ölçüm ekleyin.",
   "profile.chartEmptyReadonly": "Henüz grafik için kilo verisi yok.",
-
-  // Profile — complaints / notes
-  "profile.complaintsHeading": "Şikayetler ve notlar",
-  "profile.complaintsSub":
-    "Alişan'a nasıl hissettiğinizi anlatın — ağrı ya da herhangi bir sorun.",
-  "profile.complaintPlaceholder":
-    "Nasıl hissediyorsunuz? Bu hafta ağrı ya da bir sorun var mı?",
-  "profile.addNote": "Not ekle",
-  "profile.noComplaints": "Henüz not yok.",
-  "profile.noComplaintsReadonly": "Bu danışandan henüz not yok.",
-  "profile.confirmDeleteComplaint": "Bu not silinsin mi?",
 
   // Admin — view client data
   "admin.viewData": "Danışan gözüyle gör",
@@ -2305,13 +1939,6 @@ const tr: Dict = {
   "notif.minutesAgo": "{n} dk önce",
   "notif.hoursAgo": "{n} sa önce",
   "notif.daysAgo": "{n} gün önce",
-
-  // System notifications (generated on load)
-  "notif.missingInfo.title": "Boyunuzu ekleyin",
-  "notif.missingInfo.body":
-    "Vücut kitle indeksinizi (VKİ) takip edebilmemiz için lütfen boyunuzu ekleyin.",
-  "notif.review.title": "Aylık değerlendirmeniz hazır",
-  "notif.review.body": "Ay bitmeden bu ayın nasıl geçtiğini Alişan’a anlatın.",
 
   // Manual send (staff)
   "manage.sendNotification": "Bildirim gönder",
@@ -2368,7 +1995,6 @@ const tr: Dict = {
   "err.heightRange": "50 ile 260 cm arasında geçerli bir boy girin.",
   "err.measurementDate": "Geçerli bir ölçüm tarihi seçin.",
   "err.numberRange": "Lütfen geçerli sayılar girin.",
-  "err.emptyNote": "Kaydetmeden önce bir şeyler yazın.",
   "err.weightRequired": "Bu ölçüm için lütfen bir kilo girin.",
   "err.endDate": "Geçerli bir üyelik bitiş tarihi seçin.",
   "err.notAClient": "Bu hesap buradan silinemez.",
@@ -2518,8 +2144,6 @@ const tr: Dict = {
   "toast.nutritionDeleted": "Beslenme planı silindi",
 
   // Nutrition — client-facing
-  "nutriClient.card": "Beslenme",
-  "nutriClient.empty": "Henüz beslenme planı yok",
   "nutriClient.emptyHint": "Planınızın parçasıysa Alişan bir tane ekleyecek.",
   "nutriClient.heading": "Beslenme",
   "nutriClient.emptyFull": "Henüz bir beslenme planınız yok.",
@@ -2543,15 +2167,12 @@ const tr: Dict = {
   "nutriClient.proteinShort": "P",
   "nutriClient.carbsShort": "K",
   "nutriClient.fatShort": "Y",
-  "profile.accountEyebrow": "Hesap ayarları",
   "progress.eyebrow": "İlerleme",
   "progress.title": "İlerleme",
 
   // Mobile navigation (hamburger drawer)
   "nav.menu": "Menü",
   "nav.closeMenu": "Menüyü kapat",
-  "nav.home": "Ana sayfa",
-  "nav.me": "Kendim",
 
   // PDF export (button + generated document)
   "export.pdf": "PDF olarak kaydet",
@@ -2634,241 +2255,6 @@ const tr: Dict = {
   "share.error": "Link değiştirilemedi. Lütfen tekrar deneyin.",
   "share.turnedOn": "Özel link açık",
   "share.turnedOff": "Özel link kapalı. Link “artık paylaşılmıyor” gösterir.",
-
-  // Availability — nav + staff area
-  "nav.availability": "Uygunluk",
-  "avail.staffHeading": "Uygunluk",
-  "avail.staffSubtitle":
-    "Danışanlara ne zaman müsait olduklarını sorun, seansları kendiniz ayarlayın.",
-  "avail.week": "Hafta",
-  "avail.sendHeading": "Uygunluk talebi gönder",
-  "avail.sendSubtitle":
-    "Bir hafta seçin ve danışanlara ne zaman müsait olduklarını sorun.",
-  "avail.sendAllActive": "Tüm aktif danışanlara gönder",
-  "avail.sendAllActiveCount": "Tüm aktif danışanlara gönder ({n})",
-  "avail.sendSelected": "Seçilenlere gönder",
-  "avail.sendSelectedCount": "{n} seçili danışana gönder",
-  "avail.selectClients": "Ya da danışanları tek tek seçin",
-  "avail.selectClientsHint":
-    "Aynı hafta için tekrar göndermek güvenlidir — zaten sorulan danışanlar atlanır.",
-  "avail.noActiveClients": "Henüz danışan yok — önce danışan ekleyin.",
-  "avail.activeBadge": "Aktif",
-  "avail.inactiveBadge": "Pasif",
-  "avail.sending": "Gönderiliyor…",
-  "avail.responsesHeading": "Yanıtlar",
-  "avail.responsesSubtitle": "{range} için her danışanın gönderdikleri.",
-  "avail.noRequests": "Bu hafta için henüz talep gönderilmedi.",
-  "avail.responded": "Yanıtladı",
-  "avail.notResponded": "Henüz yanıtlamadı",
-  "avail.requestedOn": "{date} tarihinde soruldu",
-  "toast.availabilitySent": "Talepler gönderildi",
-
-  // Availability — client form
-  "avail.clientHeading": "Uygunluğunuz",
-  "avail.clientSubtitle":
-    "Alişan'a {range} için ne zaman müsait olduğunuzu bildirin.",
-  "avail.clientIntro": "Müsait olduğunuz günleri işaretleyip bir saat aralığı ekleyin.",
-  "avail.available": "Müsaitim",
-  "avail.from": "Başlangıç",
-  "avail.to": "Bitiş",
-  "avail.timePlaceholderFrom": "örn. 18:00",
-  "avail.timePlaceholderTo": "örn. 20:00",
-  "avail.dayNote": "Not",
-  "avail.dayNotePlaceholder": "örn. iş sonrası, sadece sabahları…",
-  "avail.submit": "Uygunluğu gönder",
-  "avail.update": "Uygunluğu güncelle",
-  "avail.submittedBadge": "Gönderildi",
-  "avail.submittedHint": "İstediğiniz zaman düzenleyip tekrar gönderebilirsiniz.",
-  "avail.emptyTitle": "Şu anda uygunluk talebi yok",
-  "avail.emptyBody": "Alişan seans planlaması gerektiğinde soracaktır.",
-  "schedule.eyebrow": "Takvim",
-  "schedule.body": "Seanslarınız, randevu seçenekleriniz ve geçmişiniz.",
-  "schedule.nav": "Takvim",
-  "schedule.metaTitle": "Takvim",
-  "schedule.clientTitle": "Takvim",
-  "schedule.nextEyebrow": "Sıradaki",
-  "schedule.nextAppointment": "Sıradaki randevu",
-  "schedule.noNextTitle": "Yaklaşan randevu yok",
-  "schedule.noNextBody": "Onaylanan veya bekleyen bir sonraki seansınız burada görünür.",
-  "schedule.noAppointments": "Henüz randevu yok",
-  "schedule.noAppointmentsBody": "Takvimden bir saat seçin veya saat önerin.",
-  "schedule.viewSchedule": "Takvimi gör",
-  "schedule.appointmentFallbackTitle": "Koçluk seansı",
-  "schedule.duration": "{n} dk",
-  "schedule.durationLabel": "Süre (dakika)",
-  "schedule.durationMinutes": "{n} dk",
-  "schedule.status.pending": "Onay bekliyor",
-  "schedule.status.confirmed": "Onaylandı",
-  "schedule.status.cancelled": "İptal edildi",
-  "schedule.status.completed": "Tamamlandı",
-  "schedule.joinMeeting": "Görüşmeye katıl",
-  "schedule.meetingWindowHint":
-    "Güvenli görüşme bağlantısı, onaylanmış seanstan 30 dakika önce görünür.",
-  "schedule.cancelAction": "Randevuyu iptal et",
-  "schedule.cancelHeading": "Bu randevu iptal edilsin mi?",
-  "schedule.cancelBody": "Randevu geçmişinizde kalır ve koçunuza bildirim gönderilir.",
-  "schedule.cancelReason": "Sebep (isteğe bağlı)",
-  "schedule.cancelReasonLabel": "İptal sebebi",
-  "schedule.cancelReasonPlaceholder": "Yararlı olacaksa kısa bir açıklama ekleyin…",
-  "schedule.confirmCancel": "Randevuyu iptal et",
-  "schedule.cancelling": "İptal ediliyor…",
-  "schedule.cancelledToast": "Randevu iptal edildi",
-  "schedule.timezonePromptTitle": "Saat diliminizi doğrulayın",
-  "schedule.timezonePromptBody":
-    "Saatler şu anda {zone} diliminde gösteriliyor. Saat önermeden önce profilinize saat diliminizi kaydedin.",
-  "schedule.setTimezone": "Saat dilimini ayarla",
-  "schedule.viewerZone": "{zone} diliminde gösteriliyor",
-  "schedule.pendingProposalsTitle": "Değerlendirme bekleyen öneri",
-  "schedule.pendingProposalsBody":
-    "Alişan bu saatlerden birini kabul edecek veya başka bir saat gerekirse size bildirecek.",
-  "schedule.calendarTitle": "Randevu takvimi",
-  "schedule.previousMonth": "Önceki ay",
-  "schedule.nextMonth": "Sonraki ay",
-  "schedule.calendarDaySlots": "{date}: {n} açık saat",
-  "schedule.slotModeBody": "Alişan'ın yayımladığı açık saatlerden birini seçin.",
-  "schedule.proposalModeBody": "Bir gün seçip size uygun bir veya daha fazla saat önerin.",
-  "schedule.availableTimes": "{date} için uygun saatler",
-  "schedule.noSlotsTitle": "Bu günde açık saat yok",
-  "schedule.noSlotsBody": "Vurgulanan başka bir günü seçin veya daha sonra tekrar bakın.",
-  "schedule.noSlotsPublishedTitle": "Henüz uygun saat yayımlanmadı",
-  "schedule.noSlotsPublishedBody":
-    "Alişan bu ay için henüz açık bir saat yayımlamadı. Başka bir aya bakın veya daha sonra tekrar kontrol edin.",
-  "schedule.bookSlot": "Seç",
-  "schedule.booking": "Seçiliyor…",
-  "schedule.slotBookedToast": "Saat talep edildi — onay bekleniyor",
-  "schedule.proposalDate": "{n}. seçenek: tarih",
-  "schedule.proposalTime": "Saat",
-  "schedule.addProposal": "Başka bir saat ekle",
-  "schedule.removeProposal": "Önerilen saati kaldır",
-  "schedule.proposalNote": "Not (isteğe bağlı)",
-  "schedule.proposalNotePlaceholder": "Alişan'ın dikkate alması gereken bir şey varsa…",
-  "schedule.sendProposals": "Saat önerilerini gönder",
-  "schedule.proposalsSending": "Gönderiliyor…",
-  "schedule.proposalsSentToast": "{n} saat önerisi gönderildi",
-  "schedule.laterAppointments": "Sonraki randevular",
-  "schedule.historyTitle": "Randevu geçmişi",
-  "schedule.noHistoryTitle": "Geçmiş randevu yok",
-  "schedule.noHistoryBody": "Tamamlanan ve iptal edilen seanslar burada kalır.",
-
-  // Scheduling — coach panel
-  "schedule.adminEyebrow": "Randevu planlama",
-  "schedule.adminTitle": "Randevular ve uygunluk",
-  "schedule.adminBody":
-    "Seansları yayımlayın, değerlendirin ve yönetin. Koç saatleri {timezone} dilimindedir.",
-  "schedule.previousWeek": "Önceki hafta",
-  "schedule.nextWeek": "Sonraki hafta",
-  "schedule.settingsTitle": "Randevu ayarları",
-  "schedule.settingsBody":
-    "Mevcut randevuları değiştirmeden danışanların kullanacağı akışı seçin.",
-  "schedule.mode": "Randevu yöntemi",
-  "schedule.mode.coachSlots": "Koç uygun saatleri yayımlar",
-  "schedule.mode.clientProposal": "Danışanlar saat önerir",
-  "schedule.defaultDuration": "Varsayılan süre (dakika)",
-  "schedule.coachTimezone": "Koçun saat dilimi",
-  "schedule.saveSettings": "Ayarları kaydet",
-  "schedule.weekTitle": "Hafta görünümü",
-  "schedule.weekBody": "{timezone} dilimindeki saatler ve randevular.",
-  "schedule.dayEmpty": "Planlanmış bir şey yok",
-  "schedule.slotStatus.open": "Açık",
-  "schedule.slotStatus.booked": "Rezerve edildi",
-  "schedule.slotStatus.closed": "Kapalı",
-  "schedule.closeSlot": "Saati kapat",
-  "schedule.reopenSlot": "Saati yeniden aç",
-  "schedule.publishTitle": "Uygun saat yayımla",
-  "schedule.publishBody":
-    "{timezone} diliminde bir veya daha fazla saat ekleyin; yedi günde bir tekrarlar yaz saati değişiminde aynı yerel saati korur.",
-  "schedule.publishInactiveMode":
-    "Yayımlanmış saatler korunur ancak saat önerme yöntemi açıkken danışanlar bunları seçemez.",
-  "schedule.firstDate": "İlk tarih",
-  "schedule.repeatWeeks": "Tekrarlanacak hafta",
-  "schedule.slotNumber": "{n}. saat",
-  "schedule.time": "Saat",
-  "schedule.slotNote": "Danışana görünen not (isteğe bağlı)",
-  "schedule.slotNotePlaceholder": "örn. çevrim içi seans",
-  "schedule.removeSlot": "Saati kaldır",
-  "schedule.addAnotherTime": "Başka bir saat ekle",
-  "schedule.publish": "Saatleri yayımla",
-  "schedule.publishing": "Yayımlanıyor…",
-  "schedule.directTitle": "Doğrudan randevu oluştur",
-  "schedule.directBody":
-    "Randevuyu {timezone} diliminde girin; danışan kendi yerel saatinde görür.",
-  "schedule.client": "Danışan",
-  "schedule.date": "Tarih",
-  "schedule.agenda": "Gündem",
-  "schedule.meetingUrl": "Görüşme bağlantısı",
-  "schedule.coachNote": "Özel koç notu",
-  "schedule.createAppointment": "Onaylanmış randevu oluştur",
-  "schedule.noClients": "Randevu oluşturmadan önce bir danışan ekleyin.",
-  "schedule.unnamedClient": "İsimsiz danışan",
-  "schedule.clientLocalTime": "Danışan: {time}",
-  "schedule.pendingTitle": "Bekleyenler",
-  "schedule.pendingBody":
-    "Randevu talepleri ve saat önerileri, etkin yöntemden bağımsız olarak burada kalır.",
-  "schedule.pendingEmpty": "Karar bekleyen bir şey yok.",
-  "schedule.pendingBookings": "Randevu talepleri ({n})",
-  "schedule.pendingProposals": "Saat önerileri ({n})",
-  "schedule.noPendingBookings": "Bekleyen randevu talebi yok.",
-  "schedule.noPendingProposals": "Bekleyen saat önerisi yok.",
-  "schedule.confirm": "Onayla",
-  "schedule.decline": "Reddet",
-  "schedule.accept": "Kabul et",
-  "schedule.declineReason": "Ret notu (isteğe bağlı)",
-  "schedule.declineReasonPlaceholder": "İsteğe bağlı ret sebebi…",
-  "schedule.saveDetails": "Randevu ayrıntılarını kaydet",
-  "schedule.cancelAppointment": "Randevuyu iptal et",
-  "schedule.toast.settingsSaved": "Randevu ayarları kaydedildi",
-  "schedule.toast.slotsPublished": "{n} saat yayımlandı",
-  "schedule.toast.slotClosed": "Saat kapatıldı",
-  "schedule.toast.slotOpened": "Saat yeniden açıldı",
-  "schedule.toast.appointmentCreated": "Randevu oluşturuldu",
-  "schedule.toast.detailsSaved": "Randevu ayrıntıları kaydedildi",
-  "schedule.toast.cancelled": "Randevu iptal edildi",
-  "schedule.toast.confirmed": "Randevu onaylandı",
-  "schedule.toast.declined": "Randevu reddedildi ve saat yeniden açıldı",
-  "schedule.toast.proposalAccepted": "Saat önerisi kabul edildi",
-  "schedule.toast.proposalDeclined": "Saat önerisi reddedildi",
-  "schedule.err.settingsInvalid": "Yöntemi, süreyi ve IANA saat dilimini kontrol edin.",
-  "schedule.err.slotInvalid": "Tarihi, saatleri, süreyi ve tekrar sayısını kontrol edin.",
-  "schedule.err.appointmentInvalid": "Danışanı, tarihi, saati ve süreyi kontrol edin.",
-  "schedule.err.clientInvalid": "Geçerli bir danışan seçin.",
-  "schedule.err.meetingUrl": "Görüşme bağlantısı eksiksiz bir https adresi olmalıdır.",
-  "schedule.err.pastTime": "Gelecekte bir saat seçin.",
-  "schedule.err.dstGap": "Yaz saati değişimi nedeniyle bu yerel saat mevcut değil.",
-  "schedule.err.dstAmbiguous":
-    "Yaz saati değişimi nedeniyle bu yerel saat iki kez yaşanıyor. Başka bir saat seçin.",
-  "schedule.err.slotTaken": "Bu saat az önce alındı. Lütfen başka bir saat seçin.",
-  "schedule.err.proposalDecided": "Bu saat önerisi için zaten karar verilmiş.",
-  "schedule.err.saveFailed": "Randevu değişikliği kaydedilemedi. Lütfen tekrar deneyin.",
-  "err.scheduleInvalid": "Randevu bilgilerini kontrol edip tekrar deneyin.",
-  "err.scheduleWrongMode": "Randevu yöntemi değişti. Sayfayı yenileyip tekrar deneyin.",
-  "err.scheduleSlotTaken": "Bu saat az önce alındı. Lütfen başka bir saat seçin.",
-  "err.scheduleSave": "Randevu talebiniz kaydedilemedi.",
-  "err.scheduleTimezoneRequired": "Önce profilinize saat diliminizi kaydedin.",
-  "err.scheduleInvalidTime": "Geçerli bir tarih ve saat seçin.",
-  "err.scheduleAmbiguousTime":
-    "Yaz saati değişimi nedeniyle bu yerel saat iki kez yaşanıyor. Başka bir saat seçin.",
-  "err.scheduleNonexistentTime": "Yaz saati değişimi nedeniyle bu yerel saat mevcut değil.",
-  "err.schedulePastTime": "Gelecekte bir saat seçin.",
-  "err.scheduleDuplicateTime": "Önerilen her saat farklı olmalıdır.",
-  "err.scheduleCancel": "Randevu iptal edilemedi.",
-  "err.timezoneInvalid": "Geçerli bir IANA saat dilimi girin.",
-  "toast.availabilitySaved": "Uygunluk kaydedildi",
-
-  // Availability — client dashboard entry point
-  "avail.card": "Uygunluk",
-  "avail.cardPending": "Alişan ne zaman müsait olduğunuzu sordu",
-
-  // Availability — notification (staff-sent) + bell category
-  "notif.cat.availability": "Uygunluk talebi",
-  "notif.cat.appointment_reminder": "Randevu hatırlatması",
-  "notif.cat.appointment_cancelled": "Randevu güncellemesi",
-  "notif.availability.title": "Ne zaman müsaitsiniz?",
-  "notif.availability.body": "Alişan {range} için uygunluğunuzu öğrenmek istiyor.",
-
-  // Availability — errors
-  "err.availWeek": "Geçerli bir hafta seçin.",
-  "err.availNoClients": "En az bir danışan seçin.",
-  "err.availNoRequest": "Bu hafta için uygunluk talebi yok.",
   // The workout deck
   "deck.start": "Başlat",
   "deck.watch.start": "Kronometreyi başlat",
@@ -2939,6 +2325,51 @@ const tr: Dict = {
   "days.lastDone": "Son yapılış: {when}",
   "days.lastDoneTime": "Son yapılış: {when}, {time}",
   "days.yesterday": "dün",
+  // The client's home
+  "home.today": "Bugün",
+  "home.whichDay": "Bugün hangi gün?",
+  "home.carryOn": "{day} yarım kaldı, devam mı?",
+  "home.doneToday": "{day} tamam. Bugün başka bir şey var mı?",
+  "home.thisIs": "Bu, {month} programın.",
+  "home.notReady": "{month} programın henüz hazır değil. {old} programınla devam et.",
+  "home.nextReady": "{month} programın da hazır.",
+  "home.openMonth": "{month} programını aç",
+  "home.reviewDue": "{month} bitmek üzere. Nasıl geçti?",
+  "home.reviewWrite": "Değerlendirmemi yaz",
+  "home.reviewSent": "{month} değerlendirmen için teşekkürler.",
+  "home.reviewSee": "Değerlendirmemi gör",
+  "home.empty": "İlk programın henüz burada değil. Hazır olunca bu sohbette göreceksin.",
+  "home.emptyName": "Merhaba {name}. İlk programın henüz burada değil. Hazır olunca bu sohbette göreceksin.",
+  "home.emptyStaff": "Henüz kendi programın yok.",
+  "home.writeOwn": "Programımı yaz",
+  "home.chooseDay": "Gün seç",
+  "home.earlier": "Önceki programlar",
+  "home.backTo": "{month} programına dön",
+  "home.whatsapp": "Alişan'a WhatsApp'tan yaz",
+  "home.chat": "Alişan ile sohbet",
+  "home.openProgress": "İlerlemeyi aç",
+  "account.open": "Hesabın",
+  "account.since": "Alişan ile başlangıç: {month}",
+  "account.language": "Dil",
+  "account.appearance": "Görünüm",
+  "account.light": "Açık",
+  "account.dark": "Koyu",
+  "account.system": "Sistem",
+  "account.password": "Şifreni değiştir",
+  "account.passwordHint": "En az 8 karakter.",
+  "account.newPassword": "Yeni şifre",
+  "account.savePassword": "Şifreyi kaydet",
+  "account.passwordSaved": "Şifren değişti.",
+  "account.admin": "Yönetim alanı",
+  "account.back": "Geri",
+  "toast.heightSaved": "Boy kaydedildi.",
+  "admin.clientNotes": "Danışanın eski notları",
+  "account.show": "Göster",
+  "account.hide": "Gizle",
+  "account.failed": "Olmadı. Lütfen tekrar dene.",
+  "week.none": "Bu hafta henüz antrenman yok",
+  "week.one": "Bu hafta 1 antrenman",
+  "week.many": "Bu hafta {n} antrenman",
   "week.first": "Bu haftanın ilk antrenmanı",
   "week.nth": "Bu haftanın {n}. antrenmanı",
   "time.min": "{n} dk",

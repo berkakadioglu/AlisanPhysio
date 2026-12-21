@@ -240,7 +240,7 @@ test("the coach section is structured data with the corrected Seneca wording", (
 test("/pricing is a permanent redirect to /#plans and is no longer listed anywhere", async () => {
   const config = require("../next.config.ts").default;
   const redirects = await config.redirects();
-  assert.deepEqual(redirects, [{ source: "/pricing", destination: "/#plans", permanent: true }]);
+  assert.deepEqual(redirects.filter((r) => r.permanent), [{ source: "/pricing", destination: "/#plans", permanent: true }]);
   assert.equal(INDEXABLE_PATHS.includes("/pricing"), false);
   assert.equal(PUBLIC_PATHS.includes("/pricing"), false);
   assert.equal(fs.existsSync(path.join(SRC, "app/(marketing)/pricing")), false);

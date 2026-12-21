@@ -20,6 +20,7 @@ export default function DayCards({
   days,
   states,
   today,
+  stacked = false,
   onOpen,
 }: {
   lang: Lang;
@@ -27,10 +28,17 @@ export default function DayCards({
   /** Null until the phone's records are read: the status line stays empty, nothing jumps. */
   states: DayState[] | null;
   today: string;
+  /** One under the other, sharing the room that is left (the chat). */
+  stacked?: boolean;
   onOpen: (dayIndex: number) => void;
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={t(lang, "prog.days")} data-twa-days>
+    <div
+      className={stacked ? "flex flex-1 flex-col gap-[7px]" : "grid gap-2 sm:grid-cols-2 lg:grid-cols-3"}
+      role="group"
+      aria-label={t(lang, "prog.days")}
+      data-twa-days
+    >
       {days.map((day, i) => {
         const state = states?.[i];
         const picture = dayPicture(day);
@@ -43,7 +51,9 @@ export default function DayCards({
             onClick={() => onOpen(i)}
             data-twa-day={i + 1}
             data-twa-running={state?.running || undefined}
-            className={`group relative isolate flex min-h-[94px] flex-col justify-end overflow-hidden rounded-[18px] bg-video-tile px-4 py-3 text-left text-video-tile-fg transition active:scale-[.985] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transform-none sm:min-h-[150px] ${
+            className={`group relative isolate flex flex-col justify-end overflow-hidden rounded-[18px] bg-video-tile px-4 py-3 text-left text-video-tile-fg transition active:scale-[.985] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transform-none ${
+              stacked ? "max-h-[180px] min-h-[94px] flex-1" : "min-h-[94px] sm:min-h-[150px]"
+            } ${
               state?.running ? "outline-3 outline-offset-2 outline-play-badge" : ""
             }`}
           >

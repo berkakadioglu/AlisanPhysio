@@ -1,341 +1,22 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Complaint, Measurement } from "@/lib/types";
+import type { Measurement } from "@/lib/types";
 import { bmiCategory, computeBmi, type BmiCategory } from "@/lib/bmi";
-import { detectBrowserTimeZone } from "@/lib/scheduling";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import MeasurementChart from "./measurement-chart";
-import {
-  addComplaint,
-  addMeasurement,
-  changeOwnPassword,
-  deleteComplaint,
-  deleteMeasurement,
-  updatePersonalInfo,
-} from "./actions";
+import { addMeasurement, deleteMeasurement, saveHeight } from "./actions";
 
 const inputClass =
   "w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15";
-const labelClass = "block text-sm font-medium text-foreground";
 const cardClass = "rounded-2xl border border-border bg-surface/60 p-6 shadow-soft sm:p-7";
 const primaryBtn =
   "rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60";
 const errorClass =
   "rounded-lg bg-danger-tint px-3.5 py-2.5 text-sm text-danger";
-const subscribeBrowserTimeZone = () => () => {};
 
-export interface ProfileData {
-  id: string;
-  full_name: string | null;
-  height_cm: number | null;
-  timezone: string | null;
-}
-
-export default function ProfileView({
-  profile,
-  email,
-  measurements,
-  complaints,
-  readOnly = false,
-  showMeasurements = true,
-}: {
-  profile: ProfileData;
-  email: string;
-  measurements: Measurement[];
-  complaints: Complaint[];
-  readOnly?: boolean;
-  showMeasurements?: boolean;
-}) {
-  return (
-    <div className="space-y-6">
-      <PersonalInfoSection profile={profile} email={email} readOnly={readOnly} />
-      {!readOnly && <ChangePasswordSection />}
-      {showMeasurements && (
-        <ProgressMeasurements
-          measurements={measurements}
-          heightCm={profile.height_cm}
-          readOnly={readOnly}
-        />
-      )}
-      <ComplaintsSection complaints={complaints} readOnly={readOnly} />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 1) Personal information
-// ---------------------------------------------------------------------------
-function PersonalInfoSection({
-  profile,
-  email,
-  readOnly,
-}: {
-  profile: ProfileData;
-  email: string;
-  readOnly: boolean;
-}) {
-  const { t } = useI18n();
-  const toast = useToast();
-  const router = useRouter();
-  const [name, setName] = useState(profile.full_name ?? "");
-  const [height, setHeight] = useState(
-    profile.height_cm != null ? String(profile.height_cm) : "",
-  );
-  const [timezone, setTimezone] = useState(profile.timezone ?? "");
-  const detectedTimezone = useSyncExternalStore(
-    subscribeBrowserTimeZone,
-    detectBrowserTimeZone,
-    () => null,
-  );
-  const displayedTimezone =
-    timezone || (!profile.timezone ? detectedTimezone ?? "" : "");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setPending(true);
-    const res = await updatePersonalInfo({
-      fullName: name,
-      height,
-      timezone: displayedTimezone,
-    });
-    if (res.ok) {
-      toast(t("toast.profileSaved"));
-      router.refresh();
-    } else {
-      setError(res.error);
-    }
-    setPending(false);
-  }
-
-  return (
-    <section className={cardClass}>
-      <h2 className="font-display text-xl font-bold text-foreground">
-        {t("profile.personalHeading")}
-      </h2>
-
-      {readOnly ? (
-        <dl className="mt-4 space-y-3 text-sm">
-          <Row label={t("profile.fullName")} value={profile.full_name?.trim() || "—"} />
-          <Row
-            label={t("profile.height")}
-            value={
-              profile.height_cm != null
-                ? `${profile.height_cm} cm`
-                : t("profile.heightUnset")
-            }
-          />
-          <Row label={t("profile.email")} value={email || "—"} />
-          <Row
-            label={t("profile.timezone")}
-            value={profile.timezone || t("profile.timezoneUnset")}
-          />
-        </dl>
-      ) : (
-        <form onSubmit={submit} className="mt-4 space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="pf-name" className={labelClass}>
-              {t("profile.fullName")}
-            </label>
-            <input
-              id="pf-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={inputClass}
-              placeholder="Deniz Aydın"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="pf-height" className={labelClass}>
-              {t("profile.height")}
-            </label>
-            <input
-              id="pf-height"
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min="50"
-              max="260"
-              value={height}
-              onChange={(e) => setHeight(e.target.value)}
-              className={`${inputClass} max-w-40`}
-              placeholder="170"
-            />
-            <p className="text-xs text-subtle-foreground">{t("profile.heightHint")}</p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="pf-timezone" className={labelClass}>
-              {t("profile.timezone")}
-            </label>
-            <input
-              id="pf-timezone"
-              type="text"
-              list="pf-timezone-options"
-              value={displayedTimezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className={inputClass}
-              placeholder="America/Toronto"
-              autoComplete="off"
-            />
-            <datalist id="pf-timezone-options">
-              <option value="America/Toronto" />
-              <option value="Europe/Istanbul" />
-              <option value="America/Vancouver" />
-              <option value="America/New_York" />
-              <option value="Europe/London" />
-              <option value="Europe/Berlin" />
-              <option value="UTC" />
-            </datalist>
-            <p className="text-xs text-subtle-foreground">
-              {detectedTimezone
-                ? t("profile.timezoneDetected", { timezone: detectedTimezone })
-                : t("profile.timezoneHint")}
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={labelClass}>{t("profile.email")}</label>
-            <input
-              type="text"
-              value={email}
-              readOnly
-              disabled
-              className={`${inputClass} cursor-not-allowed bg-pill/60 text-muted-foreground`}
-            />
-            <p className="text-xs text-subtle-foreground">
-              {t("profile.emailReadonlyHint")}
-            </p>
-          </div>
-
-          {error && (
-            <p role="alert" className={errorClass}>
-              {error}
-            </p>
-          )}
-
-          <div className="flex justify-end pt-1">
-            <button type="submit" disabled={pending} className={primaryBtn}>
-              {pending ? t("common.saving") : t("profile.savePersonal")}
-            </button>
-          </div>
-        </form>
-      )}
-
-    </section>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border/60 pb-3 last:border-0 last:pb-0">
-      <dt className="flex-none text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words font-medium text-foreground sm:text-right">
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 2) Change password (client-only; never shown read-only)
-// ---------------------------------------------------------------------------
-function ChangePasswordSection() {
-  const { t } = useI18n();
-  const toast = useToast();
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    if (password.length < 8) {
-      setError(t("reset.tooShort"));
-      return;
-    }
-    if (password !== confirm) {
-      setError(t("reset.mismatch"));
-      return;
-    }
-    setPending(true);
-    const res = await changeOwnPassword({ password });
-    if (res.ok) {
-      toast(t("toast.passwordUpdated"));
-      setPassword("");
-      setConfirm("");
-    } else {
-      setError(res.error);
-    }
-    setPending(false);
-  }
-
-  return (
-    <section className={cardClass}>
-      <h2 className="font-display text-xl font-bold text-foreground">
-        {t("profile.passwordHeading")}
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t("profile.passwordSub")}</p>
-
-      <form onSubmit={submit} autoComplete="off" className="mt-4 space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="pf-pw" className={labelClass}>
-              {t("profile.newPassword")}
-            </label>
-            <input
-              id="pf-pw"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-              placeholder="••••••••"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="pf-pw2" className={labelClass}>
-              {t("profile.confirmPassword")}
-            </label>
-            <input
-              id="pf-pw2"
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              className={inputClass}
-              placeholder="••••••••"
-            />
-          </div>
-        </div>
-
-        {error && (
-          <p role="alert" className={errorClass}>
-            {error}
-          </p>
-        )}
-
-        <div className="flex justify-end pt-1">
-          <button type="submit" disabled={pending} className={primaryBtn}>
-            {pending ? t("reset.updating") : t("profile.updatePassword")}
-          </button>
-        </div>
-      </form>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 3) Measurements — form + table + chart
-// ---------------------------------------------------------------------------
 function localToday(): string {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -346,6 +27,66 @@ function localToday(): string {
 function bmiOf(weightKg: number, heightCm: number): number {
   const h = heightCm / 100;
   return weightKg / (h * h);
+}
+
+/** The height the BMI needs. */
+function HeightField({ heightCm }: { heightCm: number | null }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const router = useRouter();
+  const [height, setHeight] = useState(heightCm != null ? String(heightCm) : "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setPending(true);
+    try {
+      const res = await saveHeight({ height });
+      if (res.ok) {
+        toast(t("toast.heightSaved"));
+        router.refresh();
+      } else {
+        setError(res.error);
+      }
+    } catch {
+      setError(t("account.failed"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-5">
+      <label htmlFor="pf-height" className="block text-xs font-medium text-muted-foreground">
+        {t("profile.height")}
+      </label>
+      <div className="mt-1.5 flex items-center gap-2">
+        <input
+          id="pf-height"
+          type="number"
+          inputMode="decimal"
+          step="0.1"
+          min="50"
+          max="260"
+          value={height}
+          onChange={(e) => setHeight(e.target.value)}
+          className={`${inputClass} max-w-32`}
+          placeholder="170"
+        />
+        <button type="submit" disabled={pending} className={primaryBtn}>
+          {pending ? t("common.saving") : t("common.save")}
+        </button>
+      </div>
+      <p className="mt-1.5 text-xs text-subtle-foreground">{t("profile.heightHint")}</p>
+      {error && (
+        <p role="alert" className={`${errorClass} mt-3`}>
+          {error}
+        </p>
+      )}
+    </form>
+  );
 }
 
 export function ProgressMeasurements({
@@ -508,6 +249,8 @@ export function ProgressMeasurements({
       <p className="mt-1 text-sm text-muted-foreground">
         {t("profile.measurementsSub")}
       </p>
+
+      {!readOnly && <HeightField heightCm={heightCm} />}
 
       {/* Add form (client only) */}
       {!readOnly && (
@@ -772,131 +515,5 @@ function BmiStatus({
         {t("bmi.context")}
       </p>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 4) Complaints / notes
-// ---------------------------------------------------------------------------
-function ComplaintsSection({
-  complaints,
-  readOnly,
-}: {
-  complaints: Complaint[];
-  readOnly: boolean;
-}) {
-  const { t, lang } = useI18n();
-  const toast = useToast();
-  const router = useRouter();
-  const [body, setBody] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setPending(true);
-    const res = await addComplaint({ body });
-    if (res.ok) {
-      toast(t("toast.noteAdded"));
-      setBody("");
-      router.refresh();
-    } else {
-      setError(res.error);
-    }
-    setPending(false);
-  }
-
-  async function remove(id: string) {
-    if (!window.confirm(t("profile.confirmDeleteComplaint"))) return;
-    setDeletingId(id);
-    try {
-      const res = await deleteComplaint({ id });
-      if (res.ok) {
-        toast(t("toast.noteDeleted"));
-        router.refresh();
-      } else {
-        toast.error(res.error);
-      }
-    } catch {
-      toast.error(t("err.noteDelete"));
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
-  const fmtStamp = (iso: string) =>
-    new Date(iso).toLocaleString(lang === "tr" ? "tr-TR" : "en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-  return (
-    <section className={cardClass}>
-      <h2 className="font-display text-xl font-bold text-foreground">
-        {t("profile.complaintsHeading")}
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t("profile.complaintsSub")}</p>
-
-      {!readOnly && (
-        <form onSubmit={submit} className="mt-4 space-y-3">
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={3}
-            className={`${inputClass} resize-y`}
-            placeholder={t("profile.complaintPlaceholder")}
-          />
-          {error && (
-            <p role="alert" className={errorClass}>
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end">
-            <button type="submit" disabled={pending} className={primaryBtn}>
-              {pending ? t("common.saving") : t("profile.addNote")}
-            </button>
-          </div>
-        </form>
-      )}
-
-      <ul className="mt-5 space-y-3">
-        {complaints.length > 0 ? (
-          complaints.map((c) => (
-            <li
-              key={c.id}
-              className="rounded-xl border border-border bg-background/60 p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <time className="text-xs font-medium text-subtle-foreground">
-                  {fmtStamp(c.created_at)}
-                </time>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={() => remove(c.id)}
-                    disabled={deletingId === c.id}
-                    className="rounded-lg px-2.5 py-1 text-xs font-medium text-danger transition hover:bg-danger-tint disabled:opacity-50"
-                  >
-                    {t("common.delete")}
-                  </button>
-                )}
-              </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground">
-                {c.body}
-              </p>
-            </li>
-          ))
-        ) : (
-          <li className="rounded-xl border border-dashed border-border bg-surface/50 px-5 py-8 text-center text-sm text-subtle-foreground">
-            {readOnly ? t("profile.noComplaintsReadonly") : t("profile.noComplaints")}
-          </li>
-        )}
-      </ul>
-    </section>
   );
 }

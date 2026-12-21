@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import type { Measurement } from "@/lib/types";
 import DashboardSectionIntro from "@/components/dashboard-section-intro";
-import { ProgressMeasurements } from "../profile/profile-view";
+import { ProgressMeasurements } from "./measurements";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: pageTitle(t(await getLang(), "dash.tab.progress")) };

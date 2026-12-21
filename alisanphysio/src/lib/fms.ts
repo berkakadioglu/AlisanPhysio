@@ -13,7 +13,6 @@ export interface FmsSettings {
   fms_min_notice_hours: number;
   fms_horizon_days: number;
 }
-export type FmsSettingsInput = Omit<FmsSettings, "timezone">;
 export interface FmsBooking {
   id: string; created_at: string; full_name: string; email: string;
   starts_at: string; duration_min: number; visitor_timezone: string;
@@ -30,8 +29,8 @@ function minutes(value: string) {
   if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(value)) return NaN;
   return Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 }
-export function validFmsSettings(s: FmsSettingsInput): boolean {
-  if (!s || typeof s.fms_enabled !== "boolean" || !Array.isArray(s.fms_days)) return false;
+export function validFmsSettings(s: FmsSettings): boolean {
+  if (!s || typeof s.timezone !== "string" || !isValidTimeZone(s.timezone) || typeof s.fms_enabled !== "boolean" || !Array.isArray(s.fms_days)) return false;
   const span = minutes(s.fms_window_end) - minutes(s.fms_window_start);
   return s.fms_days.length > 0 && s.fms_days.length <= 7
     && s.fms_days.every(d => Number.isInteger(d) && d >= 1 && d <= 7)
@@ -44,7 +43,7 @@ export function validFmsSettings(s: FmsSettingsInput): boolean {
 
 /** Resolve each day's wall-clock slot independently; never add 24h to UTC. */
 export function generateFmsSlots(settings: FmsSettings, booked: Pick<FmsBooking, "starts_at" | "duration_min">[], now = new Date()): FmsSlot[] {
-  if (!validFmsSettings(settings) || !isValidTimeZone(settings.timezone) || !settings.fms_enabled) return [];
+  if (!validFmsSettings(settings) || !settings.fms_enabled) return [];
   const today = zonedDateTimeParts(now, settings.timezone).date;
   const notice = now.getTime() + settings.fms_min_notice_hours * 3_600_000;
   const result: FmsSlot[] = [];

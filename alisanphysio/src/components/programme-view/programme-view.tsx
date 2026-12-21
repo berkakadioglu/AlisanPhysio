@@ -1,24 +1,19 @@
 "use client";
 
 /**
- * THE program view, used by the private link page (/p/<token>), the client's
- * own page and the staff "view as client" preview: Alişan's notes, the days as
- * pictures, and the workout deck of the open day (`?day=N`). No exercise
- * totals anywhere.
+ * The program on the private link page (/p/<token>): Alişan's notes, the days
+ * as pictures, and the workout deck of the open day (`?day=N`). The client's
+ * own pages show the same days and the same deck inside the chat
+ * (components/client-home). No exercise totals anywhere.
  */
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { pageTitle } from "@/lib/brand";
 import type { ViewDay } from "@/lib/programme-view";
 import { isRichTextEmpty, richTextToPlain } from "@/lib/rich-text";
-import { localDay } from "@/lib/week";
-import { isStarted, lastEntryFor } from "@/lib/workout";
 import RichText from "@/components/rich-text";
 import Deck from "@/components/deck/deck";
-import { useNow } from "@/components/deck/use-now";
-import { useDayWorkouts } from "@/components/workout/use-day-workouts";
-import DayCards, { type DayState } from "./day-cards";
-import { useOpenDay } from "./use-open-day";
+import DayCards from "./day-cards";
+import { useProgramme } from "./use-programme";
 
 /** Notes longer than this start folded to a few lines, with "Read more". */
 const NOTES_FOLD_CHARS = 320;
@@ -28,55 +23,21 @@ export default function ProgrammeView({
   title,
   notes,
   days,
-  beforeDays,
   workoutScope,
 }: {
   lang: Lang;
-  /** The page's own title: back on the days, the tab says it again. */
   title: string;
   notes: string | null;
   days: ViewDay[];
-  /** Rendered between the notes and the days (the monthly review action). */
-  beforeDays?: ReactNode;
-  /**
-   * Where the workouts are kept on this device: the program id on the client's
-   * dashboard, a hash of the link token on the link page; null = the staff
-   * preview, kept in memory only.
-   */
   workoutScope: string | null;
 }) {
-  const { open, openDay, closeDay } = useOpenDay(days.length);
-  const workouts = useDayWorkouts({ days, scope: workoutScope });
-  const now = useNow(true, 60_000);
-  const today = localDay(now);
-
-  const states = useMemo<DayState[] | null>(() => {
-    if (!workouts.ready || !now) return null;
-    return days.map((_, i) => {
-      const last = lastEntryFor(workouts.log, i + 1);
-      return {
-        running: isStarted(workouts.sessionFor(i)),
-        last: last && { day: localDay(last.finishedAt), seconds: last.seconds },
-      };
-    });
-  }, [workouts, days, now]);
-
-  // The running day, else the first one: its first video is made ready.
-  const likely = Math.max(0, days.findIndex((_, i) => isStarted(workouts.sessionFor(i))));
-  const warmId = days[likely]?.exercises[workouts.sessionFor(likely)?.at ?? 0]?.videoId ?? null;
-
-  const openTitle = open === null ? null : days[open]?.title;
-  useEffect(() => {
-    document.title = openTitle ? pageTitle(openTitle) : title;
-  }, [openTitle, title]);
+  const { open, openDay, closeDay, workouts, states, today, warmId } = useProgramme({ title, days, workoutScope });
 
   return (
     <div className="min-w-0" data-twa-programme>
       <link rel="preconnect" href="https://www.youtube-nocookie.com" />
       <link rel="preconnect" href="https://i.ytimg.com" />
       {!isRichTextEmpty(notes) && <Notes notes={notes} lang={lang} />}
-
-      {beforeDays}
 
       {days.length === 0 ? (
         <p className="mt-8 rounded-2xl border border-dashed border-border bg-surface/40 px-5 py-10 text-center text-sm text-subtle-foreground">

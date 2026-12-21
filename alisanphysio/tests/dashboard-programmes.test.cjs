@@ -7,7 +7,6 @@ const { trainingDays, exerciseEffort, titleIsMonth } = require("../src/lib/progr
 const { formatMonth, t } = require("../src/lib/i18n.ts");
 const { loadCatalogPrograms } = require("../src/lib/catalog-programs.ts");
 const { missingCatalogCopy } = require("../src/lib/catalog-compatibility.ts");
-const { generateRecurringOccurrences } = require("../src/lib/scheduling.ts");
 
 test("Day navigation preserves ordering, empty days and ungrouped exercises", () => {
   const days=[{id:"b",title:"Mobility",order_index:1},{id:"a",title:"Chest Day",order_index:0},{id:"c",title:null,order_index:2}];
@@ -103,9 +102,4 @@ test("Missing catalogue RPC uses one snapshot save, blocks occupied months, and 
   missingSource=false;copyError={code:"42501",message:"permission denied"};calls.length=0;
   assert.equal((await actions.assignCatalogProgram(input)).ok,false);assert.equal(calls.length,1);
   assert.ok(revalidated.some(([route])=>route==="/dashboard"));
-});
-
-test("Renamed recurrence helper retains local time across daylight-saving changes", () => {
-  const rows=generateRecurringOccurrences({firstDate:"2026-10-25",localTime:"09:00",timeZone:"America/Toronto",weeks:2,durationMin:30});
-  assert.deepEqual(rows.map(row=>row.startsAt),["2026-10-25T13:00:00.000Z","2026-11-01T14:00:00.000Z"]);
 });

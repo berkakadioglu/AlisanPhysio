@@ -8,14 +8,12 @@ import LanguageToggle from "@/app/language-toggle";
 import ThemeToggle from "@/app/theme-toggle";
 import NotificationBell from "@/components/notification-bell";
 import { requireStaff } from "@/lib/admin-auth";
-import { generateDueAppointmentReminders } from "@/lib/notifications";
 import MobileNav, {
   type MobileNavGroup,
   type MobileNavLink,
 } from "@/components/mobile-nav";
 import RefreshButton from "./refresh-button";
 import ContentNav from "./content-nav";
-import MeNav from "./me-nav";
 
 /**
  * Admin top bar: wordmark → /admin, primary nav (Clients, a grouped "Content"
@@ -32,22 +30,7 @@ export default async function AdminHeader({
     requireStaff(),
   ]);
   const isAdmin = profile.role === "admin";
-  const [
-    ,
-    { count: pendingAppointmentCount },
-    { count: pendingProposalCount },
-    requestResult,
-    fmsResult,
-  ] = await Promise.all([
-    generateDueAppointmentReminders(supabase),
-    supabase
-      .from("appointments")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
-    supabase
-      .from("client_proposals")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
+  const [requestResult, fmsResult] = await Promise.all([
     isAdmin
       ? supabase
           .from("assessment_requests")
@@ -56,13 +39,11 @@ export default async function AdminHeader({
       : Promise.resolve({ count: 0 }),
     supabase.from("fms_bookings").select("id", { count: "exact", head: true }).eq("status", "booked").gte("starts_at", new Date().toISOString()),
   ]);
-  const schedulingPendingCount =
-    (pendingAppointmentCount ?? 0) + (pendingProposalCount ?? 0);
   const newRequestCount = requestResult.count ?? 0;
   const navLink =
     "rounded-full px-3 py-1.5 font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground";
 
-  // Mobile drawer: top-level links + the "Content" and "Me" grouped sections.
+  // Mobile drawer: top-level links + the "Content" section.
   const mobileLinks: MobileNavLink[] = [
     { href: "/admin", label: t(lang, "admin.clients") },
     { href: "/admin/fms", label: t(lang, "fms.nav"), badge: fmsResult.count ?? 0 },
@@ -75,11 +56,7 @@ export default async function AdminHeader({
           },
         ]
       : []),
-    {
-      href: "/admin/availability",
-      label: t(lang, "schedule.nav"),
-      badge: schedulingPendingCount,
-    },
+    { href: "/dashboard", label: t(lang, "nav.personalExercises") },
   ];
   const contentGroup: MobileNavGroup = {
     label: t(lang, "nav.content"),
@@ -87,13 +64,6 @@ export default async function AdminHeader({
       { href: "/admin/programs", label: t(lang, "catalog.heading") },
       { href: "/admin/library", label: t(lang, "nav.exerciseLibrary") },
       { href: "/admin/food-library", label: t(lang, "nav.foodLibrary") },
-    ],
-  };
-  const meGroup: MobileNavGroup = {
-    label: t(lang, "nav.me"),
-    items: [
-      { href: "/dashboard", label: t(lang, "nav.personalExercises") },
-      { href: "/dashboard/profile", label: t(lang, "profile.link") },
     ],
   };
 
@@ -132,20 +102,9 @@ export default async function AdminHeader({
               {(fmsResult.count ?? 0) > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold text-brand-solid-fg">{(fmsResult.count ?? 0) > 99 ? "99+" : fmsResult.count}</span>}
             </Link>
             <ContentNav />
-            <Link
-              href="/admin/availability"
-              className={`${navLink} inline-flex items-center gap-1.5`}
-            >
-              {t(lang, "schedule.nav")}
-              {schedulingPendingCount > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-brand-solid-fg">
-                  {schedulingPendingCount > 99
-                    ? "99+"
-                    : schedulingPendingCount}
-                </span>
-              )}
+            <Link href="/dashboard" className={navLink}>
+              {t(lang, "nav.personalExercises")}
             </Link>
-            <MeNav />
           </nav>
         </div>
 
@@ -173,7 +132,7 @@ export default async function AdminHeader({
           <MobileNav
             homeHref="/admin"
             links={mobileLinks}
-            groups={[contentGroup, meGroup]}
+            groups={[contentGroup]}
             signOutAction={signOut}
             breakpoint="lg"
           >

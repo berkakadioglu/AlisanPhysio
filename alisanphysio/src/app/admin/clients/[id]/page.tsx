@@ -4,8 +4,8 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pageTitle } from "@/lib/brand";
-import type { Profile, ClientProgram, ProgramReview } from "@/lib/types";
-import { bucketForMonthStart, type Bucket } from "@/lib/month";
+import type { Profile, ClientProgram, Complaint, ProgramReview } from "@/lib/types";
+import { bucketForMonthStart, programTimeZone, type Bucket } from "@/lib/month";
 import { isLang, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import AdminHeader from "@/app/admin/admin-header";
@@ -18,6 +18,7 @@ import NutritionToggle from "./nutrition-toggle";
 import ManageClientButton from "./manage-client-button";
 import SendNotificationButton from "./send-notification-button";
 import ProgramReviewsList from "./program-reviews-list";
+import ClientNotes from "./client-notes";
 
 export const metadata: Metadata = {
   title: pageTitle("Client"),
@@ -93,6 +94,13 @@ export default async function AdminClientDetailPage({
     .eq("programs.kind", "client")
     .order("created_at", { ascending: false })
     .returns<ProgramReview[]>();
+
+  const { data: notes } = await supabase
+    .from("complaints")
+    .select("id, client_id, body, created_at")
+    .eq("client_id", id)
+    .order("created_at", { ascending: false })
+    .returns<Complaint[]>();
 
   const rows = programs ?? [];
   const shares = await loadShareStates(supabase, rows.map((p) => p.id));
@@ -258,6 +266,8 @@ export default async function AdminClientDetailPage({
             </div>
             <ProgramReviewsList reviews={reviews ?? []} lang={lang} />
           </section>
+
+          <ClientNotes notes={notes ?? []} timeZone={programTimeZone(viewer.timezone)} lang={lang} />
         </div>
       </main>
     </div>

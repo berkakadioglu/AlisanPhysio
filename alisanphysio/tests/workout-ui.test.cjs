@@ -61,7 +61,7 @@ test("localStorage is touched only in components/workout/workout-storage.ts", ()
     .filter((f) => /localStorage/.test(code(f.src)))
     .map((f) => f.name);
   assert.deepEqual(touching, ["components/workout/workout-storage.ts"]);
-  for (const rel of ["app/p/[token]/page.tsx", "app/dashboard/[programId]/programme-detail-content.tsx"]) {
+  for (const rel of ["app/p/[token]/page.tsx", "app/dashboard/[programId]/page.tsx", "lib/program-home-data.ts"]) {
     assert.doesNotMatch(code(readSrc(rel)), /localStorage/, `${rel} touches localStorage`);
   }
 });
@@ -446,8 +446,8 @@ test("the deck's copy: no em or en dashes, Turkish says 'sen', English says 'pro
 // The callers and the WhatsApp link
 
 test("view-as-client keeps everything in memory: the dashboard passes the program id only to the client, the link page a hash", () => {
-  const content = readSrc("app/dashboard/[programId]/programme-detail-content.tsx");
-  assert.match(content, /workoutScope=\{readOnly \? null : program\.id\}/);
+  const home = readSrc("components/client-home/client-home.tsx");
+  assert.match(home, /workoutScope: readOnly \? null : \(program\?\.id \?\? null\)/);
   const page = readSrc("app/p/[token]/page.tsx");
   assert.match(page, /workoutScope=\{workoutScopeForToken\(token\)\}/);
   assert.doesNotMatch(page, /workoutScope=\{token\}/);

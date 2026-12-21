@@ -7,7 +7,7 @@ const path = require("node:path");
 const { generateFmsSlots, validFmsSettings, validFmsSubmission, fmsCalendar } = require("../src/lib/fms.ts");
 const { zonedDateTimeParts } = require("../src/lib/scheduling.ts");
 const { validateAssessmentInput } = require("../src/lib/assessment-validation.ts");
-const { loadNutritionPlan, nutritionPlanSummary } = require("../src/lib/nutrition.ts");
+const { loadNutritionPlan } = require("../src/lib/nutrition.ts");
 const { sortCategories } = require("../src/lib/categories.ts");
 const { categoryLabel } = require("../src/lib/i18n.ts");
 const { routeRedirect } = require("../src/lib/route-access.ts");
@@ -38,7 +38,7 @@ test("FMS: coach local 15–18 stays fixed across spring and autumn DST", () => 
   }
 });
 test("FMS: duration settings validated and used in slots and ICS", () => {
-  for (const bad of [{fms_days:[]},{fms_days:[1,1]},{fms_window_end:"14:00"},{fms_slot_min:35},{fms_horizon_days:0},{fms_min_notice_hours:-1}]) assert.equal(validFmsSettings({...settings,...bad}),false);
+  for (const bad of [{fms_days:[]},{fms_days:[1,1]},{fms_window_end:"14:00"},{fms_slot_min:35},{fms_horizon_days:0},{fms_min_notice_hours:-1},{timezone:"made/up"},{timezone:""}]) assert.equal(validFmsSettings({...settings,...bad}),false);
   const slots=generateFmsSlots({...settings,fms_slot_min:45,fms_horizon_days:1},[],new Date("2026-09-07T00:00Z"));
   assert.equal(slots.length,4);assert.equal(slots[0].durationMin,45);
   for(const lang of ["en","tr"]){
@@ -63,9 +63,8 @@ test("Assessment requires expectation, caps length, stores trimmed value", () =>
 test("Disabled nutrition loaders never query plans or children", async () => {
   const calls=[];const db={from(table){calls.push(table);assert.equal(table,"profiles");return {select(){return this},eq(){return this},async maybeSingle(){return {data:{nutrition_enabled:false}}}}},auth:{async getUser(){return {data:{user:null}}}}};
   assert.equal(await loadNutritionPlan(db,"client"),null);
-  assert.deepEqual(await nutritionPlanSummary(db,"client"),{hasPlan:false,mealCount:0});
   assert.equal(await loadNutritionPlan(db,"client",true),null);
-  assert.deepEqual(calls,["profiles","profiles"]);
+  assert.deepEqual(calls,["profiles"]);
 });
 test("Categories ignore historical default flags and display stored names", () => {
   const cats=[{name:"Plyometrics - Upper Body",is_default:false},{name:"Alisan Signature",is_default:false},{name:"Chest",is_default:true}];

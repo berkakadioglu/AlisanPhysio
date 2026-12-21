@@ -28,7 +28,7 @@ import {
   type DemoProgrammeMonth,
   type DemoViewId,
 } from "@/lib/demo-data";
-import MeasurementChart from "@/app/dashboard/profile/measurement-chart";
+import MeasurementChart from "@/app/dashboard/progress/measurement-chart";
 import SectionIntro from "@/components/panel-section-intro";
 
 type LocalizedText = Readonly<Record<Lang, string>>;

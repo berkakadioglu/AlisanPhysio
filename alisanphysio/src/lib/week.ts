@@ -80,6 +80,15 @@ export function dayAndMonth(lang: Lang, day: string): string {
   return `${date} ${MONTHS[lang][month - 1]}`;
 }
 
+/** "December" / "Aralık" of a month start ("2026-12-01"). */
+export const monthName = (lang: Lang, monthStart: string): string => MONTHS[lang][Number(monthStart.slice(5, 7)) - 1];
+
+/** "2 workouts this week", "Nothing yet this week". */
+export function weekCountText(lang: Lang, workouts: number): string {
+  if (workouts === 0) return t(lang, "week.none");
+  return workouts === 1 ? t(lang, "week.one") : t(lang, "week.many", { n: workouts });
+}
+
 /** "47 min", "1 h 5 min"; whole minutes, at least one. */
 export function durationText(lang: Lang, seconds: number): string {
   const total = Math.max(1, Math.round(seconds / 60));
