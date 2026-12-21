@@ -3,10 +3,10 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import type { ExerciseCategory, LibraryExercise } from "@/lib/types";
-import { categoryLabel } from "@/lib/i18n";
+import { categoryLabel, type Lang } from "@/lib/i18n";
 import { useI18n } from "@/app/i18n-provider";
 import { toExerciseDraft, type ExerciseDraft } from "./drafts";
-import { foldSearch } from "./dose";
+import { foldSearch, newExerciseDose } from "./dose";
 
 interface Group {
   key: string;
@@ -19,19 +19,22 @@ interface Group {
  * The "Add exercise" field under a day's rows: ONE inline search over the
  * library (ARIA combobox + grouped listbox, arrow keys / Enter / Escape).
  * Picking an entry appends a new row linked to it (cues pre-filled from the
- * library's default instructions) and clears the field for the next one; the
- * last option adds the typed name as a custom (unlinked) exercise.
+ * library's default instructions, and a dose: the text's own Sets × Reps or
+ * 3 × 10) and clears the field for the next one; the last option adds the typed name as a custom (unlinked) exercise.
  */
 export default function AddExerciseSearch({
   library,
   categories,
   inDayIds,
+  contentLang,
   onAdd,
 }: {
   library: LibraryExercise[];
   categories: ExerciseCategory[];
   /** Library ids already used in this day (shown as a hint, not blocked). */
   inDayIds: ReadonlySet<string>;
+  /** The programme's language: a new exercise's dose is written in it. */
+  contentLang: Lang;
   onAdd: (draft: ExerciseDraft, options: { custom: boolean }) => void;
 }) {
   const { t, lang } = useI18n();
@@ -88,8 +91,7 @@ export default function AddExerciseSearch({
       onAdd(
         toExerciseDraft({
           name: trimmed,
-          sets: null,
-          reps: "",
+          ...newExerciseDose(null, contentLang),
           instructions: "",
           media_url: null,
           library_id: null,
@@ -104,8 +106,7 @@ export default function AddExerciseSearch({
     onAdd(
       toExerciseDraft({
         name: item.name,
-        sets: null,
-        reps: "",
+        ...newExerciseDose(item.default_instructions, contentLang),
         instructions: item.default_instructions ?? "",
         media_url: null,
         library_id: item.id,

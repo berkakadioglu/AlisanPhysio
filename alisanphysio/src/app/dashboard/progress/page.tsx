@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import type { Measurement } from "@/lib/types";
 import DashboardSectionIntro from "@/components/dashboard-section-intro";
 import { ProgressMeasurements } from "../profile/profile-view";
 
-export const metadata: Metadata = {
-  title: `Progress · ${BRAND_NAME}`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: pageTitle(t(await getLang(), "dash.tab.progress")) };
+}
 
 export default async function ProgressPage() {
   const supabase = await createClient();

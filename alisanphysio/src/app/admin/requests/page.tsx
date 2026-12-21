@@ -9,7 +9,7 @@ import {
   type AssessmentStatus,
 } from "@/lib/assessment";
 import { requireAdmin } from "@/lib/admin-auth";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { getLang } from "@/lib/i18n-server";
 import { t, type Lang } from "@/lib/i18n";
 import AdminHeader from "../admin-header";
@@ -17,7 +17,7 @@ import RequestStatusBadge from "./request-status-badge";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: `${t(lang, "requests.metaTitle")} · ${BRAND_NAME}` };
+  return { title: pageTitle(t(lang, "requests.metaTitle")) };
 }
 
 type RequestListRow = Pick<

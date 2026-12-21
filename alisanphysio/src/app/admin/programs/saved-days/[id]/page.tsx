@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageTitle } from "@/lib/brand";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { loadLibrary } from "@/lib/categories";
@@ -10,7 +11,7 @@ import ProgramEditor from "@/app/admin/program-editor";
 import { asEditorDays } from "@/app/admin/editor/day-ops";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: t(await getLang(), "ed.meta.editSavedDay") };
+  return { title: pageTitle(t(await getLang(), "ed.meta.editSavedDay")) };
 }
 
 /** Edit a live saved day in the shared editor (mode "template"). */

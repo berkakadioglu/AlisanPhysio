@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import type { Role } from "@/lib/types";
 import AdminHeader from "./admin-header";
 import AdminUsersView, { type AdminUser } from "./admin-clients-view";
 
 export const metadata: Metadata = {
-  title: `Users · ${BRAND_NAME}`,
+  title: pageTitle("Users"),
 };
 
 type ProfileRow = {

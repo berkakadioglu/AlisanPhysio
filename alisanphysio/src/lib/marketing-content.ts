@@ -21,10 +21,7 @@ export function marketingTemplate(
   );
 }
 
-/** "<Page> | Train with Alisan": the title of every public page but the home page. */
-export function pageTitle(page: string): string {
-  return `${page} | ${BRAND.name}`;
-}
+export { pageTitle } from "@/lib/brand";
 
 /** "CAD 120": prices are written with the currency code, never a symbol. */
 export function priceLabel(price: { amount: number; currency: string }): string {

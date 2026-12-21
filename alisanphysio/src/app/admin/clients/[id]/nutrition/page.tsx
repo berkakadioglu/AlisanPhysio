@@ -4,14 +4,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import type { Profile } from "@/lib/types";
 import { loadFoodLibrary, loadNutritionPlan } from "@/lib/nutrition";
 import AdminHeader from "@/app/admin/admin-header";
 import NutritionEditor from "@/app/admin/nutrition-editor";
 
 export const metadata: Metadata = {
-  title: `Nutrition plan · ${BRAND_NAME}`,
+  title: pageTitle("Nutrition plan"),
 };
 
 export default async function ClientNutritionPage({

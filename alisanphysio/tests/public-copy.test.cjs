@@ -9,6 +9,7 @@ const { MARKETING, pageTitle, priceLabel, marketingTemplate, visibleFaqItems } =
 const { fmsCopy } = require("../src/lib/fms-copy.ts");
 const { INDEXABLE_PATHS, SOCIAL_LINKS, PRIVACY_CONTACT } = require("../src/lib/brand.ts");
 const { PUBLIC_PATHS } = require("../src/lib/constants.ts");
+const { t } = require("../src/lib/i18n.ts");
 
 const SRC = path.join(__dirname, "../src");
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), "utf8");
@@ -45,7 +46,9 @@ test("titles: the home page is exactly the brand; other public pages are '<Page>
   }
   assert.match(read("app/(marketing)/privacy/page.tsx"), /pageTitle\(marketingText\(lang, MARKETING\.privacy\.page\)\)/);
   assert.match(read("app/(marketing)/fms/page.tsx"), /pageTitle\(fmsCopy\(lang\)\.book\.pageTitle\)/);
-  assert.match(read("app/login/page.tsx"), /title: `Sign in \| \$\{BRAND_NAME\}`/);
+  assert.equal(pageTitle(t("en", "title.signIn")), "Sign in | Train with Alisan");
+  assert.equal(pageTitle(t("tr", "title.signIn")), "Giriş | Train with Alisan");
+  assert.match(read("app/login/page.tsx"), /pageTitle\(t\(await getLang\(\), "title\.signIn"\)\)/);
 });
 
 test("Turkish on the public funnel speaks as 'sen' (home, booking, assessment form)", () => {

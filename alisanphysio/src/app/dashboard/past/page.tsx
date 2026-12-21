@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { loadDashboardData } from "@/lib/dashboard-data";
 import { reviewedProgramSet } from "@/lib/reviews";
 import { t } from "@/lib/i18n";
@@ -9,7 +9,7 @@ import DashboardSectionIntro from "@/components/dashboard-section-intro";
 import ProgramList from "../program-list";
 
 export const metadata: Metadata = {
-  title: `Past programs · ${BRAND_NAME}`,
+  title: pageTitle("Past programs"),
 };
 
 export default async function PastProgramsPage() {

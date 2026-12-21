@@ -1,27 +1,42 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import type { ClientProgram, ProgramDay } from "@/lib/types";
 import { bucketForMonthStart } from "@/lib/month";
 import { isReviewDue, reviewContext } from "@/lib/reviews";
+import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { dayIndexFromParam } from "@/lib/share-link";
 import type { ExerciseWithVideo } from "@/lib/program-detail";
 import { DASHBOARD_BASE } from "@/lib/client-view";
 import ProgrammeDetailContent from "./programme-detail-content";
 
-
-export const metadata: Metadata = {
-  title: `Program · ${BRAND_NAME}`,
-};
-
-export default async function ProgramDetailPage({
-  params,
-  searchParams,
-}: {
+type Props = {
   params: Promise<{ programId: string }>;
   searchParams: Promise<{ day?: string | string[] }>;
-}) {
+};
+
+/** "Upper body | Train with Alisan" on a day's address, else "Program | ...". */
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ programId }, { day }, lang] = await Promise.all([params, searchParams, getLang()]);
+  const fallback = pageTitle(t(lang, "dash.tab.programme"));
+  if (!day) return { title: fallback };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { title: fallback };
+  const { data: days } = await supabase
+    .from("program_days")
+    .select("title, order_index, programs!inner(client_id)")
+    .eq("program_id", programId)
+    .eq("programs.client_id", user.id)
+    .order("order_index", { ascending: true })
+    .returns<{ title: string | null }[]>();
+  const title = days?.[dayIndexFromParam(day, days.length)]?.title?.trim();
+  return { title: title ? pageTitle(title) : fallback };
+}
+
+export default async function ProgramDetailPage({ params, searchParams }: Props) {
   const [{ programId }, { day: dayParam }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
   const lang = await getLang();

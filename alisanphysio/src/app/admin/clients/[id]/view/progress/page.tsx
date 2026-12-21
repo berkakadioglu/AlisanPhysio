@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
 import { t } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import DashboardSectionIntro from "@/components/dashboard-section-intro";
 import { ProgressMeasurements } from "@/app/dashboard/profile/profile-view";
 
 export const metadata: Metadata = {
-  title: `Progress · ${BRAND_NAME}`,
+  title: pageTitle("Progress"),
 };
 
 /** Staff "view as client" progress: the client's weigh-ins and circumferences, read-only. */

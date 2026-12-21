@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
 import { firstNameOf, loadClientDashboardData } from "@/lib/dashboard-data";
@@ -13,7 +13,7 @@ import OverviewContent from "@/app/dashboard/overview-content";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: `${t(lang, "dash.tab.overview")} · ${BRAND_NAME}` };
+  return { title: pageTitle(t(lang, "dash.tab.programme")) };
 }
 
 /** One stable clock read for the whole server render. */

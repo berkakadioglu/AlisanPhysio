@@ -151,6 +151,7 @@ const en: Dict = {
   "ed.dose.reps": "reps",
   "ed.dose.sec": "sec",
   "ed.dose.min": "min",
+  "ed.dose.hold": "hold",
   "ed.row.repPresets": "Rep presets",
   "ed.row.timePresets": "Time presets",
   "ed.row.eachSide": "Each side",
@@ -1224,6 +1225,8 @@ const en: Dict = {
   "share.msg.titled": "the “{title}” program is ready.",
   "share.msg.open": "Open it on your phone, the videos play right in the page:",
   "share.pageTitle": "{month} program",
+  "title.review": "Monthly review",
+  "title.signIn": "Sign in",
 
   // Share dialog (admin).
   "share.button": "Share",
@@ -1629,6 +1632,7 @@ const tr: Dict = {
   "ed.dose.reps": "tekrar",
   "ed.dose.sec": "sn",
   "ed.dose.min": "dk",
+  "ed.dose.hold": "bekleme",
   "ed.row.repPresets": "Hazır tekrar değerleri",
   "ed.row.timePresets": "Hazır süre değerleri",
   "ed.row.eachSide": "Her iki taraf",
@@ -2699,6 +2703,8 @@ const tr: Dict = {
   "share.msg.titled": "“{title}” programı hazır.",
   "share.msg.open": "Telefonundan aç, videolar sayfanın içinde oynuyor:",
   "share.pageTitle": "{month} programı",
+  "title.review": "Ay değerlendirmesi",
+  "title.signIn": "Giriş",
 
   "share.button": "Paylaş",
   "share.title": "Programı paylaş",

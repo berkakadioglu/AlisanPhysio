@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import type { Profile, ClientProgram, ProgramReview } from "@/lib/types";
 import { bucketForMonthStart, type Bucket } from "@/lib/month";
 import { isLang, t, type Lang } from "@/lib/i18n";
@@ -20,7 +20,7 @@ import SendNotificationButton from "./send-notification-button";
 import ProgramReviewsList from "./program-reviews-list";
 
 export const metadata: Metadata = {
-  title: `Client · ${BRAND_NAME}`,
+  title: pageTitle("Client"),
 };
 
 type ProgramWithCount = ClientProgram & {

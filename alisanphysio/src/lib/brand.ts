@@ -1,6 +1,8 @@
 export const BRAND = {
   name: "Train with Alisan",
   shortName: "TWA",
+  /** The name under the icon on a phone's home screen. */
+  homeScreenName: "Alisan",
   trainerName: "Alişan Alpdoğan",
   tagline: {
     en: "Personal training and physiotherapy, built around you.",
@@ -14,6 +16,11 @@ export const BRAND = {
  * serves the site as a secondary address; canonicals point search engines here.
  */
 export const SITE_URL = "https://www.trainwithalisan.com";
+
+/** A browser tab title: "<Page> | Train with Alisan". */
+export function pageTitle(page: string): string {
+  return `${page} | ${BRAND.name}`;
+}
 
 /**
  * Alişan's WhatsApp number for the client's "Tell Alişan" (after a workout)

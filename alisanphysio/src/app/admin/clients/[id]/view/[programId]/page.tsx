@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
 import { clientViewBase } from "@/lib/client-view";
@@ -12,7 +12,7 @@ import type { ExerciseWithVideo } from "@/lib/program-detail";
 import ProgrammeDetailContent from "@/app/dashboard/[programId]/programme-detail-content";
 
 export const metadata: Metadata = {
-  title: `Program · ${BRAND_NAME}`,
+  title: pageTitle("Program"),
 };
 
 export default async function ClientViewProgrammeDetailPage({

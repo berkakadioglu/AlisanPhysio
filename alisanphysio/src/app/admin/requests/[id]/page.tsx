@@ -5,7 +5,7 @@ import { ArrowLeft, CalendarCheck, CalendarClock, Mail } from "lucide-react";
 import { assessmentPlanLabel, type AssessmentRequest } from "@/lib/assessment";
 import { requireAdmin } from "@/lib/admin-auth";
 import { bmiCategory, computeBmi } from "@/lib/bmi";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { fmsCopy } from "@/lib/fms-copy";
 import type { FmsBooking } from "@/lib/fms";
 import { programTimeZone } from "@/lib/month";
@@ -20,7 +20,7 @@ import RequestStatusBadge from "../request-status-badge";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: `${t(lang, "requests.metaTitle")} · ${BRAND_NAME}` };
+  return { title: pageTitle(t(lang, "requests.metaTitle")) };
 }
 
 function formatDate(value: string | null, lang: Lang) {

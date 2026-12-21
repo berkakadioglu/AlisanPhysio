@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/admin-auth";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { loadLibrary } from "@/lib/categories";
 import AdminHeader from "@/app/admin/admin-header";
 import LibraryManager from "./library-manager";
 
 export const metadata: Metadata = {
-  title: `Exercise library · ${BRAND_NAME}`,
+  title: pageTitle("Exercise library"),
 };
 
 type Query = { q?: string | string[]; edit?: string | string[] };

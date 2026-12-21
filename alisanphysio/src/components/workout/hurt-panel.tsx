@@ -7,7 +7,7 @@
  * with the exercise's name. `number` defaults to COACH_WHATSAPP (tests pass one).
  */
 import { useId, useState } from "react";
-import { MessageCircle } from "lucide-react";
+import WhatsAppIcon from "@/components/whatsapp-icon";
 import { t, type Lang } from "@/lib/i18n";
 import { COACH_WHATSAPP, coachWhatsAppUrl } from "@/lib/brand";
 import { hurtMessage } from "./workout-text";
@@ -55,7 +55,7 @@ export default function HurtPanel({
                 rel="noopener noreferrer"
                 className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-border text-[15px] font-bold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
-                <MessageCircle aria-hidden className="h-[18px] w-[18px]" />
+                <WhatsAppIcon className="h-[18px] w-[18px]" />
                 {t(lang, "wo.hurt.msg")}
               </a>
             )}

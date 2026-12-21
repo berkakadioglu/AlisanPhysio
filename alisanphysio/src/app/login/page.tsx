@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import LoginForm from "./login-form";
 import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import LanguageToggle from "@/app/language-toggle";
 import ThemeToggle from "@/app/theme-toggle";
 
-export const metadata: Metadata = {
-  title: `Sign in | ${BRAND_NAME}`,
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: pageTitle(t(await getLang(), "title.signIn")),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function LoginPage() {
   const lang = await getLang();

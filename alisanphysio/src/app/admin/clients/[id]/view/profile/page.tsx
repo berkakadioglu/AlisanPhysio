@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,7 +11,7 @@ import DashboardSectionIntro from "@/components/dashboard-section-intro";
 import ProfileView, { type ProfileData } from "@/app/dashboard/profile/profile-view";
 
 export const metadata: Metadata = {
-  title: `Profile · ${BRAND_NAME}`,
+  title: pageTitle("Profile"),
 };
 
 /** Staff "view as client" profile: the client's details and notes, read-only. */

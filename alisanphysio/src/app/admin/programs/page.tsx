@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, CalendarDays } from "lucide-react";
 import { requireStaff } from "@/lib/admin-auth";
+import { pageTitle } from "@/lib/brand";
 import { isProgramId, loadCatalogPrograms } from "@/lib/catalog-programs";
 import { getLang } from "@/lib/i18n-server";
 import { t, type Lang } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export async function generateMetadata({ searchParams }: {
   searchParams: Promise<Query>;
 }): Promise<Metadata> {
   const [lang, query] = await Promise.all([getLang(), searchParams]);
-  return { title: t(lang, query.tab === SAVED_DAYS_TAB ? "sd.heading" : "catalog.heading") };
+  return { title: pageTitle(t(lang, query.tab === SAVED_DAYS_TAB ? "sd.heading" : "catalog.heading")) };
 }
 
 /** Programmes | Saved days. Links (not ARIA tabs): each tab is its own URL. */

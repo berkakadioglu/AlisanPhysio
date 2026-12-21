@@ -9,7 +9,8 @@
  * No hooks: server and client. `number` defaults to COACH_WHATSAPP (tests
  * pass one).
  */
-import { Check, MessageCircle } from "lucide-react";
+import { Check } from "lucide-react";
+import WhatsAppIcon from "@/components/whatsapp-icon";
 import { t, type Lang } from "@/lib/i18n";
 import { COACH_WHATSAPP, coachWhatsAppUrl } from "@/lib/brand";
 import type { WorkoutLogEntry } from "@/lib/workout";
@@ -99,7 +100,7 @@ export function DoneCard({
           rel="noopener noreferrer"
           className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-surface text-[15px] font-bold text-foreground ${FOCUS}`}
         >
-          <MessageCircle aria-hidden className="h-[18px] w-[18px]" />
+          <WhatsAppIcon className="h-[18px] w-[18px]" />
           {t(lang, "wo.done.tell")}
         </a>
       )}

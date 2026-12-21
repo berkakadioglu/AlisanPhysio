@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
 import { loadClientAppointmentsForStaff } from "@/lib/client-view";
@@ -15,7 +15,7 @@ import AppointmentLocalTime from "@/app/dashboard/appointment-local-time";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: `${t(lang, "schedule.metaTitle")} · ${BRAND_NAME}` };
+  return { title: pageTitle(t(lang, "schedule.metaTitle")) };
 }
 
 /** Staff "view as client" schedule: the client's appointments as they see them, read-only. */

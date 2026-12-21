@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, ExternalLink, FileDown, Loader2, MessageCircle, Share2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, FileDown, Loader2, Share2, X } from "lucide-react";
 import { LANGS, formatMonth, type Lang } from "@/lib/i18n";
 import { pdfFileName } from "@/lib/pdf/file-name";
 import {
@@ -25,6 +25,7 @@ import { newExportToken } from "@/lib/pdf-download";
 import { useExportWatch } from "@/components/use-export-watch";
 import { displayLink, shareMessage, shareOrigin, shareUrl, whatsappUrl } from "@/lib/share-link";
 import type { ShareState } from "@/lib/share-state";
+import WhatsAppIcon from "@/components/whatsapp-icon";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import { newProgramShareLink, setProgramShare } from "./share-actions";
@@ -551,7 +552,7 @@ function Panel({
                 className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 text-[15px] font-bold text-brand-solid-fg transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                 data-twa-share-whatsapp
               >
-                <MessageCircle className="h-4 w-4" aria-hidden />
+                <WhatsAppIcon className="h-4 w-4" />
                 {t("share.whatsapp")}
                 <span className="sr-only">{t("share.newTab")}</span>
               </a>
@@ -639,7 +640,7 @@ function DisabledAction({ children }: { children: ReactNode }) {
       disabled
       className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 text-[15px] font-bold text-brand-solid-fg opacity-40"
     >
-      <MessageCircle className="h-4 w-4" aria-hidden />
+      <WhatsAppIcon className="h-4 w-4" />
       {children}
     </button>
   );

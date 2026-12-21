@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
 import { loadNutritionPlan, nutritionEnabled } from "@/lib/nutrition";
@@ -8,7 +8,7 @@ import { getLang } from "@/lib/i18n-server";
 import { ClientNutritionView } from "@/app/dashboard/nutrition/nutrition-content";
 
 export const metadata: Metadata = {
-  title: `Nutrition · ${BRAND_NAME}`,
+  title: pageTitle("Nutrition"),
 };
 
 /** Staff "view as client" nutrition: the client's plan, read-only. */

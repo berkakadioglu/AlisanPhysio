@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/admin-auth";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { mondayOfISO } from "@/lib/scheduling";
@@ -21,7 +21,7 @@ import SchedulingManager, {
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: `${t(lang, "schedule.metaTitle")} · ${BRAND_NAME}` };
+  return { title: pageTitle(t(lang, "schedule.metaTitle")) };
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
