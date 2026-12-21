@@ -2,7 +2,7 @@
 
 /** The deck's smaller parts: the stopwatch, the row of tiles, the sheets, the end of a workout. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, List } from "lucide-react";
+import { Ban, Check, List } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import type { ViewDay } from "@/lib/programme-view";
 import { localDay, trainingWeek } from "@/lib/week";
@@ -14,6 +14,8 @@ import {
   type WorkoutLogEntry,
   type WorkoutSession,
 } from "@/lib/workout";
+import type { PainReport } from "@/lib/pain";
+import { PainRow } from "@/components/pain/pain-parts";
 import { doseLine, formatClock, nameList } from "@/components/workout/workout-text";
 import Sheet, { SHEET_BUTTON_MAIN, SHEET_BUTTON_QUIET } from "@/components/sheet";
 import WeekDots from "@/components/week-dots";
@@ -58,6 +60,7 @@ export function Tiles({
   day,
   asks,
   session,
+  hurts,
   onGo,
   onAll,
 }: {
@@ -65,6 +68,8 @@ export function Tiles({
   day: ViewDay;
   asks: readonly ExerciseAsk[];
   session: WorkoutSession;
+  /** Per exercise: reported in this workout. */
+  hurts: readonly boolean[];
   onGo: (position: number) => void;
   onAll: () => void;
 }) {
@@ -92,17 +97,30 @@ export function Tiles({
               type="button"
               onClick={() => onGo(i)}
               aria-current={i === at || undefined}
-              aria-label={done ? `${exercise.name}, ${t(lang, "deck.done")}` : exercise.name}
+              aria-label={[
+                exercise.name,
+                done && t(lang, "deck.done"),
+                asks[i].off && t(lang, "adjust.off"),
+                hurts[i] && t(lang, "pain.reported"),
+              ]
+                .filter(Boolean)
+                .join(", ")}
               className={styles.tile}
               data-twa-done={done || undefined}
               data-twa-optional={asks[i].optional || undefined}
               data-twa-dim={session.skipped[i] || asks[i].off || undefined}
+              data-twa-hurts={hurts[i] || undefined}
               data-twa-tile
             >
               <Still videoId={exercise.videoId} vertical={exercise.vertical} />
               {done && (
                 <span aria-hidden className={styles.tileCheck}>
                   <Check strokeWidth={3.4} />
+                </span>
+              )}
+              {asks[i].off && (
+                <span aria-hidden className={styles.tileOff}>
+                  <Ban strokeWidth={2.4} />
                 </span>
               )}
             </button>
@@ -140,7 +158,9 @@ export function AllExercisesSheet({
         {day.exercises.map((exercise, i) => {
           const ask = asks[i];
           const done = isComplete(session, asks, i);
-          const note = session.skipped[i]
+          const note = ask.off
+            ? t(lang, "adjust.off")
+            : session.skipped[i]
             ? t(lang, "deck.skipped")
             : ask.optional
               ? `${doseLine(lang, ask)} · ${t(lang, "view.optional")}`
@@ -236,11 +256,16 @@ export function FinishedScreen({
   entry,
   log,
   saved,
+  pain,
+  onWords,
   onBack,
 }: {
   lang: Lang;
   entry: WorkoutLogEntry;
   log: readonly WorkoutLogEntry[];
+  /** What hurt in this workout. */
+  pain: readonly PainReport[];
+  onWords: (report: PainReport) => void;
   /** False in the staff preview: nothing was kept. */
   saved: boolean;
   onBack: () => void;
@@ -269,6 +294,9 @@ export function FinishedScreen({
         <p className="mb-5 text-[17px] leading-[1.45] text-foreground">
           {t(lang, saved ? "deck.saved" : "deck.previewOnly")} {left}
         </p>
+        {pain.map((report) => (
+          <PainRow key={report.id} lang={lang} report={report} onOpen={() => onWords(report)} />
+        ))}
         <button type="button" onClick={onBack} className={SHEET_BUTTON_MAIN}>
           {t(lang, "deck.backToDays")}
         </button>

@@ -997,8 +997,8 @@ export const MARKETING = {
     eyebrow: { en: "Privacy", tr: "Gizlilik" },
     title: { en: "Your data, in plain words.", tr: "Verilerin, sade bir dille." },
     intro: {
-      en: "This page covers the free-call booking and the assessment form on this site.",
-      tr: "Bu sayfa, bu sitedeki ücretsiz görüşme randevusunu ve değerlendirme formunu kapsar.",
+      en: "This page covers the free-call booking and the assessment form on this site, and what is kept when you train with a program here.",
+      tr: "Bu sayfa, bu sitedeki ücretsiz görüşme randevusunu, değerlendirme formunu ve buradaki bir programla çalışırken neyin tutulduğunu kapsar.",
     },
     sections: [
       {
@@ -1020,6 +1020,20 @@ export const MARKETING = {
         body: {
           en: "In this site's database at Supabase, a hosted database service. It travels there over an encrypted connection.",
           tr: "Bu sitenin Supabase'teki veritabanında. Supabase, barındırılan bir veritabanı hizmetidir. Bilgilerin oraya şifreli bir bağlantıyla gider.",
+        },
+      },
+      {
+        heading: { en: "Your workouts", tr: "Antrenmanların" },
+        body: {
+          en: "If you train with a program here, we keep the days you opened it and the workouts you finish: when, how long and which exercises. In the app only you and Alişan see them. Ask him to remove them and he will.",
+          tr: "Buradaki bir programla çalışıyorsan, programı açtığın günleri ve bitirdiğin antrenmanları tutuyoruz: ne zaman, ne kadar sürdü ve hangi hareketler. Uygulamada bunları yalnızca sen ve Alişan görür. Silinmesini istersen ona söylemen yeter.",
+        },
+      },
+      {
+        heading: { en: "Pain reports", tr: "Ağrı bildirimleri" },
+        body: {
+          en: "If you tell us an exercise hurts, we keep the exercise, how much it hurt, when, and any words you add. This is health information, so in the app only you and Alişan see it. You can remove a report yourself on that day's workout screen, or ask Alişan to remove it later.",
+          tr: "Bir hareketin ağrı yaptığını bildirirsen hareketi, ne kadar ağrıdığını, zamanını ve eklediğin sözleri tutuyoruz. Bu bir sağlık bilgisidir, bu yüzden uygulamada yalnızca sen ve Alişan görür. Bildirimi o günkü antrenman ekranında kendin kaldırabilir ya da sonradan Alişan'dan silmesini isteyebilirsin.",
         },
       },
       {

@@ -1,0 +1,104 @@
+/**
+ * Reading the training records of migration 0025. A database without it has
+ * none ("ready" is false), and a failed read only leaves the records out: the
+ * program is what the page is for. Staff can read every row, so every query
+ * names the client or the program itself.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseAdjustments, type Adjustment } from "@/lib/adjustments";
+import { PAIN_COLUMNS, painReport, type PainReport, type PainRow } from "@/lib/pain";
+import { isMissing, type DbError } from "@/lib/records";
+import type { WorkoutLogEntry } from "@/lib/workout";
+
+/** A workout as the server has it: enough for "Last done" and the week. */
+export interface KnownWorkout {
+  /** Null when Alişan deleted the program. */
+  program: string | null;
+  entry: WorkoutLogEntry;
+}
+
+const WORKOUTS_MAX = 200;
+const REPORTS_MAX = 60;
+
+function noted(what: string, error: DbError | null): boolean {
+  if (!error) return true;
+  if (isMissing(error)) return false;
+  console.error(`[records] ${what} could not be read`, error.code);
+  return true;
+}
+
+export async function loadWorkouts(supabase: SupabaseClient, clientId: string): Promise<{ ready: boolean; workouts: KnownWorkout[] }> {
+  const { data, error } = await supabase
+    .from("workouts")
+    .select("id, program_id, day_number, day_title, started_at, finished_at, seconds, exercises_done, exercises_total")
+    .eq("client_id", clientId)
+    .order("finished_at", { ascending: false })
+    .limit(WORKOUTS_MAX)
+    .returns<
+      {
+        id: string;
+        program_id: string | null;
+        day_number: number;
+        day_title: string;
+        started_at: string;
+        finished_at: string;
+        seconds: number;
+        exercises_done: number;
+        exercises_total: number;
+      }[]
+    >();
+  return {
+    ready: noted("workouts", error),
+    workouts: (data ?? []).map((row) => ({
+      program: row.program_id,
+      entry: {
+        id: row.id,
+        dayNumber: row.day_number,
+        dayTitle: row.day_title,
+        startedAt: Date.parse(row.started_at),
+        finishedAt: Date.parse(row.finished_at),
+        seconds: row.seconds,
+        done: row.exercises_done,
+        total: row.exercises_total,
+        leftOut: [],
+        exercises: null,
+      },
+    })),
+  };
+}
+
+/**
+ * Whose workouts may leave a phone when the client signs out there: all their
+ * programs, once the server has a place for the workouts. Until then, none.
+ */
+export async function programsToForget(supabase: SupabaseClient, clientId: string): Promise<string[]> {
+  const [{ error }, { data }] = await Promise.all([
+    supabase.from("workouts").select("id").eq("client_id", clientId).limit(1),
+    supabase.from("programs").select("id").eq("client_id", clientId).returns<{ id: string }[]>(),
+  ]);
+  return error ? [] : (data ?? []).map((program) => program.id);
+}
+
+export async function loadPainReports(supabase: SupabaseClient, clientId: string): Promise<PainReport[]> {
+  const { data, error } = await supabase
+    .from("pain_reports")
+    .select(PAIN_COLUMNS)
+    .eq("client_id", clientId)
+    .order("reported_at", { ascending: false })
+    .limit(REPORTS_MAX)
+    .returns<PainRow[]>();
+  noted("pain reports", error);
+  return (data ?? []).map(painReport);
+}
+
+/** What is skipped or changed in one program right now, oldest first. */
+export async function loadAdjustments(supabase: SupabaseClient, programId: string): Promise<Adjustment[]> {
+  const { data, error } = await supabase
+    .from("program_adjustments")
+    .select("id, exercise_key, exercise_name, kind, replacement, message, created_at")
+    .eq("program_id", programId)
+    .is("taken_back_at", null)
+    .order("created_at", { ascending: true });
+  noted("adjustments", error);
+  return parseAdjustments(data);
+}

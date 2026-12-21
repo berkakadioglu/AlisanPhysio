@@ -5,9 +5,10 @@ import { useId, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
-import { changeOwnPassword, chooseLanguage, signOut } from "@/app/dashboard/actions";
+import { changeOwnPassword, chooseLanguage } from "@/app/dashboard/actions";
 import { useToast } from "@/app/toast";
 import Sheet, { SHEET_BUTTON_MAIN } from "@/components/sheet";
+import SignOutForm from "@/components/workout/sign-out-form";
 import { LANGS, t, type Lang } from "@/lib/i18n";
 import type { ProgramPage } from "@/lib/program-home-data";
 import { applyThemeChoice, readThemeChoice, type ThemeChoice } from "@/lib/theme";
@@ -21,11 +22,14 @@ const LANGUAGE_NAME: Record<Lang, string> = { en: "English", tr: "Türkçe" };
 export default function AccountMenu({
   lang,
   client,
+  forget,
   credit,
   onClose,
 }: {
   lang: Lang;
   client: ProgramPage["client"];
+  /** The programs whose workouts leave the phone with the client. */
+  forget: readonly string[];
   credit?: ReactNode;
   onClose: () => void;
 }) {
@@ -108,12 +112,10 @@ export default function AccountMenu({
             </LinkPulse>
           </Link>
         )}
-        <form action={signOut}>
-          <button type="submit" className={`${ROW} ${TAP}`}>
-            <span className="flex-1">{t(lang, "common.signOut")}</span>
-            <LogOut aria-hidden className="size-5 text-muted-foreground" />
-          </button>
-        </form>
+        <SignOutForm lang={lang} client={client.staff ? null : client.id} forget={forget} buttonClassName={`${ROW} ${TAP}`}>
+          <span className="flex-1">{t(lang, "common.signOut")}</span>
+          <LogOut aria-hidden className="size-5 text-muted-foreground" />
+        </SignOutForm>
         {credit != null && <p className="border-t border-border pt-4 text-center text-xs text-muted-foreground">{credit}</p>}
       </div>
     </Sheet>

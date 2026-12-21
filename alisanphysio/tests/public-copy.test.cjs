@@ -189,8 +189,15 @@ test("/privacy is a public, indexed page", () => {
   assert.equal(INDEXABLE_PATHS.includes("/privacy"), true);
   assert.equal(PUBLIC_PATHS.includes("/privacy"), true);
   assert.equal(typeof PRIVACY_CONTACT, "string");
-  // Covers: what is collected, why, where, who sees it, how long, deletion.
-  assert.equal(MARKETING.privacy.sections.length, 6);
+  // Covers: what is collected, why, where, workouts, pain reports, who sees it, how long, deletion.
+  assert.equal(MARKETING.privacy.sections.length, 8);
+  for (const heading of ["Your workouts", "Pain reports"]) {
+    const { body } = MARKETING.privacy.sections.find((s) => s.heading.en === heading);
+    assert.match(body.en, /only you and Alişan see/);
+    assert.match(body.en, /remove/);
+    assert.match(body.tr, /yalnızca sen ve Alişan görür/);
+    assert.match(body.tr, /sil/i);
+  }
 });
 
 test("Turkish public copy says 'görüşme', never 'Randevu al'", () => {

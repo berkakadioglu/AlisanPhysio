@@ -447,7 +447,9 @@ test("the deck's copy: no em or en dashes, Turkish says 'sen', English says 'pro
 
 test("view-as-client keeps everything in memory: the dashboard passes the program id only to the client, the link page a hash", () => {
   const home = readSrc("components/client-home/client-home.tsx");
-  assert.match(home, /workoutScope: readOnly \? null : \(program\?\.id \?\? null\)/);
+  assert.match(home, /const programId = program\?\.id \?\? null;/);
+  assert.match(home, /workoutScope: readOnly \? null : programId,/);
+  assert.match(home, /const recorder = readOnly \|\| client\.staff \? null : client\.id;/, "nothing of staff, or from the preview, is sent");
   const page = readSrc("app/p/[token]/page.tsx");
   assert.match(page, /workoutScope=\{workoutScopeForToken\(token\)\}/);
   assert.doesNotMatch(page, /workoutScope=\{token\}/);

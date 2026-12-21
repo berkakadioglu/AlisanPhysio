@@ -19,3 +19,18 @@ export function normalizedExerciseName(name: string): string {
 export function exerciseKey(libraryId: string | null | undefined, name: string): string {
   return libraryId || normalizedExerciseName(name);
 }
+
+/**
+ * A record and an exercise mean the same one: the key, or else the name,
+ * because an exercise can join the library (or lose its entry) after the
+ * record was made.
+ */
+export function sameExercise(
+  record: { key: string; name: string },
+  exercise: { name: string; libraryId?: string | null },
+): boolean {
+  return (
+    record.key === exerciseKey(exercise.libraryId, exercise.name) ||
+    normalizedExerciseName(record.name) === normalizedExerciseName(exercise.name)
+  );
+}

@@ -1,11 +1,13 @@
 import type { NextRequest } from "next/server";
 import { requireStaff } from "@/lib/admin-auth";
+import { adjustRows } from "@/lib/adjustments";
 import { clientAddressUrl } from "@/lib/client-address";
 import { loadUsername } from "@/lib/client-username";
 import { isLang, type Lang } from "@/lib/i18n";
 import type { Program } from "@/lib/types";
 import type { ProgramDoc } from "@/lib/pdf/program-pdf";
 import { exportProgramPdf, groupIntoDays, pdfFileName, pdfVariantOf, type RawExercise } from "@/lib/pdf/build";
+import { loadAdjustments } from "@/lib/records-data";
 import { enabledShareUrl, loadShareState } from "@/lib/share-state";
 import { deliverPdf, deliveryFailure, pdfDelivery } from "@/lib/pdf/delivery";
 
@@ -47,7 +49,7 @@ export async function GET(
     .maybeSingle<Program>();
   if (!program) return deliveryFailure(delivery, 404, "Not found");
 
-  const [{ data: exRows }, { data: dayRows }, { data: profile }, share, username] =
+  const [{ data: exRows }, { data: dayRows }, { data: profile }, share, username, adjustments] =
     await Promise.all([
       supabase
         .from("exercises")
@@ -70,6 +72,7 @@ export async function GET(
         .maybeSingle<{ full_name: string | null }>() : Promise.resolve({ data: null }),
       loadShareState(supabase, id),
       program.kind === "client" ? loadUsername(supabase, program.client_id) : null,
+      program.kind === "client" ? loadAdjustments(supabase, id) : [],
     ]);
 
   const exercises: RawExercise[] = (exRows ?? []).map((e) => ({
@@ -82,7 +85,8 @@ export async function GET(
     notes: program.notes,
     monthStart: program.month_start_date,
     clientName: program.kind === "client" ? profile?.full_name?.trim() || null : null,
-    days: groupIntoDays(dayRows ?? [], exercises),
+    // The month as the client sees it now: without what is skipped, with what was changed.
+    days: groupIntoDays(dayRows ?? [], adjustRows(exercises, adjustments)),
     // A client's month carries their own address, in the language of the PDF.
     shareUrl: username
       ? clientAddressUrl(username, program.month_start_date, lang, url.origin)

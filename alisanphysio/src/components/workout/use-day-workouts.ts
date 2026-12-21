@@ -19,6 +19,7 @@ import {
   finishEntry,
   isStale,
   isStarted,
+  mergeLogs,
   newSession,
   parseStoredSession,
   serializeSession,
@@ -37,16 +38,7 @@ import {
   writeStoredWorkout,
   writeWorkoutLog,
 } from "./workout-storage";
-
-/** A random id made on the phone (also on a page without https, where randomUUID is missing). */
-function recordId(): string {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  const hex = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
+import { recordId } from "./record-id";
 
 /** A tone this long after its moment is only confusing. */
 const LATE_MS = 1500;
@@ -73,17 +65,35 @@ export interface DayWorkouts {
   finish: (dayIndex: number, markRest: boolean) => WorkoutLogEntry | null;
 }
 
+const NONE: readonly WorkoutLogEntry[] = [];
+
 /** Worth keeping: started, or an optional exercise was skipped. */
 const kept = (s: WorkoutSession) => isStarted(s) || s.skipped.some(Boolean);
 
-export function useDayWorkouts({ days, scope }: { days: ViewDay[]; scope: string | null }): DayWorkouts {
+export function useDayWorkouts({
+  days,
+  scope,
+  known = NONE,
+  onRecord,
+}: {
+  days: ViewDay[];
+  scope: string | null;
+  /** The program's workouts the server has: another phone's, or from before signing out. */
+  known?: readonly WorkoutLogEntry[];
+  /** A workout was written down. */
+  onRecord?: (entry: WorkoutLogEntry) => void;
+}): DayWorkouts {
   const asks = useMemo(() => days.map((day) => day.exercises.map(exerciseAsk)), [days]);
-  const prints = useMemo(() => days.map((day) => dayFingerprint(day.exercises.map((e) => e.name))), [days]);
+  const prints = useMemo(() => days.map((day) => dayFingerprint(day.exercises.map((e) => e.planned ?? e.name))), [days]);
   const untouched = useMemo(() => asks.map((a) => newSession(a)), [asks]);
   const [state, setState] = useState<State>({ ready: false, sessions: {}, log: [] });
   const ref = useRef(state);
   /** The days `state.sessions` belong to. */
   const printsRef = useRef<string[]>([]);
+  const onRecordRef = useRef(onRecord);
+  useEffect(() => {
+    onRecordRef.current = onRecord;
+  }, [onRecord]);
 
   const commit = useCallback((next: State) => {
     ref.current = next;
@@ -102,8 +112,8 @@ export function useDayWorkouts({ days, scope }: { days: ViewDay[]; scope: string
   useEffect(() => {
     removeLegacyWorkouts(scope);
     const now = Date.now();
-    let log = scope ? readWorkoutLog(scope) : ref.current.log;
-    let closed = false;
+    let log = mergeLogs(scope ? readWorkoutLog(scope) : ref.current.log, known);
+    const closed: WorkoutLogEntry[] = [];
     const sessions: Record<number, WorkoutSession> = {};
     days.forEach((day, i) => {
       // An open page keeps what it shows; its ticks still have to fit today's sets.
@@ -121,15 +131,16 @@ export function useDayWorkouts({ days, scope }: { days: ViewDay[]; scope: string
       const entry = finishEntry(stored, asks[i], { id: recordId(), dayNumber: i + 1, dayTitle: day.title }, at);
       if (entry) {
         log = addLogEntry(log, entry);
-        closed = true;
+        closed.push(entry);
       }
       removeStoredWorkout(scope, i + 1);
     });
-    if (closed) writeWorkoutLog(scope, log);
+    if (closed.length) writeWorkoutLog(scope, log);
     printsRef.current = prints;
     // The phone's storage is the outside world this effect reads from.
     commit({ ready: true, sessions, log });
-  }, [scope, days, asks, prints, commit]);
+    for (const entry of closed) onRecordRef.current?.(entry);
+  }, [scope, days, asks, prints, known, commit]);
 
   useEffect(() => {
     const saveAll = () => {
@@ -195,7 +206,10 @@ export function useDayWorkouts({ days, scope }: { days: ViewDay[]; scope: string
       const session = workoutStep(before, { type: "finish", markRest, now }, asks[dayIndex]);
       const entry = finishEntry(session, asks[dayIndex], { id: recordId(), dayNumber: dayIndex + 1, dayTitle: day.title }, now);
       const log = entry ? addLogEntry(cur.log, entry) : cur.log;
-      if (entry) writeWorkoutLog(scope, log);
+      if (entry) {
+        writeWorkoutLog(scope, log);
+        onRecordRef.current?.(entry);
+      }
       removeStoredWorkout(scope, dayIndex + 1);
       const sessions = { ...cur.sessions };
       delete sessions[dayIndex];

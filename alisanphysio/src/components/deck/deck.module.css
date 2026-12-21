@@ -244,6 +244,29 @@
   border: 2px dashed color-mix(in srgb, var(--text) 62%, transparent);
   border-radius: inherit;
 }
+/* Reported today. */
+.tile[data-twa-hurts]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--play-badge);
+  box-shadow: 0 0 0 2px var(--video-tile);
+}
+.tileOff {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.tileOff svg {
+  width: 22px;
+  height: 22px;
+}
 .tileCheck {
   position: absolute;
   inset: 0;
@@ -396,6 +419,10 @@
   opacity: 0.28;
   filter: grayscale(1);
 }
+.page[data-twa-off] .beside,
+.page[data-twa-off] .column > :not([data-twa-note]) {
+  opacity: 0.45;
+}
 .outside {
   position: absolute;
   left: 50%;
@@ -461,10 +488,15 @@
   right: 14px;
   z-index: 1;
 }
+.page[data-twa-tall] .pill {
+  top: calc(var(--tall-h) + 12px);
+}
+/* The same pill once more, unseen: the text beside it keeps exactly its place free. */
 .pillSpace {
   float: right;
-  width: 116px;
   height: 46px;
+  margin: -6px -6px 4px 12px;
+  visibility: hidden;
 }
 
 .dose {
@@ -895,7 +927,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 6px 0 18px;
+  min-height: 44px;
+  padding: 0 18px;
   border-radius: 16px;
   background: var(--brand-solid);
   color: var(--brand-solid-fg);
@@ -905,6 +938,7 @@
   animation: toast 0.24s var(--e);
 }
 .toast button {
+  margin-right: -12px;
   min-height: 48px;
   padding: 0 12px;
   font-weight: 700;
@@ -1055,7 +1089,8 @@
     margin: 0;
     padding: 4px var(--gap) 22px 0;
   }
-  .pill {
+  .pill,
+  .page[data-twa-tall] .pill {
     top: 0;
     right: max(var(--gap), 100vw - var(--right) - var(--column));
   }

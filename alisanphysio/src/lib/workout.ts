@@ -233,7 +233,7 @@ export interface WorkoutSession {
   lastTickAt: number | null;
   /** Ticked units per position, 0..units. */
   ticks: number[];
-  /** Optional exercises skipped today ("Skipped, Undo"). */
+  /** Skipped today: optional ones, and any that hurt. */
   skipped: boolean[];
   /** The exercise on the screen. */
   at: number;
@@ -251,8 +251,8 @@ export type WorkoutAction =
   | { type: "setAll"; position: number; done: boolean; now: number }
   /** Another exercise on the screen. */
   | { type: "go"; position: number; now: number }
-  /** "Skip this exercise" on an optional one. */
-  | { type: "skip"; position: number; now: number }
+  /** "Skip this exercise" on an optional one, or on any that hurts. */
+  | { type: "skip"; position: number; now: number; hurts?: boolean }
   /** The big button of a timed exercise: start, start now, pause, resume. */
   | { type: "timer"; position: number; now: number }
   /** The stopwatch: start, pause, resume. */
@@ -297,9 +297,9 @@ export const isRequired = (asks: readonly ExerciseAsk[], i: number): boolean => 
 export const isSettled = (s: WorkoutSession, asks: readonly ExerciseAsk[], i: number): boolean =>
   Boolean(asks[i]?.off) || Boolean(s.skipped[i]) || isComplete(s, asks, i);
 
-/** The required exercises that are not fully ticked, in order. */
+/** Still open today: required, not fully ticked, and not left out because it hurt. In order. */
 export const notTicked = (s: WorkoutSession, asks: readonly ExerciseAsk[]): number[] =>
-  asks.map((_, i) => i).filter((i) => isRequired(asks, i) && !isComplete(s, asks, i));
+  asks.map((_, i) => i).filter((i) => isRequired(asks, i) && !s.skipped[i] && !isComplete(s, asks, i));
 
 /**
  * Where the set button leads once `from` is settled: the first unsettled
@@ -468,7 +468,7 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
 
     case "skip": {
       const { position } = action;
-      if (!inRange(asks, position) || !asks[position].optional || asks[position].off) return s;
+      if (!inRange(asks, position) || asks[position].off || !(asks[position].optional || action.hurts)) return s;
       if (s.skipped[position] || isComplete(s, asks, position)) return s;
       return { ...s, skipped: withAt(s.skipped, position, true), timer: s.timer?.position === position ? null : s.timer };
     }
@@ -492,7 +492,7 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
 
     case "finish": {
       const ticks = action.markRest
-        ? s.ticks.map((n, i) => (isRequired(asks, i) ? asks[i].units : n))
+        ? s.ticks.map((n, i) => (isRequired(asks, i) && !s.skipped[i] ? asks[i].units : n))
         : s.ticks;
       return { ...s, ticks, timer: null, finishedAt: now };
     }
@@ -515,7 +515,7 @@ export type RecordState =
   | "done"
   /** Some units ticked. */
   | "part"
-  /** An optional exercise the client skipped. */
+  /** Skipped by the client: an optional one, or one that hurt. */
   | "skipped"
   /** Nothing ticked. */
   | "none"
@@ -572,7 +572,9 @@ export function finishEntry(
             : "none";
     return { key: ask.key, name: ask.name, done, asked: ask.units, state };
   });
-  const counted = asks.map((_, i) => i).filter((i) => isRequired(asks, i) || (!asks[i].off && s.ticks[i] > 0));
+  const counted = asks
+    .map((_, i) => i)
+    .filter((i) => (isRequired(asks, i) && !s.skipped[i]) || (!asks[i].off && s.ticks[i] > 0));
   return {
     id,
     dayNumber,
@@ -594,6 +596,12 @@ export function addLogEntry(log: readonly WorkoutLogEntry[], entry: WorkoutLogEn
   return [entry, ...log.filter((e) => entry.id === null || e.id !== entry.id)]
     .sort((a, b) => b.finishedAt - a.finishedAt)
     .slice(0, WORKOUT_LOG_MAX);
+}
+
+/** The phone's log and the server's records as one, newest first; the phone knows more about its own. */
+export function mergeLogs(phone: readonly WorkoutLogEntry[], server: readonly WorkoutLogEntry[]): WorkoutLogEntry[] {
+  const ids = new Set(phone.map((e) => e.id));
+  return [...phone, ...server.filter((e) => !ids.has(e.id))].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, WORKOUT_LOG_MAX);
 }
 
 /** The newest entry for a day ("Last done Thursday, 46 min"), or null. */
@@ -619,7 +627,7 @@ function asExercises(v: unknown): RecordedExercise[] | null {
 }
 
 /** One stored entry, of this version or of the old list (minutes only, no exercises); null when broken. */
-function asLogEntry(v: unknown): WorkoutLogEntry | null {
+export function parseLogEntry(v: unknown): WorkoutLogEntry | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   if (!isInt(o.dayNumber, 1) || typeof o.dayTitle !== "string" || !isTime(o.finishedAt)) return null;
@@ -654,7 +662,7 @@ export function parseLog(raw: string | null | undefined): WorkoutLogEntry[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .map(asLogEntry)
+      .map(parseLogEntry)
       .filter((e): e is WorkoutLogEntry => e !== null)
       .slice(0, WORKOUT_LOG_MAX);
   } catch {
@@ -689,7 +697,7 @@ function fnv1a(text: string): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
-/** The day's exercise names in order (never ids: they change on every Save). */
+/** The day's exercise names in order, as Alişan wrote them (never ids: they change on every Save). */
 export function dayFingerprint(names: readonly string[]): string {
   return `${names.length}-${fnv1a(JSON.stringify(names))}`;
 }

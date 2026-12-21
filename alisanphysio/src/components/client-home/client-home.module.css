@@ -126,6 +126,18 @@
   clip-path: polygon(0 0, 100% 0, 100% 100%);
   content: "";
 }
+/* The client's own line stands on the right. */
+.own {
+  align-self: flex-end;
+  margin: 0 7px 0 0;
+  border-radius: 16px 4px 16px 16px;
+  background: var(--bubble-own);
+}
+.own::before {
+  right: -7px;
+  left: auto;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
 .folded {
   max-height: 4.2em;
   overflow: hidden;

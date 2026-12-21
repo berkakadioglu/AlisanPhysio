@@ -75,7 +75,8 @@ export async function loadOwnNotifications(): Promise<Notification[]> {
   const { supabase, userId } = await requireUser();
   const { data } = await supabase
     .from("notifications")
-    .select("id, user_id, type, title, body, link, read, created_at")
+    // Everything: `params` only exists since migration 0025.
+    .select("*")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(30)

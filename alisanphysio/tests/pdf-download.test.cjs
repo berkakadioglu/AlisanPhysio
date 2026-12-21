@@ -38,6 +38,7 @@ function programDb(found = true) {
       const q = {
         select() { return q; },
         eq() { return q; },
+        is() { return q; },
         order() { return q; },
         async maybeSingle() {
           if (table === "programs")

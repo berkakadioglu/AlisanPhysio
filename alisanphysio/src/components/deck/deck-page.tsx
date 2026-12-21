@@ -5,13 +5,15 @@
  * place), the name, the dose in large numbers, the purpose and the cues. A
  * vertical video stands at the left with the name and the dose beside it.
  */
-import { memo, useMemo, type ReactNode } from "react";
+import { memo, useMemo } from "react";
 import { t, type Lang } from "@/lib/i18n";
+import type { PainReport } from "@/lib/pain";
 import type { ViewExercise } from "@/lib/programme-view";
 import { pageCoaching, type ExerciseAsk } from "@/lib/workout";
 import { youtubeWatchUrl } from "@/lib/youtube";
 import type { CoachingSection } from "@/lib/coaching-blocks";
 import { doseStats } from "@/components/workout/workout-text";
+import { ExerciseNote, HurtsPill } from "@/components/pain/pain-parts";
 import CoachingView from "@/components/programme-view/coaching-view";
 import { RichBlocks } from "@/components/rich-text";
 import Still from "./still";
@@ -56,6 +58,12 @@ export function Dose({ lang, ask }: { lang: Lang; ask: ExerciseAsk }) {
   );
 }
 
+/** "Hurts?" on one exercise: this workout's report, or the last one while it still asks. */
+export interface ExercisePain {
+  now: PainReport | null;
+  before: PainReport | null;
+}
+
 function DeckPage({
   lang,
   exercise,
@@ -63,8 +71,9 @@ function DeckPage({
   current,
   failed,
   onAllSteps,
-  note,
-  pill,
+  pain,
+  onHurts,
+  onFine,
 }: {
   lang: Lang;
   exercise: ViewExercise;
@@ -74,10 +83,11 @@ function DeckPage({
   /** Its video can't play inside another page. */
   failed: boolean;
   onAllSteps: (key: string) => void;
-  /** Above the name: what Alişan changed, or how it went last time. */
-  note?: ReactNode;
-  /** Beside the name: "Hurts?". */
-  pill?: ReactNode;
+  /** Null on the private link page. */
+  pain: ExercisePain | null;
+  /** Only where a report can be saved: never for staff or on the private link page. */
+  onHurts?: (key: string) => void;
+  onFine?: (key: string) => void;
 }) {
   const coaching = useMemo(() => pageCoaching(exercise.instructions), [exercise.instructions]);
   const tall = exercise.vertical && Boolean(exercise.videoId);
@@ -87,6 +97,11 @@ function DeckPage({
       {ask.optional && <span className={styles.chip}>{t(lang, "view.optional")}</span>}
     </>
   );
+  // While the last time's question stands there, its own buttons do the asking.
+  const pill =
+    onHurts && !exercise.off && !pain?.before ? (
+      <HurtsPill lang={lang} reported={Boolean(pain?.now)} onOpen={() => onHurts(exercise.key)} />
+    ) : null;
   return (
     <section
       aria-label={exercise.name}
@@ -115,8 +130,19 @@ function DeckPage({
       </div>
       <div className={styles.text} tabIndex={-1}>
         <div className={styles.column}>
-          {note}
-          {pill && <div className={styles.pillSpace} aria-hidden />}
+          {pill && (
+            <div className={styles.pillSpace} aria-hidden inert>
+              {pill}
+            </div>
+          )}
+          <ExerciseNote
+            lang={lang}
+            exercise={exercise}
+            now={pain?.now ?? null}
+            before={pain?.before ?? null}
+            onFine={onFine && (() => onFine(exercise.key))}
+            onStill={onHurts && (() => onHurts(exercise.key))}
+          />
           {!tall && (
             <>
               {head}

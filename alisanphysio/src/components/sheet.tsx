@@ -14,6 +14,8 @@ export default function Sheet({
   onClose,
   children,
   lead,
+  below,
+  step,
   keepOpen = false,
 }: {
   title: ReactNode;
@@ -22,6 +24,10 @@ export default function Sheet({
   children: ReactNode;
   /** Beside the title (Alişan's avatar). */
   lead?: ReactNode;
+  /** Under the title: a line, or a small link. */
+  below?: ReactNode;
+  /** The sheet shows something else now: its new title is read. */
+  step?: string;
   /** A form or a password shown once: a tap beside it does not close it. */
   keepOpen?: boolean;
 }) {
@@ -38,6 +44,10 @@ export default function Sheet({
     titleRef.current?.focus({ preventScroll: true });
     return () => dialog.close();
   }, []);
+
+  useLayoutEffect(() => {
+    if (step !== undefined) titleRef.current?.focus({ preventScroll: true });
+  }, [step]);
 
   return (
     <dialog
@@ -56,14 +66,17 @@ export default function Sheet({
       <div className="twa-sheet__body">
         <div className="mb-3.5 flex items-start gap-3.5">
           {lead}
-          <h2
-            ref={titleRef}
-            id="twa-sheet-title"
-            tabIndex={-1}
-            className="min-w-0 flex-1 font-display text-[23px] font-extrabold leading-[1.12] tracking-[-0.015em] text-foreground outline-none [overflow-wrap:anywhere]"
-          >
-            {title}
-          </h2>
+          <div className="min-w-0 flex-1">
+            <h2
+              ref={titleRef}
+              id="twa-sheet-title"
+              tabIndex={-1}
+              className="font-display text-[23px] font-extrabold leading-[1.12] tracking-[-0.015em] text-foreground outline-none [overflow-wrap:anywhere]"
+            >
+              {title}
+            </h2>
+            {below}
+          </div>
           <button
             type="button"
             onClick={onClose}

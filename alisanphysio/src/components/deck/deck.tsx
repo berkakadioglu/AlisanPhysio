@@ -10,12 +10,14 @@
  * player is its sibling and lies over the place the page leaves for it
  * (deck.module.css keeps both in the same variables).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
-import type { ViewDay, ViewExercise } from "@/lib/programme-view";
+import type { ViewDay } from "@/lib/programme-view";
 import { hasTicks, nextPosition, type ExerciseAsk, type WorkoutLogEntry, type WorkoutSession } from "@/lib/workout";
 import { youtubeListThumb, youtubeThumb } from "@/lib/youtube";
+import { PainSheet } from "@/components/pain/pain-parts";
+import type { PainDesk } from "@/components/pain/use-pain";
 import type { DayWorkouts } from "@/components/workout/use-day-workouts";
 import { useWakeLock } from "@/components/workout/use-wake-lock";
 import Sheet from "@/components/sheet";
@@ -30,12 +32,8 @@ import styles from "./deck.module.css";
 
 const TIMER_MS = 200;
 const TOAST_MS = 6000;
-
-/** What later screens hang on an exercise's page. */
-export interface DeckExtras {
-  note?: (exercise: ViewExercise, position: number) => ReactNode;
-  pill?: (exercise: ViewExercise, position: number) => ReactNode;
-}
+const NOTICE_MS = 3000;
+const NO_REPORTS: never[] = [];
 
 export default function Deck({
   lang,
@@ -44,7 +42,7 @@ export default function Deck({
   warmId,
   workouts,
   saved,
-  extras,
+  pain = null,
   onClose,
 }: {
   lang: Lang;
@@ -56,7 +54,8 @@ export default function Deck({
   workouts: DayWorkouts;
   /** False in the staff preview. */
   saved: boolean;
-  extras?: DeckExtras;
+  /** "Hurts?"; null on the private link page. */
+  pain?: PainDesk | null;
   onClose: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -115,7 +114,7 @@ export default function Deck({
           session={session}
           workouts={workouts}
           saved={saved}
-          extras={extras}
+          pain={pain}
           failed={failed}
           finished={finished?.entry ?? null}
           onFinished={(entry) => setFinished({ entry, session })}
@@ -125,7 +124,8 @@ export default function Deck({
         />
       )}
       <DeckPlayer
-        videoId={exercise?.videoId ?? null}
+        // What Alişan skipped shows its picture only.
+        videoId={(!exercise?.off && exercise?.videoId) || null}
         warmId={warmId}
         visit={visit.n}
         open={open !== null && !finished}
@@ -147,7 +147,7 @@ function DeckBody({
   session,
   workouts,
   saved,
-  extras,
+  pain,
   failed,
   finished,
   onFinished,
@@ -163,7 +163,7 @@ function DeckBody({
   session: WorkoutSession;
   workouts: DayWorkouts;
   saved: boolean;
-  extras?: DeckExtras;
+  pain: PainDesk | null;
   failed: ReadonlySet<string>;
   finished: WorkoutLogEntry | null;
   onFinished: (entry: WorkoutLogEntry) => void;
@@ -172,10 +172,30 @@ function DeckBody({
   onClose: () => void;
 }) {
   const { act, clock, finish } = workouts;
-  const [sheet, setSheet] = useState<{ kind: "all" | "finish" } | { kind: "steps"; key: string } | null>(null);
-  /** The optional exercise that was just skipped. */
-  const [skipped, setSkipped] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<
+    { kind: "all" | "finish" } | { kind: "steps"; key: string } | { kind: "pain"; position: number; words: boolean } | null
+  >(null);
+  /** The line over the button; `undo` is the exercise that was just skipped. */
+  const [toast, setToast] = useState<{ text: string; undo: number | null } | null>(null);
   const at = session.at;
+
+  const since = session.startedAt;
+  const hurts = useMemo(() => day.exercises.map((exercise) => pain?.find(exercise, since) ?? null), [pain, day, since]);
+  const reported = useMemo(() => {
+    const all = hurts.flatMap((h) => (h?.now ? [h.now] : []));
+    return all.filter((r, i) => all.findIndex((o) => o.id === r.id) === i);
+  }, [hurts]);
+  const positionOf = useCallback((key: string) => day.exercises.findIndex((e) => e.key === key), [day]);
+  const onHurts = useCallback((key: string) => setSheet({ kind: "pain", position: positionOf(key), words: false }), [positionOf]);
+  const onFine = useCallback(
+    (key: string) => {
+      const before = hurts[positionOf(key)]?.before;
+      if (!pain || !before) return;
+      pain.fine(before);
+      setToast({ text: t(lang, "pain.fineToast"), undo: null });
+    },
+    [hurts, positionOf, pain, lang],
+  );
 
   const go = useCallback((position: number) => void act(dayIndex, { type: "go", position }), [act, dayIndex]);
   const { ref: pagerRef, onScroll, onTouch } = usePager({ at, count: day.exercises.length, onSwipe: go, onMoving });
@@ -197,10 +217,10 @@ function DeckBody({
   }, [open, act, dayIndex]);
 
   useEffect(() => {
-    if (skipped === null) return;
-    const id = window.setTimeout(() => setSkipped(null), TOAST_MS);
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), toast.undo === null ? NOTICE_MS : TOAST_MS);
     return () => window.clearTimeout(id);
-  }, [skipped]);
+  }, [toast]);
 
   // The next pictures are on the phone before they are swiped in.
   const ahead = useMemo(
@@ -229,9 +249,9 @@ function DeckBody({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [keys, at, last, go, onClose]);
 
-  function skip() {
-    const after = act(dayIndex, { type: "skip", position: at });
-    setSkipped(at);
+  function skip(hurt = false) {
+    const after = act(dayIndex, { type: "skip", position: at, hurts: hurt });
+    if (!hurt) setToast({ text: t(lang, "deck.skipped"), undo: at });
     const next = nextPosition(after, asks, at);
     if (next !== null) go(next);
   }
@@ -239,7 +259,17 @@ function DeckBody({
   function undoSkip(position: number) {
     act(dayIndex, { type: "undo", position });
     go(position);
-    setSkipped(null);
+    setToast(null);
+  }
+
+  /** The report is safe: say so where the sheet was. */
+  function closePain() {
+    const open = sheet?.kind === "pain" ? sheet : null;
+    const report = open && hurts[open.position]?.now;
+    setSheet(null);
+    if (pain && report && !finished) {
+      setToast({ text: t(lang, pain.arrival(report.id) === "waiting" ? "pain.toastPhone" : "pain.toast"), undo: null });
+    }
   }
 
   function askFinish() {
@@ -257,7 +287,6 @@ function DeckBody({
     if (entry) onFinished(entry);
     else onClose();
   }
-
 
   const steps = sheet?.kind === "steps" ? day.exercises.find((e) => e.key === sheet.key) : undefined;
 
@@ -284,7 +313,15 @@ function DeckBody({
           </button>
         </header>
 
-        <Tiles lang={lang} day={day} asks={asks} session={session} onGo={go} onAll={() => setSheet({ kind: "all" })} />
+        <Tiles
+          lang={lang}
+          day={day}
+          asks={asks}
+          session={session}
+          hurts={hurts.map((h) => Boolean(h?.now))}
+          onGo={go}
+          onAll={() => setSheet({ kind: "all" })}
+        />
 
         <div className={styles.main}>
           <div ref={pagerRef} className={styles.pager} onScroll={onScroll} onPointerDown={onTouch} onWheel={onTouch} data-twa-pager>
@@ -298,8 +335,9 @@ function DeckBody({
                   current={i === at}
                   failed={exercise.videoId !== null && failed.has(exercise.videoId)}
                   onAllSteps={onAllSteps}
-                  note={extras?.note?.(exercise, i)}
-                  pill={extras?.pill?.(exercise, i)}
+                  pain={hurts[i]}
+                  onHurts={pain?.asks ? onHurts : undefined}
+                  onFine={pain?.asks ? onFine : undefined}
                 />
               ) : (
                 <section key={exercise.key} aria-hidden className={styles.page} />
@@ -313,7 +351,7 @@ function DeckBody({
             session={session}
             onAct={(input) => act(dayIndex, input)}
             onGo={go}
-            onSkip={skip}
+            onSkip={() => skip()}
             onFinish={askFinish}
             onGesture={onGesture}
           />
@@ -321,17 +359,31 @@ function DeckBody({
       </div>
 
       <div role="status" className={styles.toastSpace}>
-        {skipped !== null && !finished && (
+        {toast && !finished && (
           <p className={styles.toast} data-twa-toast>
-            {t(lang, "deck.skipped")}
-            <button type="button" onClick={() => undoSkip(skipped)}>
-              {t(lang, "deck.undo")}
-            </button>
+            {toast.text}
+            {toast.undo !== null && (
+              <button type="button" onClick={() => undoSkip(toast.undo!)}>
+                {t(lang, "deck.undo")}
+              </button>
+            )}
           </p>
         )}
       </div>
 
-      {finished && <FinishedScreen lang={lang} entry={finished} log={workouts.log} saved={saved} onBack={onClose} />}
+      {finished && (
+        <FinishedScreen
+          lang={lang}
+          entry={finished}
+          log={workouts.log}
+          saved={saved}
+          pain={pain?.asks ? reported : NO_REPORTS}
+          onWords={(report) =>
+            setSheet({ kind: "pain", position: hurts.findIndex((h) => h?.now?.id === report.id), words: true })
+          }
+          onBack={onClose}
+        />
+      )}
 
       {sheet?.kind === "all" && (
         <AllExercisesSheet
@@ -352,6 +404,36 @@ function DeckBody({
       )}
       {sheet?.kind === "finish" && (
         <FinishSheet lang={lang} asks={asks} session={session} onFinish={save} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.kind === "pain" && pain && day.exercises[sheet.position] && (
+        <PainSheet
+          lang={lang}
+          report={hurts[sheet.position]?.now ?? null}
+          words={sheet.words}
+          arrival={pain.arrival(hurts[sheet.position]?.now?.id ?? "")}
+          onLevel={(level) => {
+            const report = hurts[sheet.position]?.now;
+            if (report) pain.change(report, sheet.words ? { level } : { level, choice: null });
+            else pain.report(day.exercises[sheet.position], { number: dayIndex + 1, title: day.title }, level);
+          }}
+          onChoice={(choice) => {
+            const report = hurts[sheet.position]?.now;
+            if (report) pain.change(report, { choice });
+            closePain();
+            if (choice === "skip") skip(true);
+          }}
+          onWords={(words) => {
+            const report = hurts[sheet.position]?.now;
+            if (report) pain.change(report, { words: words || null });
+          }}
+          onRemove={() => {
+            const report = hurts[sheet.position]?.now;
+            if (report) pain.remove(report);
+            setSheet(null);
+            if (!finished) setToast({ text: t(lang, "pain.removed"), undo: null });
+          }}
+          onClose={closePain}
+        />
       )}
       {steps && (
         <Sheet title={steps.name} closeLabel={t(lang, "deck.close")} onClose={() => setSheet(null)}>

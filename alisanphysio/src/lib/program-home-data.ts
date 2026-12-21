@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { applyAdjustments, type Adjustment } from "@/lib/adjustments";
 import { formatMonth, type Lang } from "@/lib/i18n";
 import { isReviewDue, localToday, programTimeZone, thisMonthISO } from "@/lib/month";
 import { trainingDays, type ExerciseWithVideo } from "@/lib/program-detail";
@@ -12,6 +13,8 @@ import {
   type ReviewState,
 } from "@/lib/program-home";
 import { dayPicture, viewDaysFromTraining, type ViewDay } from "@/lib/programme-view";
+import type { PainReport } from "@/lib/pain";
+import { loadAdjustments, loadPainReports, loadWorkouts, type KnownWorkout } from "@/lib/records-data";
 import type { ProgramDay, Role } from "@/lib/types";
 
 const EXERCISE_COLUMNS =
@@ -34,6 +37,8 @@ export interface ProgramPage {
   homeMonth: string | null;
   /** All of the client's programs: the week counts the workouts of each. */
   programIds: string[];
+  /** What was recorded so far (migration 0025); `ready` is false while the database has no place for it. */
+  records: { ready: boolean; workouts: KnownWorkout[]; pain: PainReport[] };
   client: { id: string; name: string; initials: string; firstName: string | null; since: string | null; staff: boolean };
 }
 
@@ -79,7 +84,7 @@ export async function loadProgramPage(
     now?: Date;
   },
 ): Promise<ProgramPage | null> {
-  const [profile, programs, reviews, messages] = await Promise.all([
+  const [profile, programs, reviews, messages, workouts, pain] = await Promise.all([
     supabase
       .from("profiles")
       .select("full_name, role, created_at, timezone")
@@ -109,6 +114,8 @@ export async function loadProgramPage(
           .order("created_at", { ascending: false })
           .limit(50)
           .returns<{ id: string; title: string; body: string | null; read: boolean; created_at: string }[]>(),
+    loadWorkouts(supabase, clientId),
+    loadPainReports(supabase, clientId),
   ]);
   if (programs.error) throw new Error("Could not load programs");
   if (reviews.error) throw new Error("Could not load program reviews");
@@ -131,16 +138,25 @@ export async function loadProgramPage(
   const isHome = program?.id === pick.home?.id;
 
   let days: ViewDay[] = [];
+  let adjustments: Adjustment[] = [];
   if (program) {
     // The coaching texts of the open month only.
-    const { data, error } = await supabase
-      .from("exercises")
-      .select(EXERCISE_COLUMNS)
-      .eq("program_id", program.id)
-      .order("order_index", { ascending: true })
-      .returns<ExerciseWithVideo[]>();
+    const [{ data, error }, active] = await Promise.all([
+      supabase
+        .from("exercises")
+        .select(EXERCISE_COLUMNS)
+        .eq("program_id", program.id)
+        .order("order_index", { ascending: true })
+        .returns<ExerciseWithVideo[]>(),
+      loadAdjustments(supabase, program.id),
+    ]);
     if (error) throw new Error("Could not load the program");
-    days = daysOf(rows.find((row) => row.id === program.id)?.program_days ?? [], data ?? [], lang);
+    adjustments = active;
+    days = applyAdjustments(
+      daysOf(rows.find((row) => row.id === program.id)?.program_days ?? [], data ?? [], lang),
+      adjustments,
+      lang,
+    );
   }
 
   const reviewed = program !== null && (reviews.data ?? []).some((r) => r.program_id === program.id);
@@ -157,12 +173,13 @@ export async function loadProgramPage(
 
   const fullName = profile.data?.full_name?.trim() || null;
   const name = fullName ?? fallbackName;
+  const firstName = fullName?.split(/\s+/)[0] ?? null;
   // Some programs are older than the account they were written for.
   const since = [profile.data?.created_at?.slice(0, 7), summaries.at(-1)?.monthStart.slice(0, 7)].filter((m): m is string => !!m).sort()[0];
   return {
     program: program && { id: program.id, monthStart: program.monthStart, days },
     monthStart: program?.monthStart ?? thisMonth,
-    items: buildChat({ lang, base, program, pick, messages: coachMessages, review, readOnly, now, timeZone }),
+    items: buildChat({ lang, base, program, pick, messages: coachMessages, pain, adjustments, firstName, review, readOnly, now, timeZone }),
     isHome,
     asksForToday: isHome && program !== null && program.monthStart <= thisMonth,
     today: localToday(now, timeZone),
@@ -176,11 +193,12 @@ export async function loadProgramPage(
       : [],
     homeMonth: isHome ? null : (pick.home?.monthStart ?? null),
     programIds: summaries.map((p) => p.id),
+    records: { ready: workouts.ready, workouts: workouts.workouts, pain },
     client: {
       id: clientId,
       name,
       initials: initialsOf(name, lang),
-      firstName: fullName?.split(/\s+/)[0] ?? null,
+      firstName,
       since: since ? formatMonth(`${since}-01`, lang) : null,
       staff: profile.data?.role === "admin" || profile.data?.role === "manager",
     },

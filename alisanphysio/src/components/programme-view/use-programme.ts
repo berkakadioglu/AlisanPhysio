@@ -9,7 +9,7 @@ import { useEffect, useMemo } from "react";
 import { pageTitle } from "@/lib/brand";
 import type { ViewDay } from "@/lib/programme-view";
 import { localDay } from "@/lib/week";
-import { isStarted, lastEntryFor } from "@/lib/workout";
+import { isStarted, lastEntryFor, type WorkoutLogEntry } from "@/lib/workout";
 import { useNow } from "@/components/deck/use-now";
 import { useDayWorkouts } from "@/components/workout/use-day-workouts";
 import type { DayState } from "./day-cards";
@@ -19,6 +19,8 @@ export function useProgramme({
   title,
   days,
   workoutScope,
+  known,
+  onRecord,
 }: {
   /** The page's own title: back on the days, the tab says it again. */
   title: string;
@@ -29,9 +31,12 @@ export function useProgramme({
    * preview, kept in memory only.
    */
   workoutScope: string | null;
+  /** The signed-in client's page: what the server has of this program, and where a new record goes. */
+  known?: readonly WorkoutLogEntry[];
+  onRecord?: (entry: WorkoutLogEntry) => void;
 }) {
   const { open, openDay, closeDay } = useOpenDay(days.length);
-  const workouts = useDayWorkouts({ days, scope: workoutScope });
+  const workouts = useDayWorkouts({ days, scope: workoutScope, known, onRecord });
   const now = useNow(true, 60_000);
   const today = localDay(now);
 

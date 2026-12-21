@@ -269,7 +269,8 @@ export type NotificationType =
   | "manual"
   | "availability"
   | "appointment_reminder"
-  | "appointment_cancelled";
+  | "appointment_cancelled"
+  | "pain_report";
 
 /** An in-app notification. A user only ever sees their own. */
 export interface Notification {
@@ -278,6 +279,8 @@ export interface Notification {
   type: NotificationType;
   title: string;
   body: string | null;
+  /** The facts behind the text (migration 0025): the reader's language writes the sentence. */
+  params?: Record<string, unknown> | null;
   /** Optional in-app route to open when clicked. */
   link: string | null;
   read: boolean;

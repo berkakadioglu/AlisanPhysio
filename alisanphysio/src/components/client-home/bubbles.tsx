@@ -6,6 +6,7 @@ import Link from "next/link";
 import { markMessageRead } from "@/app/dashboard/actions";
 import RichText from "@/components/rich-text";
 import { t, type Lang } from "@/lib/i18n";
+import type { PainReport } from "@/lib/pain";
 import type { ChatItem } from "@/lib/program-home";
 import { isRichTextEmpty, richTextToPlain } from "@/lib/rich-text";
 import LinkPulse from "./link-pulse";
@@ -114,6 +115,32 @@ export function MessageBubble({ item }: { item: Extract<ChatItem, { kind: "messa
     <Bubble ref={bubble}>
       <p className="font-bold">{item.title}</p>
       {item.body && <p className="whitespace-pre-line">{item.body}</p>}
+      <Time>{item.time}</Time>
+    </Bubble>
+  );
+}
+
+/** The client's own line, on the right. */
+export function PainBubble({ lang, report, time }: { lang: Lang; report: PainReport; time: string }) {
+  return (
+    <div className={`${styles.bubble} ${styles.own}`} data-twa-bubble data-twa-own>
+      <p>{t(lang, "pain.chat", { name: report.name, level: t(lang, `pain.${report.level}.low`) })}</p>
+      {report.words && <p className="whitespace-pre-line">{report.words}</p>}
+      <span className="block text-right text-[12.5px] leading-[1.3] tabular-nums opacity-75">
+        {report.seenAt !== null ? t(lang, "pain.seen", { time }) : time}
+      </span>
+    </div>
+  );
+}
+
+/** Alişan about one exercise: an answer, a skip, a change. */
+export function AboutBubble({ item }: { item: Extract<ChatItem, { kind: "about" }> }) {
+  return (
+    <Bubble>
+      <blockquote className="mb-1.5 mt-0.5 rounded-md border-l-[3px] border-brand bg-foreground/[0.07] px-2.5 py-1 text-sm">
+        {item.exercise}
+      </blockquote>
+      <p className="whitespace-pre-line">{item.text}</p>
       <Time>{item.time}</Time>
     </Bubble>
   );

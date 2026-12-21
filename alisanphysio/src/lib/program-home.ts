@@ -3,7 +3,9 @@
  * with Alişan and in which order. Pure; the server builds it in the client's
  * time zone (lib/program-home-data) and the page only draws it.
  */
+import { type Adjustment } from "@/lib/adjustments";
 import { t, type Lang } from "@/lib/i18n";
+import type { PainReport } from "@/lib/pain";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { zonedDateTimeParts } from "@/lib/scheduling";
 import { titleIsMonth } from "@/lib/program-detail";
@@ -63,6 +65,10 @@ export type ChatItem =
   | { kind: "day"; key: string; label: string }
   | { kind: "note"; key: string; title: string | null; notes: string | null; time: string }
   | { kind: "message"; key: string; id: string; title: string; body: string | null; time: string; unread: boolean }
+  /** The client's own line: "Cat-Cow hurts, a little". */
+  | { kind: "pain"; key: string; report: PainReport; time: string }
+  /** Alişan about one exercise: his answer to a report, a skip, a change. */
+  | { kind: "about"; key: string; exercise: string; text: string; time: string }
   | { kind: "line"; key: string; text: string; action: { label: string; href: string } | null };
 
 export interface ChatInput {
@@ -72,6 +78,11 @@ export interface ChatInput {
   program: ProgramSummary | null;
   pick: HomePick;
   messages: readonly CoachMessage[];
+  pain?: readonly PainReport[];
+  /** What is skipped or changed in this program now. */
+  adjustments?: readonly Adjustment[];
+  /** The client's first name, for the usual sentence. */
+  firstName?: string | null;
   review: ReviewState;
   /** The staff preview: the client's own pages (the review) are not linked. */
   readOnly: boolean;
@@ -86,8 +97,31 @@ function dayLabel(lang: Lang, day: string, today: string): string {
   return day.slice(0, 4) === today.slice(0, 4) ? label : `${label} ${day.slice(0, 4)}`;
 }
 
+/** What a skip or change tells the client: Alişan's own words, or the usual sentence. */
+export function adjustmentText(lang: Lang, a: Adjustment, firstName: string | null): string {
+  if (a.message) return a.message;
+  const text =
+    a.kind === "skip"
+      ? t(lang, "adjust.skipMessage", { exercise: a.name })
+      : t(lang, "adjust.changeMessage", { exercise: a.replacement?.name ?? "", old: a.name });
+  return firstName ? t(lang, "adjust.hi", { name: firstName, text }) : text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
+}
+
 /** Everything above the day cards; the last question depends on the phone's records. */
-export function buildChat({ lang, base, program, pick, messages, review, readOnly, now, timeZone }: ChatInput): ChatItem[] {
+export function buildChat({
+  lang,
+  base,
+  program,
+  pick,
+  messages,
+  pain = [],
+  adjustments = [],
+  firstName = null,
+  review,
+  readOnly,
+  now,
+  timeZone,
+}: ChatInput): ChatItem[] {
   const today = zonedDateTimeParts(now, timeZone).date;
   const isHome = program?.id === pick.home?.id;
   const month = program?.monthStart.slice(0, 7);
@@ -108,13 +142,35 @@ export function buildChat({ lang, base, program, pick, messages, review, readOnl
     }
   }
 
-  const shown = messages
-    .map((m) => ({ ...m, at: zonedDateTimeParts(m.createdAt, timeZone) }))
-    .filter((m) => (isHome ? !m.read || !program || m.at.date >= program.monthStart : m.at.date.slice(0, 7) === month))
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-  for (const m of shown) {
-    chip(m.at.date);
-    items.push({ kind: "message", key: `message-${m.id}`, id: m.id, title: m.title, body: m.body, time: m.at.time, unread: !m.read });
+  // Everything that has a moment, in the order it was said.
+  const said: { ms: number; date: string; item: ChatItem }[] = [];
+  const say = (when: string | number, item: (time: string) => ChatItem, shown: (date: string) => boolean = () => true) => {
+    const at = zonedDateTimeParts(new Date(when), timeZone);
+    if (shown(at.date)) said.push({ ms: new Date(when).getTime(), date: at.date, item: item(at.time) });
+  };
+  const inMonth = (date: string) => (isHome ? !program || date >= program.monthStart : date.slice(0, 7) === month);
+
+  for (const m of messages) {
+    say(
+      m.createdAt,
+      (time) => ({ kind: "message", key: `message-${m.id}`, id: m.id, title: m.title, body: m.body, time, unread: !m.read }),
+      (date) => inMonth(date) || (isHome && !m.read),
+    );
+  }
+  for (const report of pain) {
+    if (!program || report.program !== program.id) continue;
+    say(report.at, (time) => ({ kind: "pain", key: `pain-${report.id}`, report, time }));
+    const answer = report.answer;
+    if (answer && report.answeredAt !== null) {
+      say(report.answeredAt, (time) => ({ kind: "about", key: `answer-${report.id}`, exercise: report.name, text: answer, time }));
+    }
+  }
+  for (const a of adjustments) {
+    say(a.createdAt, (time) => ({ kind: "about", key: `adjust-${a.id}`, exercise: a.name, text: adjustmentText(lang, a, firstName), time }));
+  }
+  for (const { date, item } of said.sort((a, b) => a.ms - b.ms)) {
+    chip(date);
+    items.push(item);
   }
 
   if (isHome) chip(today);

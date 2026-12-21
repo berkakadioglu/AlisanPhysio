@@ -5,26 +5,32 @@
  * The same page shows an earlier or a coming month, and the staff preview
  * (`readOnly`) shows it without the client's own menu, records and messages.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import Deck from "@/components/deck/deck";
+import { usePain } from "@/components/pain/use-pain";
 import DayCards from "@/components/programme-view/day-cards";
 import { useProgramme } from "@/components/programme-view/use-programme";
 import WeekDots from "@/components/week-dots";
 import WhatsAppIcon from "@/components/whatsapp-icon";
+import { record, useOutbox } from "@/components/workout/outbox";
 import { readWorkoutLog } from "@/components/workout/workout-storage";
 import { BRAND, coachWhatsAppUrl, pageTitle } from "@/lib/brand";
 import { formatMonth, t, type Lang } from "@/lib/i18n";
+import type { PainReport } from "@/lib/pain";
 import type { ProgramPage } from "@/lib/program-home-data";
+import { isSendable } from "@/lib/records";
 import { localDay, monthName, trainingWeek, weekCountText } from "@/lib/week";
+import { mergeLogs, type WorkoutLogEntry } from "@/lib/workout";
 import AccountMenu from "./account-menu";
-import { Bubble, DayChip, LineBubble, MessageBubble, NoteBubble } from "./bubbles";
+import { AboutBubble, Bubble, DayChip, LineBubble, MessageBubble, NoteBubble, PainBubble } from "./bubbles";
 import CoachAvatar from "./coach-avatar";
 import EarlierSheet from "./earlier-sheet";
 import LinkPulse from "./link-pulse";
 import styles from "./client-home.module.css";
 
+const NOTHING: readonly string[] = [];
 const NO_DAYS: never[] = [];
 const COACH_NAME = BRAND.trainerName.split(" ")[0];
 const ROUND = "grid size-[46px] flex-none place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand";
@@ -49,13 +55,48 @@ export default function ClientHome({
   /** Who built the site, at the foot of the menu. */
   credit?: ReactNode;
 }) {
-  const { program, client } = page;
+  const { program, client, records } = page;
   const days = program?.days ?? NO_DAYS;
+  const programId = program?.id ?? null;
+  /** Whose records go to the server: a client's own. Nothing of staff is recorded. */
+  const recorder = readOnly || client.staff ? null : client.id;
+  // Without a place in the database only new items knock; they wait on the phone.
+  const outbox = useOutbox(records.ready ? recorder : null);
+  const known = useMemo(
+    () => records.workouts.filter((w) => w.program === programId).map((w) => w.entry),
+    [records.workouts, programId],
+  );
+  const onRecord = useCallback(
+    (entry: WorkoutLogEntry) => {
+      if (!recorder || !programId || !isSendable(entry)) return;
+      record(recorder, { kind: "workout", id: entry.id!, program: programId, day: localDay(entry.finishedAt), entry });
+    },
+    [recorder, programId],
+  );
   const { open, openDay, closeDay, workouts, states, today, warmId } = useProgramme({
     title: pageTitle(t(lang, "dash.tab.programme")),
     days,
-    workoutScope: readOnly ? null : (program?.id ?? null),
+    workoutScope: readOnly ? null : programId,
+    known,
+    onRecord,
   });
+  const pain = usePain({
+    client: recorder,
+    program: programId,
+    server: records.pain,
+    outbox,
+    today,
+    asks: recorder !== null && records.ready,
+  });
+
+  // On which days the program was opened: the server keeps one line a day.
+  const isOpen = open !== null;
+  useEffect(() => {
+    if (!isOpen || !recorder || !programId || !records.ready) return;
+    const day = localDay(Date.now());
+    record(recorder, { kind: "open", id: `${programId}:${day}`, program: programId, day });
+  }, [isOpen, recorder, programId, records.ready]);
+
   const [sheet, setSheet] = useState<"account" | "earlier" | null>(null);
 
   const scroller = useRef<HTMLDivElement>(null);
@@ -102,6 +143,14 @@ export default function ClientHome({
             : t(lang, "home.thisIs", { month: monthName(lang, page.monthStart) });
 
   const whatsApp = readOnly ? null : coachWhatsAppUrl("");
+  // Reports made since the page was loaded stand after everything that was said before.
+  const { fresh, lastSaid } = useMemo(() => {
+    const drawn = new Set(page.items.map((item) => item.key));
+    return {
+      fresh: pain.reports.filter((r) => r.program === programId && !drawn.has(`pain-${r.id}`)).reverse(),
+      lastSaid: page.items.findLast((item) => item.kind !== "line")?.key ?? null,
+    };
+  }, [page.items, pain.reports, programId]);
   const firstUnread = page.items.find((item) => item.kind === "message" && item.unread)?.key;
 
   return (
@@ -140,34 +189,42 @@ export default function ClientHome({
         </div>
       </header>
 
-      {!readOnly && program && (
+      {program && (!readOnly || records.ready) && (
         <WeekStrip
           lang={lang}
           href={`${base}/progress`}
           today={workouts.ready ? today : page.today}
           programId={program.id}
-          programIds={page.programIds}
+          programIds={readOnly ? NOTHING : page.programIds}
           ready={states !== null}
           log={workouts.log}
+          server={records.workouts}
         />
       )}
 
       <div className={styles.view}>
         <div ref={scroller} className={styles.scroller}>
           <section aria-label={t(lang, "home.chat")} className={styles.thread}>
-            {page.items.map((item) =>
-              item.kind === "day" ? (
-                <DayChip key={item.key}>{item.label}</DayChip>
-              ) : item.kind === "note" ? (
-                <NoteBubble key={item.key} lang={lang} item={item} scroller={scroller} />
-              ) : item.kind === "message" ? (
-                <div key={item.key} ref={item.key === firstUnread ? unread : undefined} className="w-full">
-                  <MessageBubble item={item} />
-                </div>
-              ) : (
-                <LineBubble key={item.key} item={item} />
-              ),
-            )}
+            {page.items.map((item) => (
+              <Fragment key={item.key}>
+                {item.kind === "day" ? (
+                  <DayChip>{item.label}</DayChip>
+                ) : item.kind === "note" ? (
+                  <NoteBubble lang={lang} item={item} scroller={scroller} />
+                ) : item.kind === "message" ? (
+                  <div ref={item.key === firstUnread ? unread : undefined} className="w-full">
+                    <MessageBubble item={item} />
+                  </div>
+                ) : item.kind === "pain" ? (
+                  <LivePain lang={lang} id={item.report.id} reports={pain.reports} time={item.time} />
+                ) : item.kind === "about" ? (
+                  <AboutBubble item={item} />
+                ) : (
+                  <LineBubble item={item} />
+                )}
+                {item.key === lastSaid && <FreshPain lang={lang} reports={fresh} />}
+              </Fragment>
+            ))}
             {program ? (
               <>
                 <div ref={question} className="w-full">
@@ -177,7 +234,7 @@ export default function ClientHome({
                 </div>
                 {days.length > 0 && (
                   <div className="flex w-full flex-1 flex-col px-[7px]">
-                    <DayCards lang={lang} days={days} states={readOnly ? null : states} today={today} stacked onOpen={openDay} />
+                    <DayCards lang={lang} days={days} states={readOnly && !records.ready ? null : states} today={today} stacked onOpen={openDay} />
                   </div>
                 )}
               </>
@@ -238,16 +295,36 @@ export default function ClientHome({
         )
       )}
 
-      {sheet === "account" && <AccountMenu lang={lang} client={client} credit={credit} onClose={() => setSheet(null)} />}
+      {sheet === "account" && (
+        <AccountMenu
+          lang={lang}
+          client={client}
+          forget={recorder && records.ready ? page.programIds : NOTHING}
+          credit={credit}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === "earlier" && (
         <EarlierSheet lang={lang} base={base} programs={page.earlier} year={page.monthStart.slice(0, 4)} onClose={() => setSheet(null)} />
       )}
 
       {days.length > 0 && (
-        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} saved={!readOnly} onClose={closeDay} />
+        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} saved={!readOnly} pain={pain} onClose={closeDay} />
       )}
     </main>
   );
+}
+
+/** A report as it is now; one the client removed is gone at once. */
+function LivePain({ lang, id, reports, time }: { lang: Lang; id: string; reports: readonly PainReport[]; time: string }) {
+  const report = reports.find((r) => r.id === id);
+  return report ? <PainBubble lang={lang} report={report} time={time} /> : null;
+}
+
+function FreshPain({ lang, reports }: { lang: Lang; reports: readonly PainReport[] }) {
+  return reports.map((report) => (
+    <PainBubble key={report.id} lang={lang} report={report} time={new Date(report.at).toTimeString().slice(0, 5)} />
+  ));
 }
 
 function Initials({ children }: { children: string }) {
@@ -258,7 +335,7 @@ function Initials({ children }: { children: string }) {
   );
 }
 
-/** Monday to Sunday and how often the client trained: every program on this phone counts. */
+/** Monday to Sunday and how often the client trained: every program counts, on this phone and on the server. */
 function WeekStrip({
   lang,
   href,
@@ -267,22 +344,25 @@ function WeekStrip({
   programIds,
   ready,
   log,
+  server,
 }: {
   lang: Lang;
   href: string;
   today: string;
   programId: string;
-  programIds: string[];
+  programIds: readonly string[];
   /** The phone was read. */
   ready: boolean;
   /** The open program's workouts. */
-  log: readonly { finishedAt: number }[];
+  log: readonly WorkoutLogEntry[];
+  server: ProgramPage["records"]["workouts"];
 }) {
   const others = useMemo(
     () => (ready ? programIds.filter((id) => id !== programId).flatMap((id) => readWorkoutLog(id)) : []),
     [ready, programId, programIds],
   );
-  const week = trainingWeek(lang, ready ? [...others, ...log].map((e) => localDay(e.finishedAt)) : [], today);
+  const all = mergeLogs([...log, ...others], server.map((w) => w.entry));
+  const week = trainingWeek(lang, ready ? all.map((e) => localDay(e.finishedAt)) : [], today);
   const count = ready ? weekCountText(lang, week.workouts) : "";
   const trained = week.dots.filter((d) => d.trained).map((d) => d.name);
   return (

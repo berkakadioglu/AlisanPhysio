@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { signOut } from "@/app/dashboard/actions";
 import { SHEET_BUTTON_MAIN, SHEET_BUTTON_QUIET } from "@/components/sheet";
+import SignOutForm from "@/components/workout/sign-out-form";
 import { clientAddressPath, parseClientAddress } from "@/lib/client-address";
 import { resolveClientAddress } from "@/lib/client-address-server";
 import { DASHBOARD_BASE } from "@/lib/client-view";
 import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { programsToForget } from "@/lib/records-data";
 import { clientAddressMetadata, monthPicture, programPicture } from "@/lib/share-picture";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
@@ -42,7 +43,7 @@ export default async function ClientAddressPage({ segments }: { segments: string
   const words = address.month ? monthPicture(address.month.monthStart, address.month.lang) : programPicture(lang);
   const here = clientAddressPath(address.username, address.month?.monthStart ?? null, lang);
 
-  if (target.kind === "other") {
+  if (target.kind === "other" && viewer) {
     return (
       <SignInScreen
         lang={lang}
@@ -53,12 +54,16 @@ export default async function ClientAddressPage({ segments }: { segments: string
         <a href={DASHBOARD_BASE} className={SHEET_BUTTON_MAIN}>
           {t(lang, "login.open")}
         </a>
-        <form action={signOut} className="mt-2.5">
-          <input type="hidden" name="next" value={here} />
-          <button type="submit" className={SHEET_BUTTON_QUIET}>
-            {t(lang, "common.signOut")}
-          </button>
-        </form>
+        <SignOutForm
+          lang={lang}
+          client={viewer.userId}
+          forget={await programsToForget(supabase, viewer.userId)}
+          next={here}
+          className="mt-2.5"
+          buttonClassName={SHEET_BUTTON_QUIET}
+        >
+          {t(lang, "common.signOut")}
+        </SignOutForm>
       </SignInScreen>
     );
   }

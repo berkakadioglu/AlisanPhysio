@@ -41,7 +41,7 @@ test("no total exercise count anywhere in the view; days by number, never by id"
   assert.match(hook, /readStoredWorkout\(scope, i \+ 1, /);
   assert.match(hook, /dayNumber: /);
   assert.doesNotMatch(hook, /day\.id|exercise\.id/);
-  assert.match(read("components/programme-view/use-programme.ts"), /useDayWorkouts\(\{ days, scope: workoutScope \}\)/, "the storage scope reaches the hook");
+  assert.match(read("components/programme-view/use-programme.ts"), /useDayWorkouts\(\{ days, scope: workoutScope, known, onRecord \}\)/, "the storage scope reaches the hook");
   assert.match(read("components/client-home/client-home.tsx"), /saved=\{!readOnly\}/, "the staff preview never says that something was saved");
 });
 

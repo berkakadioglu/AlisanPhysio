@@ -27,6 +27,11 @@ export interface ViewExercise {
   instructions: string | null;
   /** The library exercise it came from: stays the same when Alişan saves the programme again. */
   libraryId: string | null;
+  /** Skipped by Alişan this month: shown dimmed, never asked for (lib/adjustments). */
+  off?: boolean;
+  /** He changed it: the name before, and the name in the program itself. */
+  was?: string;
+  planned?: string;
 }
 
 export interface ViewDay {
