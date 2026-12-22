@@ -613,7 +613,8 @@ const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFi
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((n) => typeof n === "string");
 const RECORD_STATES: ReadonlySet<string> = new Set<RecordState>(["done", "part", "skipped", "none", "off"]);
 
-function asExercises(v: unknown): RecordedExercise[] | null {
+/** The exercises of a stored record; null when they are missing or broken. */
+export function asExercises(v: unknown): RecordedExercise[] | null {
   if (!Array.isArray(v)) return null;
   const out: RecordedExercise[] = [];
   for (const row of v) {

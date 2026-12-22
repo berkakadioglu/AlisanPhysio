@@ -92,7 +92,7 @@ export default function NotificationBell() {
           setOpen((o) => !o);
           if (!open) load();
         }}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-pill hover:text-foreground"
+        className="relative flex size-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-pill hover:text-foreground"
       >
         <Bell className="h-5 w-5" strokeWidth={2} aria-hidden />
         {unread > 0 && (

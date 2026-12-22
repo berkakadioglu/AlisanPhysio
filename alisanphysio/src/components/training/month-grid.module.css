@@ -1,0 +1,45 @@
+.month {
+  max-width: 388px;
+}
+.letters,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.letters {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.days li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.days li[data-twa-state="opened"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--play-badge) 55%, transparent);
+}
+.days li[data-twa-today] {
+  box-shadow: inset 0 0 0 2px var(--play-badge);
+  color: var(--text);
+}
+.days li[data-twa-state="trained"] {
+  background: var(--play-badge);
+  color: var(--play-badge-fg);
+}
+/* Trained today: the ring stands around the filled day. */
+.days li[data-twa-state="trained"][data-twa-today] {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--play-badge);
+}

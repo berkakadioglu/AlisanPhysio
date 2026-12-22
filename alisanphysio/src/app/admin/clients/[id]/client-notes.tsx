@@ -1,3 +1,4 @@
+import { DESK_HEADING } from "@/app/admin/desk-styles";
 import { t, type Lang } from "@/lib/i18n";
 import type { Complaint } from "@/lib/types";
 
@@ -17,19 +18,16 @@ export default function ClientNotes({ notes, timeZone, lang }: { notes: Complain
   });
   return (
     <section aria-labelledby="sec-notes">
-      <div className="mb-4 flex items-center gap-2.5 px-1">
-        <h2 id="sec-notes" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          {t(lang, "admin.clientNotes")}
-        </h2>
-        <span className="rounded-full bg-pill px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{notes.length}</span>
-      </div>
-      <ul className="space-y-3">
+      <h2 id="sec-notes" className={`mb-2.5 ${DESK_HEADING}`}>
+        {t(lang, "admin.clientNotes")}
+      </h2>
+      <ul className="space-y-2">
         {notes.map((note) => (
-          <li key={note.id} className="rounded-2xl border border-border bg-surface/60 p-5 shadow-soft">
-            <time dateTime={note.created_at} className="text-xs font-medium text-subtle-foreground">
+          <li key={note.id} className="rounded-[18px] bg-pill px-4 py-3">
+            <time dateTime={note.created_at} className="text-sm text-muted-foreground">
               {when.format(new Date(note.created_at))}
             </time>
-            <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground [overflow-wrap:anywhere]">{note.body}</p>
+            <p className="mt-0.5 whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">{note.body}</p>
           </li>
         ))}
       </ul>

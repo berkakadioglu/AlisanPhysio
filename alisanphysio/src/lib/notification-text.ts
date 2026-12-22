@@ -21,6 +21,6 @@ export function notificationText(lang: Lang, n: Pick<Notification, "type" | "tit
 
 /** Where a tap leads. */
 export function notificationLink(n: Pick<Notification, "type" | "link" | "params">): string | null {
-  if (n.type === "pain_report" && isUuid(n.params?.client_id)) return `/admin/clients/${n.params.client_id}/view`;
+  if (n.type === "pain_report") return `/admin/pain-reports${isUuid(n.params?.report_id) ? `?report=${n.params.report_id}` : ""}`;
   return n.link;
 }

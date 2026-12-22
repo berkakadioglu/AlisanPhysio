@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { BookOpen, Copy, Pencil, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { useI18n } from "@/app/i18n-provider";
 import type { CatalogListItem } from "@/lib/catalog-programs";
+import { assignHref } from "@/lib/shelf";
 import { deleteCatalogProgram, duplicateCatalogProgram } from "./actions";
 
-export default function CatalogList({ programs, clientId, timeZone }: {
-  programs: CatalogListItem[]; clientId?: string; timeZone: string;
+export default function CatalogList({ programs, clientId, month = null, timeZone }: {
+  programs: CatalogListItem[]; clientId?: string; month?: string | null; timeZone: string;
 }) {
   const { t, lang } = useI18n();
   const router = useRouter();
@@ -71,7 +72,7 @@ export default function CatalogList({ programs, clientId, timeZone }: {
           <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Link href={`/admin/programs/${program.id}/edit`} className={actionClass}><Pencil className="h-3.5 w-3.5 flex-none" aria-hidden />{t("common.edit")}</Link>
             <button type="button" disabled={busy !== null} onClick={() => duplicate(program.id)} className={actionClass}><Copy className="h-3.5 w-3.5 flex-none" aria-hidden />{t("catalog.duplicate")}</button>
-            <Link href={`/admin/programs/${program.id}/assign${clientId ? `?client=${clientId}` : ""}`} className={actionClass}><UserPlus className="h-3.5 w-3.5 flex-none" aria-hidden />{t("catalog.assign")}</Link>
+            <Link href={assignHref(program.id, clientId ?? null, month)} className={actionClass}><UserPlus className="h-3.5 w-3.5 flex-none" aria-hidden />{t("catalog.assign")}</Link>
             <button type="button" disabled={busy !== null} onClick={() => remove(program)} className={`${actionClass} text-danger`}><Trash2 className="h-3.5 w-3.5 flex-none" aria-hidden />{t("common.delete")}</button>
           </div>
         </article>

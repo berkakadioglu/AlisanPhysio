@@ -3,21 +3,15 @@
 /** Behind the client's initials: language, appearance, password, signing out; for staff the way back. */
 import { useId, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
-import { changeOwnPassword, chooseLanguage } from "@/app/dashboard/actions";
+import { changeOwnPassword } from "@/app/dashboard/actions";
 import { useToast } from "@/app/toast";
+import { AppearanceRow, LanguageRow, MENU_ROW, MENU_TAP } from "@/components/menu-rows";
 import Sheet, { SHEET_BUTTON_MAIN } from "@/components/sheet";
 import SignOutForm from "@/components/workout/sign-out-form";
-import { LANGS, t, type Lang } from "@/lib/i18n";
+import { t, type Lang } from "@/lib/i18n";
 import type { ProgramPage } from "@/lib/program-home-data";
-import { applyThemeChoice, readThemeChoice, type ThemeChoice } from "@/lib/theme";
 import LinkPulse from "./link-pulse";
-
-const ROW = "flex min-h-[58px] w-full items-center gap-3 border-t border-border text-left text-base font-semibold text-foreground";
-const TAP = "focus-visible:outline-2 focus-visible:outline-brand";
-const THEMES: ThemeChoice[] = ["light", "dark", "system"];
-const LANGUAGE_NAME: Record<Lang, string> = { en: "English", tr: "Türkçe" };
 
 export default function AccountMenu({
   lang,
@@ -33,11 +27,7 @@ export default function AccountMenu({
   credit?: ReactNode;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [password, setPassword] = useState(false);
-  // The menu only ever opens with a tap, so the browser's cookie is there to read.
-  const [theme, setTheme] = useState<ThemeChoice>(readThemeChoice);
-  const [switching, startSwitch] = useTransition();
   const close = t(lang, "deck.close");
 
   if (password) {
@@ -73,85 +63,27 @@ export default function AccountMenu({
       onClose={onClose}
     >
       <div data-twa-account>
-        <div className={ROW}>
-          <span className="flex-1">{t(lang, "account.language")}</span>
-          <Choice
-            label={t(lang, "account.language")}
-            options={LANGS.map((l) => ({ value: l, label: LANGUAGE_NAME[l] }))}
-            value={lang}
-            busy={switching}
-            onPick={(next) =>
-              startSwitch(async () => {
-                await chooseLanguage(next);
-                router.refresh();
-              })
-            }
-          />
-        </div>
-        <div className={`${ROW} flex-wrap py-1.5`}>
-          <span className="flex-1">{t(lang, "account.appearance")}</span>
-          <Choice
-            label={t(lang, "account.appearance")}
-            options={THEMES.map((value) => ({ value, label: t(lang, `account.${value}`) }))}
-            value={theme}
-            onPick={(next) => {
-              applyThemeChoice(next);
-              setTheme(next);
-            }}
-          />
-        </div>
-        <button type="button" onClick={() => setPassword(true)} className={`${ROW} ${TAP}`}>
+        <LanguageRow lang={lang} />
+        <AppearanceRow lang={lang} />
+        <button type="button" onClick={() => setPassword(true)} className={`${MENU_ROW} ${MENU_TAP}`}>
           <span className="flex-1">{t(lang, "account.password")}</span>
           <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
         </button>
         {client.staff && (
-          <Link href="/admin" className={`${ROW} ${TAP}`}>
+          <Link href="/admin" className={`${MENU_ROW} ${MENU_TAP}`}>
             <LinkPulse className="flex flex-1 items-center">
               <span className="flex-1">{t(lang, "account.admin")}</span>
               <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
             </LinkPulse>
           </Link>
         )}
-        <SignOutForm lang={lang} client={client.staff ? null : client.id} forget={forget} buttonClassName={`${ROW} ${TAP}`}>
+        <SignOutForm lang={lang} client={client.staff ? null : client.id} forget={forget} buttonClassName={`${MENU_ROW} ${MENU_TAP}`}>
           <span className="flex-1">{t(lang, "common.signOut")}</span>
           <LogOut aria-hidden className="size-5 text-muted-foreground" />
         </SignOutForm>
         {credit != null && <p className="border-t border-border pt-4 text-center text-xs text-muted-foreground">{credit}</p>}
       </div>
     </Sheet>
-  );
-}
-
-function Choice<T extends string>({
-  label,
-  options,
-  value,
-  busy = false,
-  onPick,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  busy?: boolean;
-  onPick: (value: T) => void;
-}) {
-  return (
-    <span role="group" aria-label={label} aria-busy={busy || undefined} className="inline-flex rounded-[14px] bg-pill p-[3px]">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          disabled={busy}
-          onClick={() => option.value !== value && onPick(option.value)}
-          className={`min-h-11 rounded-[11px] px-3.5 text-[15px] font-semibold transition disabled:opacity-60 ${TAP} ${
-            option.value === value ? "bg-brand-solid text-brand-solid-fg" : "text-muted-foreground"
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </span>
   );
 }
 
@@ -199,7 +131,7 @@ function PasswordForm({ lang, onDone }: { lang: Lang; onDone: () => void }) {
           aria-invalid={error !== null || undefined}
           className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-foreground outline-none"
         />
-        <button type="button" onClick={() => setShown((v) => !v)} className={`min-h-11 rounded-[11px] px-3 font-semibold text-brand ${TAP}`}>
+        <button type="button" onClick={() => setShown((v) => !v)} className={`min-h-11 rounded-[11px] px-3 font-semibold text-brand ${MENU_TAP}`}>
           {t(lang, shown ? "account.hide" : "account.show")}
         </button>
       </div>
@@ -217,7 +149,7 @@ function PasswordForm({ lang, onDone }: { lang: Lang; onDone: () => void }) {
       <button
         type="button"
         onClick={onDone}
-        className={`mt-1 flex min-h-11 w-full items-center justify-center gap-1 text-[15px] font-semibold text-brand ${TAP}`}
+        className={`mt-1 flex min-h-11 w-full items-center justify-center gap-1 text-[15px] font-semibold text-brand ${MENU_TAP}`}
       >
         <ChevronLeft aria-hidden className="size-[18px]" />
         {t(lang, "account.back")}

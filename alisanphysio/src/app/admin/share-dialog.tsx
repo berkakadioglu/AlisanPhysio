@@ -59,7 +59,7 @@ export default function ShareButton({
   initial,
   dirty = false,
   saveForPdf,
-  compact = false,
+  className,
 }: {
   target: ShareTarget;
   initial: ShareState;
@@ -68,8 +68,8 @@ export default function ShareButton({
   /** The editor's own save: on an iPad / iPhone an unsaved editor saves before
    *  its PDF opens (null once saved, else the error). */
   saveForPdf?: () => Promise<string | null>;
-  /** A small text button (programme cards) instead of the toolbar button. */
-  compact?: boolean;
+  /** The look of the button on the client page; else the toolbar's. */
+  className?: string;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -85,12 +85,11 @@ export default function ShareButton({
         onClick={() => setOpen(true)}
         data-twa-share={state.enabled ? "on" : "off"}
         className={
-          compact
-            ? "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-            : "inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          className ??
+          "inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         }
       >
-        <Share2 className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
+        <Share2 className="h-4 w-4" aria-hidden />
         {t("share.button")}
         {state.enabled && (
           <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden title={t("share.turnedOn")} />

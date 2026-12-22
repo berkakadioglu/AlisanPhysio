@@ -26,7 +26,7 @@ export default async function EditProgramPage({ params, searchParams }: {
   ]);
   if (used.error) throw new Error("Could not load programme months");
   const language = client.data?.language;
-  return <div className="min-h-screen"><AdminHeader container="max-w-6xl" /><main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+  return <div className="min-h-screen"><AdminHeader /><main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
     <ProgramEditor mode="client" clientId={id} clientName={client.data?.full_name ?? null} contentLang={isLang(language) ? language : lang}
       timeZone={client.data?.timezone} programId={programId} initialDayIndex={dayIndexFromParam(day)}
       initial={{ title: program.title, monthStartDate: program.month_start_date, notes: program.notes ?? "", days: asEditorDays(days) }}

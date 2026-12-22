@@ -15,13 +15,11 @@ import SignInMessages, { type SignInClient } from "./sign-in-messages";
 export default function NewClientModal({
   defaultLang,
   usernames,
-  onCreated,
   onClose,
 }: {
   defaultLang: Lang;
   /** False until migration 0024 has run: clients sign in with their email. */
   usernames: boolean;
-  onCreated: () => void;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -47,7 +45,6 @@ export default function NewClientModal({
     setPending(false);
     if (!res.ok) return setError(res.error);
     setCreated({ lang: language, fullName, username: res.username, email: email.trim().toLowerCase() });
-    onCreated();
     router.refresh();
   }
 

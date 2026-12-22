@@ -201,8 +201,10 @@ test("membership is hidden from the UI", () => {
   for (const rel of [
     "app/admin/clients/[id]/manage-client-button.tsx",
     "app/admin/clients/[id]/page.tsx",
-    "app/admin/admin-clients-view.tsx",
+    "app/admin/clients/[id]/client-overview.tsx",
     "app/admin/page.tsx",
+    "app/admin/shelf/shelf-view.tsx",
+    "app/admin/new-client-modal.tsx",
     "app/dashboard/progress/measurements.tsx",
     "app/dashboard/layout.tsx",
     "components/client-home/client-home.tsx",

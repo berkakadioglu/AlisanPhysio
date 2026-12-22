@@ -26,7 +26,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-5xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
         <LibraryManager
           exercises={exercises}

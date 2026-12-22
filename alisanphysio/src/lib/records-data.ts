@@ -8,7 +8,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAdjustments, type Adjustment } from "@/lib/adjustments";
 import { PAIN_COLUMNS, painReport, type PainReport, type PainRow } from "@/lib/pain";
 import { isMissing, type DbError } from "@/lib/records";
-import type { WorkoutLogEntry } from "@/lib/workout";
+import type { TrainedWorkout } from "@/lib/client-training";
+import { asExercises, type WorkoutLogEntry } from "@/lib/workout";
 
 /** A workout as the server has it: enough for "Last done" and the week. */
 export interface KnownWorkout {
@@ -65,6 +66,70 @@ export async function loadWorkouts(supabase: SupabaseClient, clientId: string): 
       },
     })),
   };
+}
+
+export interface TrainingRecords {
+  /** False: the database has no place for them yet. */
+  ready: boolean;
+  /** Newest first, without what was done in them. */
+  workouts: TrainedWorkout[];
+  /** The days a program was opened. */
+  opens: string[];
+}
+
+type TrainedRow = {
+  program_id: string | null;
+  day_number: number;
+  day_title: string;
+  local_date: string;
+  finished_at: string;
+  seconds: number;
+  exercises_done: number;
+  exercises?: unknown;
+};
+const TRAINED = "program_id, day_number, day_title, local_date, finished_at, seconds, exercises_done";
+const trained = (row: TrainedRow): TrainedWorkout => ({
+  program: row.program_id,
+  dayNumber: row.day_number,
+  dayTitle: row.day_title,
+  day: row.local_date,
+  seconds: row.seconds,
+  done: row.exercises_done,
+  finishedAt: Date.parse(row.finished_at),
+  exercises: asExercises(row.exercises),
+});
+
+/** What the months of a client add up from. */
+export async function loadTraining(supabase: SupabaseClient, clientId: string): Promise<TrainingRecords> {
+  const [workouts, opens] = await Promise.all([
+    supabase.from("workouts").select(TRAINED).eq("client_id", clientId).order("finished_at", { ascending: false }).limit(1000).returns<TrainedRow[]>(),
+    supabase
+      .from("program_opens")
+      .select("local_date")
+      .eq("client_id", clientId)
+      .order("local_date", { ascending: false })
+      .limit(1000)
+      .returns<{ local_date: string }[]>(),
+  ]);
+  noted("opened programs", opens.error);
+  return {
+    ready: noted("workouts", workouts.error),
+    workouts: (workouts.data ?? []).map(trained),
+    opens: [...new Set((opens.data ?? []).map((o) => o.local_date))],
+  };
+}
+
+/** The newest workouts of one program with what was done in them. */
+export async function loadProgramWorkouts(supabase: SupabaseClient, programId: string): Promise<TrainedWorkout[]> {
+  const { data, error } = await supabase
+    .from("workouts")
+    .select(`${TRAINED}, exercises`)
+    .eq("program_id", programId)
+    .order("finished_at", { ascending: false })
+    .limit(40)
+    .returns<TrainedRow[]>();
+  noted("workouts", error);
+  return (data ?? []).map(trained);
 }
 
 /**

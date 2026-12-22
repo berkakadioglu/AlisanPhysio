@@ -1,143 +1,31 @@
 import Link from "next/link";
-import { LogOut } from "lucide-react";
-import { BRAND_NAME } from "@/lib/constants";
-import { t } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { signOut } from "@/app/dashboard/actions";
-import LanguageToggle from "@/app/language-toggle";
-import ThemeToggle from "@/app/theme-toggle";
 import NotificationBell from "@/components/notification-bell";
-import { requireStaff } from "@/lib/admin-auth";
-import MobileNav, {
-  type MobileNavGroup,
-  type MobileNavLink,
-} from "@/components/mobile-nav";
-import RefreshButton from "./refresh-button";
-import ContentNav from "./content-nav";
+import { BRAND_NAME } from "@/lib/constants";
+import { getLang } from "@/lib/i18n-server";
+import { staffCounts } from "@/lib/staff-counts";
+import StaffMenu from "./staff-menu";
+import StaffNav from "./staff-nav";
 
 /**
- * Admin top bar: wordmark → /admin, primary nav (Clients, a grouped "Content"
- * dropdown for the authoring areas, and Personal Exercises), plus the utility
- * controls (notifications, theme, language, refresh, sign out).
+ * The top of every staff page: Programs (the shelf), Pain reports, Library and
+ * Requests, with the bell and the menu (own exercises, language, appearance,
+ * signing out). On a phone the four stand in a row of their own.
  */
-export default async function AdminHeader({
-  container = "max-w-3xl",
-}: {
-  container?: string;
-}) {
-  const [lang, { profile, supabase }] = await Promise.all([
-    getLang(),
-    requireStaff(),
-  ]);
-  const isAdmin = profile.role === "admin";
-  const [requestResult, fmsResult] = await Promise.all([
-    isAdmin
-      ? supabase
-          .from("assessment_requests")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "new")
-      : Promise.resolve({ count: 0 }),
-    supabase.from("fms_bookings").select("id", { count: "exact", head: true }).eq("status", "booked").gte("starts_at", new Date().toISOString()),
-  ]);
-  const newRequestCount = requestResult.count ?? 0;
-  const navLink =
-    "rounded-full px-3 py-1.5 font-medium text-muted-foreground transition hover:bg-pill hover:text-foreground";
-
-  // Mobile drawer: top-level links + the "Content" section.
-  const mobileLinks: MobileNavLink[] = [
-    { href: "/admin", label: t(lang, "admin.clients") },
-    { href: "/admin/fms", label: t(lang, "fms.nav"), badge: fmsResult.count ?? 0 },
-    ...(isAdmin
-      ? [
-          {
-            href: "/admin/requests",
-            label: t(lang, "requests.nav"),
-            badge: newRequestCount,
-          },
-        ]
-      : []),
-    { href: "/dashboard", label: t(lang, "nav.personalExercises") },
-  ];
-  const contentGroup: MobileNavGroup = {
-    label: t(lang, "nav.content"),
-    items: [
-      { href: "/admin/programs", label: t(lang, "catalog.heading") },
-      { href: "/admin/library", label: t(lang, "nav.exerciseLibrary") },
-      { href: "/admin/food-library", label: t(lang, "nav.foodLibrary") },
-    ],
-  };
-
+export default async function AdminHeader() {
+  const [lang, { admin, pain, forms, calls }] = await Promise.all([getLang(), staffCounts()]);
   return (
-    <header className="border-b border-border bg-surface shadow-soft">
-      <div
-        className={`mx-auto flex ${container} items-center justify-between gap-3 px-5 py-4 sm:px-8 lg:max-w-7xl`}
-      >
-        <div className="flex items-center gap-4">
-          <Link
-            href="/admin"
-            className="font-display text-lg font-extrabold tracking-tight text-foreground"
-          >
-            {BRAND_NAME}
-          </Link>
-          {/* Desktop nav (hidden on mobile — see the drawer below) */}
-          <nav className="hidden items-center gap-1 text-sm lg:flex">
-            <Link href="/admin" className={navLink}>
-              {t(lang, "admin.clients")}
-            </Link>
-            {isAdmin && (
-              <Link
-                href="/admin/requests"
-                className={`${navLink} inline-flex items-center gap-1.5`}
-              >
-                {t(lang, "requests.nav")}
-                {newRequestCount > 0 && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-brand-solid-fg">
-                    {newRequestCount > 99 ? "99+" : newRequestCount}
-                  </span>
-                )}
-              </Link>
-            )}
-            <Link href="/admin/fms" className={`${navLink} inline-flex items-center gap-1.5`}>
-              {t(lang, "fms.nav")}
-              {(fmsResult.count ?? 0) > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold text-brand-solid-fg">{(fmsResult.count ?? 0) > 99 ? "99+" : fmsResult.count}</span>}
-            </Link>
-            <ContentNav />
-            <Link href="/dashboard" className={navLink}>
-              {t(lang, "nav.personalExercises")}
-            </Link>
-          </nav>
-        </div>
-
-        {/* Desktop utilities */}
-        <div className="hidden items-center gap-1.5 lg:flex">
+    <header className="border-b border-border bg-surface shadow-soft" data-twa-staff-header>
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 px-4 py-1.5 sm:px-6 md:flex-nowrap md:py-2.5">
+        <Link
+          href="/admin"
+          className="flex min-h-11 flex-1 items-center whitespace-nowrap rounded-lg font-display text-lg font-extrabold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          {BRAND_NAME}
+        </Link>
+        <StaffNav lang={lang} pain={pain} requests={forms + calls} requestsHref={admin ? "/admin/requests" : "/admin/fms"} />
+        <div className="flex items-center gap-1">
           <NotificationBell />
-          <ThemeToggle />
-          <LanguageToggle />
-          <RefreshButton />
-          <form action={signOut}>
-            <button
-              type="submit"
-              aria-label={t(lang, "common.signOut")}
-              title={t(lang, "common.signOut")}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-pill hover:text-foreground"
-            >
-              <LogOut className="h-4 w-4" aria-hidden />
-            </button>
-          </form>
-        </div>
-
-        {/* Mobile: notification bell stays visible + hamburger drawer */}
-        <div className="flex items-center gap-1 lg:hidden">
-          <NotificationBell />
-          <MobileNav
-            homeHref="/admin"
-            links={mobileLinks}
-            groups={[contentGroup]}
-            signOutAction={signOut}
-            breakpoint="lg"
-          >
-            <RefreshButton />
-          </MobileNav>
+          <StaffMenu lang={lang} />
         </div>
       </div>
     </header>

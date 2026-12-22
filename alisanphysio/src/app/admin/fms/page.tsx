@@ -4,6 +4,7 @@ import { FMS_SETTINGS_COLUMNS } from "@/lib/fms-data";
 import { FMS_STATUSES, type FmsBooking, type FmsSettings, type FmsStatus } from "@/lib/fms";
 import { PREP_WINDOW_BEFORE_MS, findPrepRequest } from "@/lib/prep";
 import AdminHeader from "@/app/admin/admin-header";
+import RequestsTabs from "@/app/admin/requests/requests-tabs";
 import FmsManager from "./fms-manager";
 export default async function FmsAdminPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const [{ supabase }, lang, query] = await Promise.all([requireStaff(), getLang(), searchParams]);
@@ -55,7 +56,8 @@ export default async function FmsAdminPage({ searchParams }: { searchParams: Pro
     if ((at >= now) !== (bt >= now)) return at >= now ? -1 : 1;
     return at >= now ? at - bt : bt - at;
   });
-  return <div className="min-h-screen"><AdminHeader container="max-w-6xl" /><main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+  return <div className="min-h-screen"><AdminHeader /><main className="mx-auto max-w-6xl px-4 pb-14 pt-6 sm:px-8">
+    <RequestsTabs active="calls" lang={lang} />
     <FmsManager key={status} lang={lang} bookings={sorted} settings={settings.data} status={status} prepRequestIds={prepRequestIds} />
   </main></div>;
 }

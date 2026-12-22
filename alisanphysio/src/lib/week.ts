@@ -5,6 +5,7 @@
  * same way. Never a streak, a percentage or a score.
  */
 import { t, type Lang } from "@/lib/i18n";
+import { daysInMonth } from "@/lib/month";
 
 const DAY_MS = 86_400_000;
 /** Deterministic month names, so a server render and Safari never disagree. */
@@ -71,6 +72,31 @@ export function trainingWeek(lang: Lang, workoutDays: readonly string[], today: 
       today: day === today,
     })),
     workouts: workoutDays.filter((day) => day >= days[0] && day <= days[6]).length,
+  };
+}
+
+export interface GridDay {
+  day: string;
+  date: number;
+  state: "trained" | "opened" | null;
+  today: boolean;
+}
+
+/** A month as a grid of weeks, Monday first; `blanks` are the places before the first. */
+export function monthGrid(
+  lang: Lang,
+  month: string,
+  { trained, opened, today }: { trained: readonly string[]; opened: readonly string[]; today: string },
+): { letters: readonly string[]; blanks: number; days: GridDay[] } {
+  const done = new Set(trained);
+  const seen = new Set(opened);
+  return {
+    letters: LETTERS[lang],
+    blanks: weekdayIndex(month),
+    days: Array.from({ length: daysInMonth(month) }, (_, i) => {
+      const day = addDays(month, i);
+      return { day, date: i + 1, state: done.has(day) ? "trained" : seen.has(day) ? "opened" : null, today: day === today };
+    }),
   };
 }
 

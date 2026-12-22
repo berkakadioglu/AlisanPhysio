@@ -284,7 +284,7 @@ test("scheduling is gone from both sides; the free call keeps its settings and i
 });
 
 test("staff get to their own program and back", () => {
-  const header = read("app/admin/admin-header.tsx");
-  assert.equal([...header.matchAll(/href[=:]\s*"\/dashboard"/g)].length, 2, "desktop and phone menu");
+  assert.match(read("app/admin/admin-header.tsx"), /<StaffMenu/, "one menu, on every width");
+  assert.match(read("app/admin/staff-menu.tsx"), /href="\/dashboard"/);
   assert.match(read("components/client-home/account-menu.tsx"), /client\.staff && \(\s*<Link href="\/admin"/);
 });

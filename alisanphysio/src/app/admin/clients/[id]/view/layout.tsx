@@ -53,7 +53,7 @@ export default async function ClientViewLayout({
 
   return (
     <>
-      <AdminHeader container="max-w-6xl" />
+      <AdminHeader />
       <div role="status" className="sticky top-0 z-30 border-b border-brand/25 bg-brand-tint">
         <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5 text-sm sm:px-6 lg:px-8">
           <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-brand">

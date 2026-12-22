@@ -200,7 +200,7 @@ test("the bell says who, what and how much in the reader's language; other messa
   assert.deepEqual(notificationText("tr", pain), { title: "Deniz Çelik ağrı bildirdi", body: "Cat-Cow, çok" });
   assert.deepEqual(notificationText("en", { ...pain, params: null }), { title: "Pain report", body: "Cat-Cow" });
   assert.match(notificationLink(pain), /^\/admin\//);
-  assert.equal(notificationLink({ ...pain, params: { client_id: "../x" } }), null);
+  assert.equal(notificationLink({ ...pain, params: { report_id: "../x" } }), "/admin/pain-reports");
   assert.deepEqual(notificationText("tr", { type: "manual", title: "Holiday", body: "Back on Monday.", params: null }), { title: "Holiday", body: "Back on Monday." });
 });
 

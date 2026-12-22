@@ -3,6 +3,7 @@
 /** What Alişan sends a client so they can sign in: two messages after a new password, one later. */
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { DESK_QUIET } from "@/app/admin/desk-styles";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import { SHEET_BUTTON_QUIET } from "@/components/sheet";
@@ -71,10 +72,9 @@ export function CopySignInButton({ client }: { client: SignInClient }) {
     <button
       type="button"
       onClick={() => copy(reminderMessage({ ...client, localOrigin: window.location.origin }))}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
+      className={DESK_QUIET}
       data-twa-copy-sign-in
     >
-      <Copy className="h-4 w-4" aria-hidden />
       {t("signin.copy")}
     </button>
   );

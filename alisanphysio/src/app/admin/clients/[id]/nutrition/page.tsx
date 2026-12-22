@@ -47,7 +47,7 @@ export default async function ClientNutritionPage({
 
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-5xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
         {!client.nutrition_enabled && <p className="mb-5 rounded-xl bg-pill p-4 text-sm text-muted-foreground">{t(lang, "nutrition.hiddenNote")}</p>}
         <NutritionEditor

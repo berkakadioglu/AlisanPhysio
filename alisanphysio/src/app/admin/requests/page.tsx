@@ -12,6 +12,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { pageTitle } from "@/lib/brand";
 import { getLang } from "@/lib/i18n-server";
 import { t, type Lang } from "@/lib/i18n";
+import RequestsTabs from "./requests-tabs";
 import AdminHeader from "../admin-header";
 import RequestStatusBadge from "./request-status-badge";
 
@@ -77,8 +78,9 @@ export default async function AdminRequestsPage({
 
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-5xl" />
-      <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
+      <AdminHeader />
+      <main className="mx-auto max-w-5xl px-4 pb-14 pt-6 sm:px-8">
+        <RequestsTabs active="forms" lang={lang} />
         <header className="flex items-start gap-3">
           <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand-tint text-brand">
             <ClipboardList className="h-5 w-5" aria-hidden />

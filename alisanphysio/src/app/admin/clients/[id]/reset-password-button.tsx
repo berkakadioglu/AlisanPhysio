@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useI18n } from "@/app/i18n-provider";
+import { DESK_QUIET } from "@/app/admin/desk-styles";
 import { AccountError, PasswordField } from "@/app/admin/account-fields";
 import { resetClientPassword } from "@/app/admin/actions";
 import SignInMessages, { type SignInClient } from "@/app/admin/sign-in-messages";
@@ -15,7 +16,7 @@ export default function ResetPasswordButton({ clientId, client }: { clientId: st
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
+        className={DESK_QUIET}
       >
         {t("admin.resetPassword")}
       </button>

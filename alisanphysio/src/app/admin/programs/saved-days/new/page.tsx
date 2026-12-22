@@ -21,7 +21,7 @@ export default async function NewSavedDayPage() {
   ]);
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-4xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-4xl px-5 py-8 sm:px-8 sm:py-12">
         <ProgramEditor
           mode="template"

@@ -121,7 +121,7 @@ export default async function AdminRequestDetailPage({
 
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-4xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-4xl px-5 py-10 sm:px-8 sm:py-14">
         <Link
           href="/admin/requests"
