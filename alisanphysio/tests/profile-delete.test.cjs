@@ -74,7 +74,7 @@ test("the measurements show an error toast for failed and thrown deletes", () =>
     assert.ok(start > 0, `${action} is called`);
     const handler = view.slice(view.lastIndexOf("async function remove", start), view.indexOf("finally", start));
     assert.match(handler, /else \{\s*toast\.error\(res\.error\);/, `${action}: a failed result shows its error`);
-    assert.match(handler, new RegExp(`catch \\{[\\s\\S]*toast\\.error\\(t\\("${key.replace(".", "\\.")}"\\)\\)`), `${action}: a thrown call shows a toast`);
+    assert.match(handler, new RegExp(`catch \\{[\\s\\S]*toast\\.error\\(t\\((?:lang, )?"${key.replace(".", "\\.")}"\\)\\)`), `${action}: a thrown call shows a toast`);
   }
 });
 

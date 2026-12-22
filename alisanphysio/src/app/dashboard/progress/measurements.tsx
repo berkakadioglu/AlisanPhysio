@@ -1,519 +1,374 @@
 "use client";
 
-import { useState } from "react";
+/**
+ * Body measurements in one sheet: the newest values and what changed, adding
+ * new ones, the height the BMI needs, and under it the chart, the BMI and
+ * every measurement so far. The staff preview (`readOnly`) only looks.
+ */
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { Measurement } from "@/lib/types";
-import { bmiCategory, computeBmi, type BmiCategory } from "@/lib/bmi";
-import { useI18n } from "@/app/i18n-provider";
+import { ChevronLeft } from "lucide-react";
 import { useToast } from "@/app/toast";
+import Sheet, { SHEET_BUTTON_MAIN } from "@/components/sheet";
+import { bmiCategory, computeBmi } from "@/lib/bmi";
+import { t, type Lang } from "@/lib/i18n";
+import { changeText, latestMeasurements, measuredOn, numberText, type Measure } from "@/lib/measurements";
+import type { Measurement } from "@/lib/types";
 import MeasurementChart from "./measurement-chart";
 import { addMeasurement, deleteMeasurement, saveHeight } from "./actions";
 
-const inputClass =
-  "w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15";
-const cardClass = "rounded-2xl border border-border bg-surface/60 p-6 shadow-soft sm:p-7";
-const primaryBtn =
-  "rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60";
-const errorClass =
-  "rounded-lg bg-danger-tint px-3.5 py-2.5 text-sm text-danger";
+const NAMES: Record<Measure, string> = {
+  weight_kg: "profile.colWeight",
+  waist_cm: "profile.colWaist",
+  hip_cm: "profile.colHip",
+  chest_cm: "profile.colChest",
+  arm_cm: "profile.colArm",
+};
+const FIELD = "h-[54px] w-full min-w-0 rounded-[14px] bg-pill px-4 text-[17px] text-foreground outline-none focus:outline-2 focus:outline-brand";
+const LABEL = "mb-1.5 block text-[15px] font-semibold text-foreground";
+const SMALL = "font-display text-[19px] font-extrabold leading-tight tracking-tight text-foreground";
+const TEXT_BUTTON =
+  "min-h-11 flex-none rounded-[11px] px-3 text-[15px] font-semibold transition active:opacity-70 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50";
 
-function localToday(): string {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
+const withUnit = (lang: Lang, key: Measure, value: number): string =>
+  `${numberText(lang, value)} ${t(lang, key === "weight_kg" ? "profile.chartKg" : "measure.cm")}`;
 
-function bmiOf(weightKg: number, heightCm: number): number {
-  const h = heightCm / 100;
-  return weightKg / (h * h);
-}
-
-/** The height the BMI needs. */
-function HeightField({ heightCm }: { heightCm: number | null }) {
-  const { t } = useI18n();
-  const toast = useToast();
-  const router = useRouter();
-  const [height, setHeight] = useState(heightCm != null ? String(heightCm) : "");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setPending(true);
-    try {
-      const res = await saveHeight({ height });
-      if (res.ok) {
-        toast(t("toast.heightSaved"));
-        router.refresh();
-      } else {
-        setError(res.error);
-      }
-    } catch {
-      setError(t("account.failed"));
-    } finally {
-      setPending(false);
-    }
-  }
+export function MeasurementsSheet({
+  lang,
+  measurements,
+  heightCm,
+  today,
+  readOnly,
+  onClose,
+}: {
+  lang: Lang;
+  /** Newest first. */
+  measurements: Measurement[];
+  heightCm: number | null;
+  today: string;
+  readOnly: boolean;
+  onClose: () => void;
+}) {
+  const [step, setStep] = useState<"look" | "add" | "height">("look");
+  const back = () => setStep("look");
+  const latest = latestMeasurements(measurements);
+  const title = step === "add" ? "measure.add" : step === "height" ? "measure.height" : "measure.title";
 
   return (
-    <form onSubmit={submit} className="mt-5">
-      <label htmlFor="pf-height" className="block text-xs font-medium text-muted-foreground">
-        {t("profile.height")}
-      </label>
-      <div className="mt-1.5 flex items-center gap-2">
-        <input
-          id="pf-height"
-          type="number"
-          inputMode="decimal"
-          step="0.1"
-          min="50"
-          max="260"
-          value={height}
-          onChange={(e) => setHeight(e.target.value)}
-          className={`${inputClass} max-w-32`}
-          placeholder="170"
-        />
-        <button type="submit" disabled={pending} className={primaryBtn}>
-          {pending ? t("common.saving") : t("common.save")}
-        </button>
-      </div>
-      <p className="mt-1.5 text-xs text-subtle-foreground">{t("profile.heightHint")}</p>
-      {error && (
-        <p role="alert" className={`${errorClass} mt-3`}>
-          {error}
-        </p>
+    <Sheet
+      title={t(lang, title)}
+      closeLabel={t(lang, "deck.close")}
+      onClose={onClose}
+      step={step}
+      keepOpen={step !== "look"}
+      below={
+        step === "look" && latest ? (
+          <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">
+            {latest.since
+              ? t(lang, "measure.since", { date: measuredOn(lang, latest.date, today), before: measuredOn(lang, latest.since, today) })
+              : measuredOn(lang, latest.date, today)}
+          </p>
+        ) : undefined
+      }
+    >
+      {step === "add" ? (
+        <AddForm lang={lang} today={today} onDone={back} />
+      ) : step === "height" ? (
+        <HeightForm lang={lang} heightCm={heightCm} onDone={back} />
+      ) : (
+        <div data-twa-measurements>
+          {latest ? (
+            <dl>
+              {latest.rows.map(({ key, value, change, on }) => (
+                <div key={key} className="flex min-h-[50px] items-baseline gap-2.5 border-t border-border py-3 text-[16.5px] font-semibold text-foreground first:border-t-0">
+                  <dt className="flex-1">{t(lang, NAMES[key])}</dt>
+                  <dd className="font-display text-[21px] font-extrabold leading-none tabular-nums">{withUnit(lang, key, value)}</dd>
+                  <dd className="min-w-[62px] text-right text-[14.5px] font-normal tabular-nums text-muted-foreground">
+                    {change !== null ? changeText(lang, change) : on ? measuredOn(lang, on, today) : null}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="text-[16.5px] leading-snug text-foreground/85">{t(lang, readOnly ? "measure.noneYet" : "measure.none")}</p>
+          )}
+          {!readOnly && (
+            <button type="button" onClick={() => setStep("add")} className={`${SHEET_BUTTON_MAIN} mt-4`}>
+              {t(lang, "measure.add")}
+            </button>
+          )}
+          <HeightRow lang={lang} heightCm={heightCm} onChange={readOnly ? null : () => setStep("height")} />
+          {measurements.length > 0 && (
+            <>
+              <OverTime lang={lang} measurements={measurements} heightCm={heightCm} />
+              <History lang={lang} measurements={measurements} today={today} readOnly={readOnly} />
+            </>
+          )}
+        </div>
       )}
-    </form>
+    </Sheet>
   );
 }
 
-export function ProgressMeasurements({
-  measurements,
-  heightCm,
-  readOnly,
-}: {
-  measurements: Measurement[];
-  heightCm: number | null;
-  readOnly: boolean;
-}) {
-  const { t, lang } = useI18n();
+function HeightRow({ lang, heightCm, onChange }: { lang: Lang; heightCm: number | null; onChange: (() => void) | null }) {
+  return (
+    <div className="mt-3 flex min-h-[54px] items-center gap-2 text-[16.5px] text-foreground">
+      {heightCm ? (
+        <p className="flex-1">
+          {t(lang, "measure.height")} <strong className="font-semibold tabular-nums">{withUnit(lang, "waist_cm", heightCm)}</strong>
+        </p>
+      ) : (
+        <p className="flex-1 leading-snug">{t(lang, onChange ? "measure.addHeight" : "profile.bmiNeedsHeightReadonly")}</p>
+      )}
+      {onChange && (
+        <button type="button" onClick={onChange} className={`${TEXT_BUTTON} -mr-3 text-brand`}>
+          {t(lang, heightCm ? "measure.change" : "measure.addHeightButton")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The weight or the BMI over time, and what the newest BMI means. */
+function OverTime({ lang, measurements, heightCm }: { lang: Lang; measurements: Measurement[]; heightCm: number | null }) {
+  const [asked, setAsked] = useState<"weight" | "bmi">("weight");
+  const metric = heightCm ? asked : "weight";
+  const points = measurements
+    .flatMap((m) => {
+      const value = metric === "bmi" ? computeBmi(m.weight_kg, heightCm) : m.weight_kg;
+      return value == null ? [] : [{ date: m.measured_on, value }];
+    })
+    .reverse();
+  const bmi = computeBmi(measurements.find((m) => m.weight_kg != null)?.weight_kg ?? null, heightCm);
+  if (points.length === 0) return null;
+  const name = t(lang, metric === "bmi" ? "profile.chartBmi" : "profile.chartWeight");
+  return (
+    <section className="mt-6" aria-labelledby="twa-over-time">
+      <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
+        <h3 id="twa-over-time" className={SMALL}>
+          {t(lang, "measure.chart")}
+        </h3>
+        {heightCm ? (
+          <div className="flex rounded-[14px] bg-pill">
+            {(["weight", "bmi"] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={metric === id}
+                onClick={() => setAsked(id)}
+                className={`min-h-11 rounded-[14px] px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-brand ${
+                  metric === id ? "bg-brand-solid text-brand-solid-fg" : "text-muted-foreground"
+                }`}
+              >
+                {t(lang, id === "bmi" ? "profile.chartBmi" : "profile.chartWeight")}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <MeasurementChart points={points} unit={metric === "bmi" ? name : t(lang, "profile.chartKg")} lang={lang} width={420} label={name} />
+      {bmi !== null && (
+        <div className="mt-3 rounded-2xl bg-pill px-4 py-3">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-[15.5px] font-semibold text-foreground">
+            <span className="tabular-nums">{t(lang, "bmi.value", { value: numberText(lang, bmi) })}</span>
+            <span className="font-normal">{t(lang, `bmi.${bmiCategory(bmi)}`)}</span>
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            {t(lang, "bmi.basedOn")}. {t(lang, "bmi.context")}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function History({ lang, measurements, today, readOnly }: { lang: Lang; measurements: Measurement[]; today: string; readOnly: boolean }) {
   const toast = useToast();
   const router = useRouter();
-
-  const [metric, setMetric] = useState<"weight" | "bmi">("weight");
-  const hasHeight = heightCm != null && heightCm > 0;
-
-  // Add-measurement form state
-  const [date, setDate] = useState(localToday());
-  const [weight, setWeight] = useState("");
-  const [waist, setWaist] = useState("");
-  const [hip, setHip] = useState("");
-  const [arm, setArm] = useState("");
-  const [chest, setChest] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    // Weight is the only required field; circumferences may be left blank.
-    if (weight.trim() === "") {
-      setError(t("err.weightRequired"));
-      return;
-    }
-    setPending(true);
-    const res = await addMeasurement({
-      measuredOn: date,
-      weight,
-      waist,
-      hip,
-      arm,
-      chest,
-    });
-    if (res.ok) {
-      toast(t("toast.measurementAdded"));
-      setWeight("");
-      setWaist("");
-      setHip("");
-      setArm("");
-      setChest("");
-      router.refresh();
-    } else {
-      setError(res.error);
-    }
-    setPending(false);
-  }
-
   async function remove(id: string) {
-    if (!window.confirm(t("profile.confirmDeleteMeasurement"))) return;
+    if (!window.confirm(t(lang, "profile.confirmDeleteMeasurement"))) return;
     setDeletingId(id);
     try {
       const res = await deleteMeasurement({ id });
       if (res.ok) {
-        toast(t("toast.measurementDeleted"));
+        toast(t(lang, "toast.measurementDeleted"));
         router.refresh();
       } else {
         toast.error(res.error);
       }
     } catch {
       // Network failure or an expired session: never fail silently.
-      toast.error(t("err.measurementDelete"));
+      toast.error(t(lang, "err.measurementDelete"));
     } finally {
       setDeletingId(null);
     }
   }
 
-  // Chart points: chronological, weighted rows only.
-  const chartPoints = [...measurements]
-    .filter((m) => m.weight_kg != null)
-    .sort((a, b) => a.measured_on.localeCompare(b.measured_on))
-    .map((m) => ({
-      date: m.measured_on,
-      value:
-        metric === "bmi" && hasHeight
-          ? bmiOf(m.weight_kg as number, heightCm as number)
-          : (m.weight_kg as number),
-    }));
-
-  const fmtDate = (iso: string) => {
-    const [yy, mm, dd] = iso.split("-").map(Number);
-    return new Date(Date.UTC(yy, mm - 1, dd)).toLocaleDateString(
-      lang === "tr" ? "tr-TR" : "en-US",
-      { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" },
-    );
-  };
-  const num = (v: number | null) =>
-    v == null
-      ? "—"
-      : new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-US", {
-          maximumFractionDigits: 1,
-        }).format(v);
-
-  const numField = (
-    id: string,
-    label: string,
-    value: string,
-    setter: (v: string) => void,
-    placeholder: string,
-    mark?: "required" | "optional",
-  ) => (
-    <div className="space-y-1.5">
-      <label
-        htmlFor={id}
-        className="flex items-center gap-1 text-xs font-medium text-muted-foreground"
-      >
-        <span>{label}</span>
-        {mark === "optional" && (
-          <span className="font-normal text-subtle-foreground">
-            ({t("profile.optional")})
-          </span>
-        )}
-        {mark === "required" && (
-          <span className="font-semibold text-brand" aria-hidden>
-            *
-          </span>
-        )}
-      </label>
-      <input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        step="0.1"
-        min="0"
-        value={value}
-        onChange={(e) => setter(e.target.value)}
-        className={inputClass}
-        placeholder={placeholder}
-      />
-    </div>
-  );
-
-  const chartUnit = metric === "bmi" ? t("profile.chartBmi") : t("profile.chartKg");
-
-  // Most-recent-BMI status (measurements arrive newest-first).
-  const latestWeighted = measurements.find((m) => m.weight_kg != null);
-  const latestBmi = hasHeight
-    ? computeBmi(latestWeighted?.weight_kg ?? null, heightCm)
-    : null;
-  const latestCategory: BmiCategory | null =
-    latestBmi != null ? bmiCategory(latestBmi) : null;
-
   return (
-    <section className={cardClass}>
-      <h2 className="font-display text-xl font-bold text-foreground">
-        {t("profile.measurementsHeading")}
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {t("profile.measurementsSub")}
-      </p>
-
-      {!readOnly && <HeightField heightCm={heightCm} />}
-
-      {/* Add form (client only) */}
-      {!readOnly && (
-        <form
-          onSubmit={submit}
-          className="mt-5 rounded-xl border border-border bg-background/60 p-4"
-        >
-          <p className="mb-3 text-sm font-semibold text-foreground">
-            {t("profile.addMeasurement")}
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="col-span-2 space-y-1.5 sm:col-span-1">
-              <label
-                htmlFor="pf-date"
-                className="block text-xs font-medium text-muted-foreground"
-              >
-                {t("profile.date")}
-              </label>
-              <input
-                id="pf-date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            {numField("pf-weight", t("profile.weight"), weight, setWeight, "72", "required")}
-            {numField("pf-waist", t("profile.waist"), waist, setWaist, "80", "optional")}
-            {numField("pf-hip", t("profile.hip"), hip, setHip, "95", "optional")}
-            {numField("pf-arm", t("profile.arm"), arm, setArm, "32", "optional")}
-            {numField("pf-chest", t("profile.chest"), chest, setChest, "98", "optional")}
-          </div>
-
-          {error && (
-            <p role="alert" className={`${errorClass} mt-3`}>
-              {error}
-            </p>
-          )}
-
-          <div className="mt-4 flex justify-end">
-            <button type="submit" disabled={pending} className={primaryBtn}>
-              {pending ? t("common.saving") : t("common.save")}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* BMI classification of the most recent measurement (WHO categories) */}
-      {latestBmi != null && latestCategory && (
-        <div className="mt-6">
-          <BmiStatus bmi={latestBmi} category={latestCategory} />
-        </div>
-      )}
-
-      {/* Chart */}
-      <div className="mt-6">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div className="inline-flex rounded-xl border border-border bg-surface p-1">
-            <MetricTab
-              active={metric === "weight"}
-              onClick={() => setMetric("weight")}
-              label={t("profile.chartWeight")}
-            />
-            <MetricTab
-              active={metric === "bmi"}
-              disabled={!hasHeight}
-              onClick={() => hasHeight && setMetric("bmi")}
-              label={t("profile.chartBmi")}
-            />
-          </div>
-        </div>
-
-        {metric === "bmi" && !hasHeight ? (
-          <EmptyChart
-            text={readOnly ? t("profile.bmiNeedsHeightReadonly") : t("profile.bmiNeedsHeight")}
-          />
-        ) : chartPoints.length > 0 ? (
-          <MeasurementChart points={chartPoints} unit={chartUnit} lang={lang} />
-        ) : (
-          <EmptyChart
-            text={readOnly ? t("profile.chartEmptyReadonly") : t("profile.chartEmpty")}
-          />
-        )}
-      </div>
-
-      {/* Responsive history: stacked records on phones, table on wider screens. */}
-      <div className="mt-6">
-        {measurements.length > 0 ? (
-          <>
-            <div className="space-y-2 sm:hidden">
-              {measurements.map((m) => (
-                <dl
-                  key={m.id}
-                  className="grid min-w-0 grid-cols-2 gap-3 rounded-xl bg-background/70 p-3.5 text-sm"
+    <section className="mt-6" aria-labelledby="twa-all-measurements">
+      <h3 id="twa-all-measurements" className={`${SMALL} mb-1`}>
+        {t(lang, "measure.history")}
+      </h3>
+      <ul data-twa-measurement-history>
+        {measurements.map((m) => {
+          const date = measuredOn(lang, m.measured_on, today);
+          const rest = (["waist_cm", "hip_cm", "chest_cm", "arm_cm"] as const).filter((key) => m[key] != null);
+          return (
+            <li key={m.id} className="flex items-center gap-2 border-t border-border py-2.5 first:border-t-0">
+              <div className="min-w-0 flex-1 leading-snug">
+                <p className="flex flex-wrap items-baseline gap-x-2.5 text-[16px] font-semibold text-foreground">
+                  <span>{date}</span>
+                  {m.weight_kg != null && <span className="tabular-nums">{withUnit(lang, "weight_kg", m.weight_kg)}</span>}
+                </p>
+                {rest.length > 0 && (
+                  <p className="text-[14.5px] tabular-nums text-muted-foreground">
+                    {rest.map((key) => `${t(lang, NAMES[key])} ${withUnit(lang, key, m[key]!)}`).join(", ")}
+                  </p>
+                )}
+              </div>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => remove(m.id)}
+                  disabled={deletingId === m.id}
+                  aria-label={t(lang, "measure.deleteOf", { date })}
+                  className={`${TEXT_BUTTON} -mr-3 text-danger`}
                 >
-                  <div className="col-span-2 flex min-w-0 items-start justify-between gap-3 border-b border-border pb-2">
-                    <div className="min-w-0">
-                      <dt className="break-words font-semibold text-foreground">
-                        {fmtDate(m.measured_on)}
-                      </dt>
-                      <dd className="mt-0.5 font-bold tabular-nums text-brand">
-                        {num(m.weight_kg)} {t("profile.chartKg")}
-                      </dd>
-                    </div>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        onClick={() => remove(m.id)}
-                        disabled={deletingId === m.id}
-                        className="rounded-lg px-2.5 py-1 text-xs font-medium text-danger transition hover:bg-danger-tint disabled:opacity-50"
-                      >
-                        {t("common.delete")}
-                      </button>
-                    )}
-                  </div>
-                  {(
-                    [
-                      [t("profile.colWaist"), m.waist_cm],
-                      [t("profile.colHip"), m.hip_cm],
-                      [t("profile.colArm"), m.arm_cm],
-                      [t("profile.colChest"), m.chest_cm],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <div key={label} className="min-w-0">
-                      <dt className="break-words text-xs text-muted-foreground">
-                        {label}
-                      </dt>
-                      <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
-                        {num(value)}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              ))}
-            </div>
-
-            <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full min-w-[520px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    <th className="py-2.5 pr-3">{t("profile.date")}</th>
-                    <th className="py-2.5 pr-3 text-right">{t("profile.colWeight")}</th>
-                    <th className="py-2.5 pr-3 text-right">{t("profile.colWaist")}</th>
-                    <th className="py-2.5 pr-3 text-right">{t("profile.colHip")}</th>
-                    <th className="py-2.5 pr-3 text-right">{t("profile.colArm")}</th>
-                    <th className="py-2.5 pr-3 text-right">{t("profile.colChest")}</th>
-                    {!readOnly && <th className="py-2.5" aria-hidden />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {measurements.map((m) => (
-                    <tr key={m.id} className="border-b border-border/60 last:border-0">
-                      <td className="py-2.5 pr-3 font-medium text-foreground">
-                        {fmtDate(m.measured_on)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-foreground">
-                        {num(m.weight_kg)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-muted-foreground">
-                        {num(m.waist_cm)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-muted-foreground">
-                        {num(m.hip_cm)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-muted-foreground">
-                        {num(m.arm_cm)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-muted-foreground">
-                        {num(m.chest_cm)}
-                      </td>
-                      {!readOnly && (
-                        <td className="py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => remove(m.id)}
-                            disabled={deletingId === m.id}
-                            className="rounded-lg px-2.5 py-1 text-xs font-medium text-danger transition hover:bg-danger-tint disabled:opacity-50"
-                          >
-                            {t("common.delete")}
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <p className="rounded-xl border border-dashed border-border bg-surface/50 px-5 py-8 text-center text-sm text-subtle-foreground">
-            {readOnly
-              ? t("profile.noMeasurementsReadonly")
-              : t("profile.noMeasurements")}
-          </p>
-        )}
-      </div>
+                  {t(lang, "common.delete")}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
 
-function MetricTab({
-  active,
-  disabled,
-  onClick,
-  label,
+/** A small form of the sheet: one main button, and the way back to the values. */
+function SheetForm({
+  lang,
+  onDone,
+  save,
+  children,
 }: {
-  active: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  label: string;
+  lang: Lang;
+  onDone: () => void;
+  /** What went wrong, or null when it is saved. */
+  save: () => Promise<string | null>;
+  children: ReactNode;
 }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+    const problem = await save().catch(() => t(lang, "account.failed"));
+    setPending(false);
+    if (problem) setError(problem);
+    else onDone();
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={active}
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-        active
-          ? "bg-brand-solid text-brand-solid-fg shadow-sm"
-          : disabled
-            ? "cursor-not-allowed text-subtle-foreground/60"
-            : "text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      {label}
-    </button>
+    <form onSubmit={submit} noValidate>
+      {children}
+      {error && (
+        <p role="alert" className="mt-3 rounded-xl bg-danger-tint px-4 py-3 text-[15px] text-danger">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={pending} className={`${SHEET_BUTTON_MAIN} mt-4 disabled:opacity-60`}>
+        {t(lang, pending ? "common.saving" : "common.save")}
+      </button>
+      <button type="button" onClick={onDone} className={`${TEXT_BUTTON} mt-1 flex w-full items-center justify-center gap-1 text-brand`}>
+        <ChevronLeft aria-hidden className="size-[18px]" />
+        {t(lang, "account.back")}
+      </button>
+    </form>
   );
 }
 
-function EmptyChart({ text }: { text: string }) {
+/** A text field with the number keys: "72,5" is a number in Turkish. */
+function NumberField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const id = useId();
   return (
-    <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-border bg-surface/50 px-5 text-center text-sm text-subtle-foreground">
-      {text}
+    <div className="min-w-0">
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <input id={id} type="text" inputMode="decimal" autoComplete="off" value={value} onChange={(event) => onChange(event.target.value)} className={FIELD} />
     </div>
   );
 }
 
-function BmiStatus({
-  bmi,
-  category,
-}: {
-  bmi: number;
-  category: BmiCategory;
-}) {
-  const { t, lang } = useI18n();
-  const value = new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-US", {
-    maximumFractionDigits: 1,
-  }).format(bmi);
+const EMPTY = { weight: "", waist: "", hip: "", chest: "", arm: "" };
+const REST = [
+  ["waist", "profile.waist"],
+  ["hip", "profile.hip"],
+  ["chest", "profile.chest"],
+  ["arm", "profile.arm"],
+] as const;
+
+function AddForm({ lang, today, onDone }: { lang: Lang; today: string; onDone: () => void }) {
+  const toast = useToast();
+  const router = useRouter();
+  const id = useId();
+  const [date, setDate] = useState(today);
+  const [values, setValues] = useState(EMPTY);
+
+  async function save(): Promise<string | null> {
+    // The weight is the only one that has to be there.
+    if (values.weight.trim() === "") return t(lang, "err.weightRequired");
+    const res = await addMeasurement({ measuredOn: date, ...values });
+    if (!res.ok) return res.error;
+    toast(t(lang, "toast.measurementAdded"));
+    router.refresh();
+    return null;
+  }
+
   return (
-    <div className="rounded-xl border border-[var(--bmi-reference-border)] bg-[var(--bmi-reference-bg)] px-4 py-3">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="rounded-full bg-[var(--bmi-reference-fg)] px-2 py-0.5 text-xs font-bold text-[var(--bmi-reference-bg)]">
-          {t(`bmi.${category}`)}
-        </span>
-        <span className="text-sm font-semibold tabular-nums text-[var(--bmi-reference-fg)]">
-          {t("bmi.value", { value })}
-        </span>
-        <span className="text-xs text-subtle-foreground">· {t("bmi.basedOn")}</span>
+    <SheetForm lang={lang} onDone={onDone} save={save}>
+      <div className="grid grid-cols-2 gap-3.5">
+        <div className="col-span-2 min-w-0">
+          <label htmlFor={id} className={LABEL}>
+            {t(lang, "profile.date")}
+          </label>
+          <input id={id} type="date" max={today} value={date} onChange={(event) => setDate(event.target.value)} className={`${FIELD} appearance-none text-left`} />
+        </div>
+        <div className="col-span-2">
+          <NumberField label={t(lang, "profile.weight")} value={values.weight} onChange={(weight) => setValues((v) => ({ ...v, weight }))} />
+        </div>
+        <p className="col-span-2 -mb-1 text-[15px] text-muted-foreground">{t(lang, "measure.optional")}</p>
+        {REST.map(([key, label]) => (
+          <NumberField key={key} label={t(lang, label)} value={values[key]} onChange={(value) => setValues((v) => ({ ...v, [key]: value }))} />
+        ))}
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--bmi-reference-fg)]">
-        {t("bmi.context")}
-      </p>
-    </div>
+    </SheetForm>
+  );
+}
+
+/** The height the BMI needs. */
+function HeightForm({ lang, heightCm, onDone }: { lang: Lang; heightCm: number | null; onDone: () => void }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [height, setHeight] = useState(heightCm ? numberText(lang, heightCm) : "");
+
+  async function save(): Promise<string | null> {
+    const res = await saveHeight({ height });
+    if (!res.ok) return res.error;
+    toast(t(lang, "toast.heightSaved"));
+    router.refresh();
+    return null;
+  }
+
+  return (
+    <SheetForm lang={lang} onDone={onDone} save={save}>
+      <NumberField label={t(lang, "profile.height")} value={height} onChange={setHeight} />
+      <p className="mt-1.5 text-sm text-muted-foreground">{t(lang, "profile.heightHint")}</p>
+    </SheetForm>
   );
 }

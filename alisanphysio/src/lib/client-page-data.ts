@@ -1,4 +1,8 @@
-/** What Alişan's page of one client shows. Staff only: the caller has passed requireStaff. */
+/**
+ * The programs of one client with their days, for Alişan's client page and the
+ * client's own Progress, and what is often left out. Every query names the
+ * client or the program, because staff can read every row.
+ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Adjustment } from "@/lib/adjustments";
 import { oftenLeftOut } from "@/lib/client-training";
@@ -45,6 +49,10 @@ export async function loadClientPrograms(supabase: SupabaseClient, clientId: str
     };
   });
 }
+
+/** The program the client trains with now: this month's, else the newest one before it. */
+export const programInUse = (programs: readonly ProgramOnPage[], today: string): ProgramOnPage | null =>
+  programs.findLast((p) => p.days.length > 0 && p.monthStart <= today) ?? null;
 
 export interface LeftOutRow {
   key: string;

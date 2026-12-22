@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 type ToastVariant = "success" | "error";
 
@@ -78,10 +78,24 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const toast = useMemo(() => makeToastFn(show), [show]);
 
+  // An open sheet lies above the whole page: a new message has to go above it.
+  const box = useRef<HTMLDivElement>(null);
+  const newest = toasts.at(-1)?.id;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el?.showPopover) return;
+    if (el.matches(":popover-open")) el.hidePopover();
+    if (newest !== undefined && document.querySelector("dialog[open]")) el.showPopover();
+  }, [newest]);
+
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[100] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2">
+      <div
+        ref={box}
+        popover="manual"
+        className="pointer-events-none fixed inset-auto bottom-4 right-4 z-[100] m-0 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 overflow-visible border-0 bg-transparent p-0"
+      >
         {toasts.map((t) => {
           const isError = t.variant === "error";
           return (

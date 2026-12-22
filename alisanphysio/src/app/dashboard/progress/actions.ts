@@ -72,7 +72,7 @@ export async function addMeasurement(input: {
     arm_cm: parseNum(input.arm),
     chest_cm: parseNum(input.chest),
   };
-  if (Object.values(nums).some((n) => Number.isNaN(n))) {
+  if (Object.values(nums).some((n) => n !== null && !(n > 0 && n <= 500))) {
     return { ok: false, error: t(lang, "err.numberRange") };
   }
   // Weight is the one required field; the circumferences are optional.

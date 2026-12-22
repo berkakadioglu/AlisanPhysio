@@ -17,7 +17,7 @@ import { LevelBars } from "@/components/pain/pain-parts";
 import ProgramExportButton from "@/components/program-export-button";
 import MonthGrid from "@/components/training/month-grid";
 import type { LeftOutRow, ProgramOnPage } from "@/lib/client-page-data";
-import { timesPerDay, totals } from "@/lib/client-training";
+import { perDay, totals } from "@/lib/client-training";
 import { exercisesCount, monthShort, t, workoutsCount, type Lang } from "@/lib/i18n";
 import type { PainLevel } from "@/lib/pain";
 import type { TrainingRecords } from "@/lib/records-data";
@@ -83,7 +83,7 @@ export default function ClientOverview({
   const lastDay = addDays(nextMonthISO(month), -1);
   const inMonth = (training?.workouts ?? []).filter((w) => w.day >= month && w.day <= lastDay);
   const sum = totals(inMonth, month, lastDay);
-  const times = program ? timesPerDay(inMonth, program.id, program.days.map((d) => d.title)) : [];
+  const times = program ? perDay(inMonth, program.id, program.days.map((d) => d.title)) : [];
   const often = (n: number) =>
     month === current
       ? t(lang, n === 0 ? "client.notYet" : n === 1 ? "client.once" : "client.times", { n })
@@ -198,7 +198,7 @@ export default function ClientOverview({
             <ul>
               {program.days.map((day, i) => (
                 <Row key={i} picture={day.picture} title={day.title}>
-                  {training?.ready && often(times[i])}
+                  {training?.ready && often(times[i].times)}
                 </Row>
               ))}
             </ul>

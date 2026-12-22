@@ -7,6 +7,8 @@ import { exerciseKey, normalizedExerciseName, sameExercise } from "@/lib/exercis
 import type { RecordedExercise } from "@/lib/workout";
 
 export interface TrainedWorkout {
+  /** Null for one from before the deck, on the phone only. */
+  id: string | null;
   /** Null when the program was deleted. */
   program: string | null;
   dayNumber: number;
@@ -52,14 +54,17 @@ export function dayOfWorkout(workout: Pick<TrainedWorkout, "dayNumber" | "dayTit
   return at < titles.length ? at : null;
 }
 
-/** How often each day of a program was done. */
-export function timesPerDay(workouts: readonly TrainedWorkout[], program: string, titles: readonly string[]): number[] {
-  const times = titles.map(() => 0);
+/** How often each day of a program was done, and when last. */
+export function perDay(workouts: readonly TrainedWorkout[], program: string, titles: readonly string[]): { times: number; last: string | null }[] {
+  const days = titles.map(() => ({ times: 0, last: null as string | null }));
   for (const w of workouts) {
     const at = w.program === program ? dayOfWorkout(w, titles) : null;
-    if (at !== null) times[at]++;
+    if (at === null) continue;
+    const day = days[at];
+    day.times++;
+    if (!day.last || w.day > day.last) day.last = w.day;
   }
-  return times;
+  return days;
 }
 
 const LOOK_BACK = 4;

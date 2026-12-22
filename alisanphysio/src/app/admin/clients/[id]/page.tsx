@@ -7,7 +7,7 @@ import { CopySignInButton } from "@/app/admin/sign-in-messages";
 import LinkPulse from "@/components/client-home/link-pulse";
 import { requireStaff } from "@/lib/admin-auth";
 import { pageTitle } from "@/lib/brand";
-import { loadClientPrograms, loadLeftOut } from "@/lib/client-page-data";
+import { loadClientPrograms, loadLeftOut, programInUse } from "@/lib/client-page-data";
 import { loadUsername } from "@/lib/client-username";
 import { formatMonth, isLang, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -80,7 +80,7 @@ export default async function AdminClientDetailPage({
   const isClient = client.role === "client";
   const now = new Date();
   const today = localToday(now, client.timezone);
-  const home = [...programs].reverse().find((p) => p.days.length > 0 && p.monthStart <= today) ?? null;
+  const home = programInUse(programs, today);
   const newest = pain.slice(0, REPORTS_SHOWN);
   const [shares, leftOut, stills] = await Promise.all([
     loadShareStates(supabase, programs.map((p) => p.id)),

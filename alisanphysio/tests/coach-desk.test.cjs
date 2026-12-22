@@ -38,7 +38,7 @@ test("which day a workout was: the title follows a day that moved, the number on
   assert.equal(at(4, "Gone"), null);
   assert.equal(T.dayOfWorkout({ dayNumber: 2, dayTitle: "Push" }, ["Push", "Push"]), 1, "two days with one title");
   const log = [workout("2026-12-02", 2, "Upper body"), workout("2026-12-03", 1, "Upper body"), workout("2026-12-04", 1, "Lower body", { program: "other" })];
-  assert.deepEqual(T.timesPerDay(log, P, titles), [0, 2, 0]);
+  assert.deepEqual(T.perDay(log, P, titles).map((d) => d.times), [0, 2, 0]);
 });
 
 test("often left out: untouched in 3 of the last 4 workouts of its day", () => {

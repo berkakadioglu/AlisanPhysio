@@ -78,6 +78,7 @@ export interface TrainingRecords {
 }
 
 type TrainedRow = {
+  id: string;
   program_id: string | null;
   day_number: number;
   day_title: string;
@@ -87,8 +88,9 @@ type TrainedRow = {
   exercises_done: number;
   exercises?: unknown;
 };
-const TRAINED = "program_id, day_number, day_title, local_date, finished_at, seconds, exercises_done";
+const TRAINED = "id, program_id, day_number, day_title, local_date, finished_at, seconds, exercises_done";
 const trained = (row: TrainedRow): TrainedWorkout => ({
+  id: row.id,
   program: row.program_id,
   dayNumber: row.day_number,
   dayTitle: row.day_title,

@@ -11,13 +11,19 @@ export default function MeasurementChart({
   points,
   unit,
   lang,
+  width = 660,
+  label,
 }: {
   /** Chronological (oldest → newest). value is weight or BMI. */
   points: { date: string; value: number }[];
   unit: string;
   lang: Lang;
+  /** Of the drawing: about as wide as it is shown, so that the words stay readable. */
+  width?: number;
+  /** Its name for a screen reader; the numbers stand in the history below. */
+  label?: string;
 }) {
-  const W = 660;
+  const W = width;
   const H = 260;
   const padL = 44;
   const padR = 14;
@@ -40,6 +46,9 @@ export default function MeasurementChart({
   const n = points.length;
   const slot = plotW / n;
   const barW = Math.min(48, slot * 0.6);
+  // Many bars: only every so many carry words, always the newest one.
+  const every = Math.ceil(42 / slot);
+  const worded = (i: number) => (n - 1 - i) % every === 0;
 
   const fmtNum = (v: number) =>
     new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-US", {
@@ -63,6 +72,7 @@ export default function MeasurementChart({
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
+        aria-label={label}
         className="h-auto w-full min-w-[260px]"
         style={{ maxHeight: 300 }}
       >
@@ -105,25 +115,29 @@ export default function MeasurementChart({
                 rx={5}
                 style={{ fill: "var(--brand)" }}
               />
-              <text
-                x={cx}
-                y={barY - 6}
-                textAnchor="middle"
-                style={{ fill: "var(--brand-bright)" }}
-                fontSize={11}
-                fontWeight={600}
-              >
-                {fmtNum(p.value)}
-              </text>
-              <text
-                x={cx}
-                y={H - padB + 18}
-                textAnchor="middle"
-                style={{ fill: "var(--text-muted)" }}
-                fontSize={11}
-              >
-                {fmtDate(p.date)}
-              </text>
+              {worded(i) && (
+                <>
+                  <text
+                    x={cx}
+                    y={barY - 6}
+                    textAnchor="middle"
+                    style={{ fill: "var(--brand-bright)" }}
+                    fontSize={11}
+                    fontWeight={600}
+                  >
+                    {fmtNum(p.value)}
+                  </text>
+                  <text
+                    x={cx}
+                    y={H - padB + 18}
+                    textAnchor="middle"
+                    style={{ fill: "var(--text-muted)" }}
+                    fontSize={11}
+                  >
+                    {fmtDate(p.date)}
+                  </text>
+                </>
+              )}
             </g>
           );
         })}

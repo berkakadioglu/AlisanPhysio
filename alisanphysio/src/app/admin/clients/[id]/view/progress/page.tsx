@@ -1,60 +1,27 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { pageTitle } from "@/lib/brand";
+import ProgressView from "@/components/progress/progress-view";
 import { requireStaff } from "@/lib/admin-auth";
+import { pageTitle } from "@/lib/brand";
 import { isProgramId } from "@/lib/catalog-programs";
-import { t } from "@/lib/i18n";
+import { clientViewBase } from "@/lib/client-view";
 import { getLang } from "@/lib/i18n-server";
-import type { Measurement } from "@/lib/types";
-import DashboardSectionIntro from "@/components/dashboard-section-intro";
-import { ProgressMeasurements } from "@/app/dashboard/progress/measurements";
+import { loadProgress } from "@/lib/progress-data";
 
 export const metadata: Metadata = {
   title: pageTitle("Progress"),
 };
 
-/** Staff "view as client" progress: the client's weigh-ins and circumferences, read-only. */
-export default async function ClientViewProgressPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+/** Staff "view as client": the client's own Progress page, read-only. */
+export default async function ClientViewProgressPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isProgramId(id)) notFound();
-
   const { supabase } = await requireStaff();
   const lang = await getLang();
 
-  const [{ data: profile }, { data: measurements }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("height_cm")
-      .eq("id", id)
-      .maybeSingle<{ height_cm: number | null }>(),
-    supabase
-      .from("measurements")
-      .select(
-        "id, client_id, measured_on, weight_kg, waist_cm, hip_cm, arm_cm, chest_cm, created_at",
-      )
-      .eq("client_id", id)
-      .order("measured_on", { ascending: false })
-      .order("created_at", { ascending: false })
-      .returns<Measurement[]>(),
-  ]);
-
   return (
-    <main id="main-content" className="mx-auto min-w-0 max-w-5xl">
-      <DashboardSectionIntro
-        eyebrow={t(lang, "progress.eyebrow")}
-        title={t(lang, "progress.title")}
-      />
-      <div className="mt-7">
-        <ProgressMeasurements
-          measurements={measurements ?? []}
-          heightCm={profile?.height_cm ?? null}
-          readOnly
-        />
-      </div>
+    <main id="main-content">
+      <ProgressView lang={lang} home={clientViewBase(id)} clientId={id} data={await loadProgress(supabase, id, lang)} readOnly />
     </main>
   );
 }
