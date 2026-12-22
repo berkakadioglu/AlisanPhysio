@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
-import { SITE_URL } from "@/lib/brand";
+import { BRAND, SITE_URL } from "@/lib/brand";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/constants";
 import { getLang } from "@/lib/i18n-server";
 import { getTheme } from "@/lib/theme-server";
@@ -90,6 +90,9 @@ export const metadata: Metadata = {
     template: `%s`,
   },
   description: BRAND_TAGLINE,
+  // The name under the icon on an iPhone's home screen. Not a standalone app:
+  // links from WhatsApp keep opening in the browser, where the session lives.
+  appleWebApp: { title: BRAND.homeScreenName, capable: false },
 };
 
 export default async function RootLayout({

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/admin-auth";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { loadLibrary } from "@/lib/categories";
 import AdminHeader from "@/app/admin/admin-header";
 import LibraryManager from "./library-manager";
 
 export const metadata: Metadata = {
-  title: `Exercise library · ${BRAND_NAME}`,
+  title: pageTitle("Exercise library"),
 };
 
 type Query = { q?: string | string[]; edit?: string | string[] };
@@ -26,7 +26,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-5xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
         <LibraryManager
           exercises={exercises}

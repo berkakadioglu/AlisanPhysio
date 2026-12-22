@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import type { Lang } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
 import { useI18n } from "@/app/i18n-provider";
+import { DESK_QUIET } from "@/app/admin/desk-styles";
 import { useToast } from "@/app/toast";
+import { UsernameField } from "@/app/admin/account-fields";
 import LanguageSelect from "@/app/admin/language-select";
 import RoleSelect from "@/app/admin/role-select";
 import { assignRole, deleteClient, updateClient } from "@/app/admin/actions";
@@ -17,6 +19,7 @@ export default function ManageClientButton({
   clientId,
   fullName,
   email,
+  username,
   language,
   height,
   role,
@@ -27,6 +30,8 @@ export default function ManageClientButton({
   clientId: string;
   fullName: string;
   email: string;
+  /** Null: a staff account, or migration 0024 has not run. */
+  username: string | null;
   language: Lang;
   height: number | null;
   role: Role;
@@ -49,7 +54,7 @@ export default function ManageClientButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
+        className={DESK_QUIET}
       >
         {t("admin.manage")}
       </button>
@@ -58,6 +63,7 @@ export default function ManageClientButton({
           clientId={clientId}
           initialName={fullName}
           initialEmail={email}
+          initialUsername={username}
           initialLang={language}
           initialHeight={height != null ? String(height) : ""}
           initialRole={role}
@@ -74,6 +80,7 @@ function ManageModal({
   clientId,
   initialName,
   initialEmail,
+  initialUsername,
   initialLang,
   initialHeight,
   initialRole,
@@ -84,6 +91,7 @@ function ManageModal({
   clientId: string;
   initialName: string;
   initialEmail: string;
+  initialUsername: string | null;
   initialLang: Lang;
   initialHeight: string;
   initialRole: Role;
@@ -96,6 +104,7 @@ function ManageModal({
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
+  const [username, setUsername] = useState(initialUsername ?? "");
   const [language, setLanguage] = useState<Lang>(initialLang);
   const [height, setHeight] = useState(initialHeight);
   const [role, setRole] = useState<Role>(initialRole);
@@ -118,6 +127,7 @@ function ManageModal({
       email,
       language,
       height,
+      ...(initialUsername !== null && username !== initialUsername && { username }),
     });
     if (!res.ok) {
       setError(res.error);
@@ -196,6 +206,14 @@ function ManageModal({
             />
             <p className="text-xs text-subtle-foreground">{t("manage.emailHint")}</p>
           </div>
+          {initialUsername !== null && (
+            <UsernameField
+              value={username}
+              onChange={setUsername}
+              clientId={clientId}
+              warning={username !== initialUsername ? t("manage.usernameWarning") : undefined}
+            />
+          )}
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-foreground">
               {t("profile.height")}

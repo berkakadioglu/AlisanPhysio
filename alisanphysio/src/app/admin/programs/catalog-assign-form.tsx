@@ -7,13 +7,15 @@ import type { CatalogClient } from "@/lib/catalog-programs";
 import { isMonthStart } from "@/lib/month";
 import { assignCatalogProgram, getCatalogClientMonths } from "./actions";
 
-export default function CatalogAssignForm({ sourceId, clients, initialClientId = "" }: {
+export default function CatalogAssignForm({ sourceId, clients, initialClientId = "", initialMonth = null }: {
   sourceId: string; clients: CatalogClient[]; initialClientId?: string;
+  /** The month "Write" was tapped in; null = the first free one. */
+  initialMonth?: string | null;
 }) {
   const { t } = useI18n();
   const router = useRouter();
   const [clientId, setClientId] = useState(initialClientId);
-  const [month, setMonth] = useState("");
+  const [month, setMonth] = useState(initialMonth?.slice(0, 7) ?? "");
   const [months, setMonths] = useState<{ clientId: string; used: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -29,7 +31,8 @@ export default function CatalogAssignForm({ sourceId, clients, initialClientId =
       if (cancelled) return;
       if (result.ok) {
         setMonths({ clientId, used: result.usedMonths });
-        setMonth((current) => current || result.suggestedMonth.slice(0, 7));
+        // A month that is written already is not offered.
+        setMonth((current) => (current && !result.usedMonths.includes(`${current}-01`) ? current : result.suggestedMonth.slice(0, 7)));
         setError(null);
       } else setError(result.error);
     }).catch(() => { if (!cancelled) setError(t("catalog.loadMonthsError")); });

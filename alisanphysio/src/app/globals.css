@@ -33,19 +33,28 @@
   --brand-solid: #111111;
   --brand-solid-hover: #2b2b29;
   --brand-solid-fg: #ffffff;
-  /* The Up next button's 5 s fill, drawn over --brand-solid; --brand-solid-fg
-     stays readable on both (white on warm grey here, ink on khaki in dark). */
-  --brand-solid-fill: #4a4943;
+  /* The workout's set button fills with it, set by set, over --brand-solid;
+     --brand-solid-fg stays readable on both (white here, ink in dark). */
+  --brand-solid-fill: #6b6845;
 
   /* Play badge on video thumbnails: khaki disc + ink icon in both themes
      (it sits on a photo, not on the canvas). Same pair as the PDF. */
   --play-badge: #c2bb93;
   --play-badge-fg: #111111;
 
+  /* The picture of a client's month (sign-in, link previews): the same in both
+     themes. src/app/preview draws it with the same three. */
+  --picture: #c2bb93;
+  --picture-fg: #111111;
+  --picture-faint: #b0a87e;
+
   /* Video tile: the dark surface a thumbnail (or its placeholder) sits on,
      in BOTH themes, so a video always reads as a video. Bone text on it. */
   --video-tile: #1a1a18;
   --video-tile-fg: #f2f1ec;
+  /* The chat with Alişan: his bubbles, and the client's own. */
+  --bubble: #ffffff;
+  --bubble-own: #dfdbc3;
 
   /* Text */
   --text: #111111; /* headings and body — ink */
@@ -119,6 +128,8 @@
   --brand-solid-hover: #dedcd3;
   --brand-solid-fg: #111111;
   --brand-solid-fill: #c2bb93;
+  --bubble: #2a2a25;
+  --bubble-own: #45422f;
 
   /* Text — off-white → warm greys */
   --text: #f2f1ec;
@@ -238,6 +249,71 @@ body {
 
 .animate-toast-in {
   animation: toast-in 0.2s ease-out;
+}
+
+/* A sheet from the bottom of the phone, a centred card from 640 px up
+   (components/sheet.tsx, on the browser's own <dialog>). */
+.twa-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 94dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  animation: twa-sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.twa-sheet::backdrop {
+  background: var(--scrim);
+  animation: twa-fade-in 0.2s;
+}
+.twa-sheet__body {
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 640px) {
+  .twa-sheet {
+    inset: 0;
+    width: min(480px, calc(100% - 48px));
+    height: fit-content;
+    max-height: 86dvh;
+    margin: auto;
+    border-radius: 24px;
+  }
+  .twa-sheet__body {
+    padding: 24px;
+  }
+}
+@keyframes twa-sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes twa-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .twa-sheet,
+  .twa-sheet::backdrop {
+    animation: none;
+  }
+}
+
+/* White words on a day's picture, in both themes. */
+.twa-card-shade {
+  background: linear-gradient(
+    color-mix(in srgb, var(--video-tile) 0%, transparent) 5%,
+    color-mix(in srgb, var(--video-tile) 74%, transparent) 60%,
+    color-mix(in srgb, var(--video-tile) 92%, transparent)
+  );
 }
 
 /* ==========================================================================

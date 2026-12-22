@@ -9,6 +9,7 @@ const { MARKETING, pageTitle, priceLabel, marketingTemplate, visibleFaqItems } =
 const { fmsCopy } = require("../src/lib/fms-copy.ts");
 const { INDEXABLE_PATHS, SOCIAL_LINKS, PRIVACY_CONTACT } = require("../src/lib/brand.ts");
 const { PUBLIC_PATHS } = require("../src/lib/constants.ts");
+const { t } = require("../src/lib/i18n.ts");
 
 const SRC = path.join(__dirname, "../src");
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), "utf8");
@@ -45,7 +46,9 @@ test("titles: the home page is exactly the brand; other public pages are '<Page>
   }
   assert.match(read("app/(marketing)/privacy/page.tsx"), /pageTitle\(marketingText\(lang, MARKETING\.privacy\.page\)\)/);
   assert.match(read("app/(marketing)/fms/page.tsx"), /pageTitle\(fmsCopy\(lang\)\.book\.pageTitle\)/);
-  assert.match(read("app/login/page.tsx"), /title: `Sign in \| \$\{BRAND_NAME\}`/);
+  assert.equal(pageTitle(t("en", "title.signIn")), "Sign in | Train with Alisan");
+  assert.equal(pageTitle(t("tr", "title.signIn")), "Giriş | Train with Alisan");
+  assert.match(read("app/login/page.tsx"), /pageTitle\(t\(await getLang\(\), "title\.signIn"\)\)/);
 });
 
 test("Turkish on the public funnel speaks as 'sen' (home, booking, assessment form)", () => {
@@ -186,8 +189,15 @@ test("/privacy is a public, indexed page", () => {
   assert.equal(INDEXABLE_PATHS.includes("/privacy"), true);
   assert.equal(PUBLIC_PATHS.includes("/privacy"), true);
   assert.equal(typeof PRIVACY_CONTACT, "string");
-  // Covers: what is collected, why, where, who sees it, how long, deletion.
-  assert.equal(MARKETING.privacy.sections.length, 6);
+  // Covers: what is collected, why, where, workouts, pain reports, who sees it, how long, deletion.
+  assert.equal(MARKETING.privacy.sections.length, 8);
+  for (const heading of ["Your workouts", "Pain reports"]) {
+    const { body } = MARKETING.privacy.sections.find((s) => s.heading.en === heading);
+    assert.match(body.en, /only you and Alişan see/);
+    assert.match(body.en, /remove/);
+    assert.match(body.tr, /yalnızca sen ve Alişan görür/);
+    assert.match(body.tr, /sil/i);
+  }
 });
 
 test("Turkish public copy says 'görüşme', never 'Randevu al'", () => {
@@ -237,7 +247,7 @@ test("the coach section is structured data with the corrected Seneca wording", (
 test("/pricing is a permanent redirect to /#plans and is no longer listed anywhere", async () => {
   const config = require("../next.config.ts").default;
   const redirects = await config.redirects();
-  assert.deepEqual(redirects, [{ source: "/pricing", destination: "/#plans", permanent: true }]);
+  assert.deepEqual(redirects.filter((r) => r.permanent), [{ source: "/pricing", destination: "/#plans", permanent: true }]);
   assert.equal(INDEXABLE_PATHS.includes("/pricing"), false);
   assert.equal(PUBLIC_PATHS.includes("/pricing"), false);
   assert.equal(fs.existsSync(path.join(SRC, "app/(marketing)/pricing")), false);

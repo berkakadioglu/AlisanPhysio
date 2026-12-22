@@ -16,42 +16,33 @@ const { NOINDEX_PATHS, PUBLIC_SAMPLE_TOKEN } = require("../src/lib/brand.ts");
 const { isPublicPath } = require("../src/lib/route-access.ts");
 const { t } = require("../src/lib/i18n.ts");
 
-test("ONE programme view in three places: the link page, the client dashboard and view-as-client", () => {
-  const view = 'from "@/components/programme-view/programme-view"';
-  assert.ok(read("app/p/[token]/page.tsx").includes(view), "link page");
-  assert.ok(read("app/dashboard/[programId]/programme-detail-content.tsx").includes(view), "dashboard + view-as-client content");
-  assert.match(read("app/dashboard/[programId]/page.tsx"), /ProgrammeDetailContent/);
-  assert.match(read("app/admin/clients/[id]/view/[programId]/page.tsx"), /ProgrammeDetailContent[\s\S]*readOnly/);
-  assert.equal(fs.existsSync(path.join(SRC, "app/dashboard/[programId]/program-days.tsx")), false, "the old day list is gone");
+test("ONE program in three places: the link page, the client's home and view-as-client share the cards and the deck", () => {
+  assert.ok(read("app/p/[token]/page.tsx").includes('from "@/components/programme-view/programme-view"'), "link page");
+  for (const rel of ["components/programme-view/programme-view.tsx", "components/client-home/client-home.tsx"]) {
+    const src = read(rel);
+    assert.match(src, /<DayCards\b/, rel);
+    assert.match(src, /<Deck\b/, rel);
+    assert.match(src, /useProgramme\(\{/, rel);
+  }
+  for (const rel of ["app/dashboard/page.tsx", "app/dashboard/[programId]/page.tsx", "app/admin/clients/[id]/view/client-view-home.tsx"]) {
+    assert.match(read(rel), /<ClientHome\b/, rel);
+  }
 });
 
 test("no total exercise count anywhere in the view; days by number, never by id", () => {
-  for (const rel of ["components/programme-view/programme-view.tsx", "app/dashboard/[programId]/programme-detail-content.tsx", "app/p/[token]/page.tsx"]) {
+  for (const rel of ["components/programme-view/programme-view.tsx", "components/client-home/client-home.tsx", "components/client-home/earlier-sheet.tsx", "app/p/[token]/page.tsx"]) {
     const src = read(rel);
     assert.doesNotMatch(src, /exercisesCount|exercises\.length\}/, rel);
   }
-  const view = read("components/programme-view/programme-view.tsx");
-  assert.match(view, /dayParamFor\(index\)/);
-  assert.match(view, /replaceState\(null/);
-  assert.doesNotMatch(view, /day\.id|searchParams\.set\("day", d/);
-  assert.doesNotMatch(view, /data-twa-slot="start-workout"/, "the reserved slot became the real entry");
-  assert.doesNotMatch(view, /workout-entry|WorkoutEntry|workout-overlay/, "round 1's entry and overlay are gone");
-  // Workout mode lives in the list: the hook, the sticky strip and the day status under the heading.
-  assert.match(view, /from "@\/components\/workout\/use-programme-workout"/);
-  assert.match(view, /useProgrammeWorkout\(\{ days, scope: workoutScope \?\? null \}\)/, "the storage scope reaches the hook");
-  assert.match(view, /from "@\/components\/workout\/workout-strip"/);
-  assert.match(view, /from "@\/components\/workout\/day-status"/);
-  assert.match(view, /<WorkoutStrip[\s\S]*?onFinish=\{workout\.askFinish\}/);
-  assert.match(view, /<TrainingNow lang=\{lang\} onStart=\{startWorkout\}/, "Training now? under the day heading");
-  assert.match(view, /className=\{`\$\{here \? "" : "sticky top-0 z-20"\}/, "the day tabs stop being sticky in workout mode");
-  // Days by NUMBER in storage and in the log (dayIndex + 1), never by id.
-  const hook = read("components/workout/use-programme-workout.ts");
-  assert.match(hook, /readStoredWorkout\(scope, i \+ 1, /);
-  assert.match(hook, /writeStoredWorkout\(scope, run\.dayIndex \+ 1, /);
-  assert.match(hook, /dayNumber: dayIndex \+ 1/);
+  for (const rel of ["programme-view.tsx", "day-cards.tsx", "use-open-day.ts", "use-programme.ts"]) {
+    assert.doesNotMatch(read(`components/programme-view/${rel}`), /day\.id|exercises\.length\}/, rel);
+  }
+  const hook = read("components/workout/use-day-workouts.ts");
+  assert.match(hook, /takeUp\(.*daysNow, now, recordId\)/);
+  assert.match(hook, /dayNumber: /);
   assert.doesNotMatch(hook, /day\.id|exercise\.id/);
-  assert.match(view, /\(max-width: 767px\)/, "one open row at a time on phones (browse mode)");
-  assert.match(view, /const keys = isPhone\(\) \? \[key\]/);
+  assert.match(read("components/programme-view/use-programme.ts"), /useDayWorkouts\(\{ days, scope: workoutScope, known, onRecord \}\)/, "the storage scope reaches the hook");
+  assert.match(read("components/client-home/client-home.tsx"), /saved=\{!readOnly\}/, "the staff preview never says that something was saved");
 });
 
 test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click-to-load kept", () => {
@@ -61,7 +52,7 @@ test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click
   assert.match(embed, /useState\(autoplay\)/, "the facade stays until the tap");
   // The link page sends no Referer (no-referrer), and YouTube refuses to play
   // without one (Error 153): the player gets the ORIGIN only, never the token path.
-  for (const rel of ["components/youtube-embed.tsx", "components/home-video-card.tsx"]) {
+  for (const rel of ["components/youtube-embed.tsx", "components/home-video-card.tsx", "components/deck/deck-player.tsx"]) {
     assert.match(read(rel), /referrerPolicy="strict-origin-when-cross-origin"/, rel);
   }
   assert.match(read("components/home-video-card.tsx"), /playsinline=1/);
@@ -73,7 +64,7 @@ test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click
       else if (/\.tsx$/.test(e.name) && fs.readFileSync(full, "utf8").includes("<iframe")) iframes.push(path.relative(SRC, full));
     }
   })(SRC);
-  assert.deepEqual(iframes.sort(), ["components/home-video-card.tsx", "components/youtube-embed.tsx"].map((p) => p.replace(/\//g, path.sep)).sort());
+  assert.deepEqual(iframes.sort(), ["components/deck/deck-player.tsx", "components/home-video-card.tsx", "components/youtube-embed.tsx"].map((p) => p.replace(/\//g, path.sep)).sort());
 });
 
 test("/p/ is public, never indexed and never leaks its token in a Referer", () => {
@@ -152,11 +143,11 @@ test("everything the CLIENT reads in English says 'program' (dashboard, review, 
   const i18n = read("lib/i18n.ts");
   const enBlock = i18n.slice(i18n.indexOf("const en"), i18n.indexOf("const tr: Dict"));
   const keys = [...new Set([...enBlock.matchAll(/^\s*"([\w.-]+)":/gm)].map((m) => m[1]))];
-  const CLIENT = /^(dash|prog|view|pdf|effort|review\.(notDue|none|clientHeading)|err\.review|share\.msg|share\.pageTitle|ed\.fallback\.programme$)/;
+  const CLIENT = /^(home|account|week|days|deck|dash|prog|view|pdf|effort|review\.(notDue|none|clientHeading)|err\.review|share\.msg|share\.pageTitle|ed\.fallback\.programme$)/;
   const clientKeys = keys.filter((k) => CLIENT.test(k));
   assert.ok(clientKeys.length > 60, `client-facing keys: ${clientKeys.length}`);
   assert.deepEqual(clientKeys.filter((k) => /programme/i.test(t("en", k))), []);
-  assert.equal(t("en", "dash.programmeEyebrow"), "Training program");
+  assert.equal(t("en", "dash.tab.programme"), "Program");
   assert.equal(t("en", "review.clientHeading"), "Monthly program review");
   assert.match(read("app/dashboard/review/page.tsx"), /t\(lang, "review\.clientHeading"\)/);
   // Admin wording stays British.

@@ -6,7 +6,7 @@ import { ClipboardList } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { fmsCopy } from "@/lib/fms-copy";
 import { formatZonedDateTime } from "@/lib/scheduling";
-import { FMS_STATUSES, validFmsSettings, type FmsBooking, type FmsSettings, type FmsSettingsInput, type FmsStatus } from "@/lib/fms";
+import { FMS_STATUSES, validFmsSettings, type FmsBooking, type FmsSettings, type FmsStatus } from "@/lib/fms";
 import { updateFmsBooking, updateFmsSettings } from "./actions";
 const input = "w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground";
 const button = "min-h-11 rounded-xl bg-brand-solid px-4 py-2 text-sm font-semibold text-brand-solid-fg disabled:opacity-50";
@@ -51,7 +51,7 @@ function Booking({ booking: b, lang, prepRequestId }: { booking: FmsBooking; lan
 }
 function Settings({ settings, lang }: { settings: FmsSettings; lang: Lang }) {
   const c = fmsCopy(lang), router = useRouter();
-  const [value, setValue] = useState<FmsSettingsInput>({ ...settings, fms_window_start: settings.fms_window_start.slice(0, 5), fms_window_end: settings.fms_window_end.slice(0, 5) });
+  const [value, setValue] = useState<FmsSettings>({ ...settings, fms_window_start: settings.fms_window_start.slice(0, 5), fms_window_end: settings.fms_window_end.slice(0, 5) });
   const [pending, setPending] = useState(false), [message, setMessage] = useState("");
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!validFmsSettings(value)) { setMessage(c.settingsInvalid); return; }
@@ -60,10 +60,12 @@ function Settings({ settings, lang }: { settings: FmsSettings; lang: Lang }) {
     catch { setMessage(c.error); } finally { setPending(false); }
   }
   return <form onSubmit={save} className="min-w-0 space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-    <h2 className="font-display text-xl font-bold">{c.settings}</h2><p className="break-words text-sm text-muted-foreground">{c.settingsHelp} · {settings.timezone}</p>
+    <h2 className="font-display text-xl font-bold">{c.settings}</h2><p className="break-words text-sm text-muted-foreground">{c.settingsHelp}</p>
     <label className="flex items-center gap-3 text-sm font-medium"><input type="checkbox" checked={value.fms_enabled} onChange={e => setValue(v => ({ ...v, fms_enabled: e.target.checked }))} className="h-4 w-4 accent-brand" />{c.enabled}</label>
     <fieldset><legend className="mb-2 text-sm font-medium">{c.days}</legend><div className="flex flex-wrap gap-3">{c.weekdays.map((day, i) => <label key={day} className="flex items-center gap-2 rounded-lg bg-pill px-3 py-2 text-sm"><input type="checkbox" checked={value.fms_days.includes(i + 1)} onChange={e => setValue(v => ({ ...v, fms_days: e.target.checked ? [...v.fms_days, i + 1].sort() : v.fms_days.filter(n => n !== i + 1) }))} className="accent-brand" />{day}</label>)}</div></fieldset>
     <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <label className="block min-w-0 space-y-2 text-sm"><span>{c.timezone}</span><input required list="fms-timezones" autoComplete="off" value={value.timezone} onChange={e => setValue(v => ({ ...v, timezone: e.target.value.trim() }))} className={input} />
+        <datalist id="fms-timezones">{["Europe/Istanbul", "America/Toronto", "Europe/London", "Europe/Berlin", "America/New_York", "America/Vancouver"].map(zone => <option key={zone} value={zone} />)}</datalist></label>
       {([['fms_window_start', c.start], ['fms_window_end', c.end]] as const).map(([key, label]) => <label key={key} className="block min-w-0 space-y-2 text-sm"><span>{label}</span><input type="time" required value={value[key]} onChange={e => setValue(v => ({ ...v, [key]: e.target.value }))} className={input} /></label>)}
       {([['fms_slot_min', c.slot, 5, 180, 5], ['fms_min_notice_hours', c.notice, 0, 720, 1], ['fms_horizon_days', c.horizon, 1, 90, 1]] as const).map(([key, label, min, max, step]) => <label key={key} className="block min-w-0 space-y-2 text-sm"><span>{label}</span><input type="number" required min={min} max={max} step={step} value={Number.isNaN(value[key]) ? "" : value[key]} onChange={e => setValue(v => ({ ...v, [key]: e.target.value === "" ? NaN : Number(e.target.value) }))} className={input} /></label>)}
     </div>

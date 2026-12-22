@@ -1,10 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 
-/**
- * The old profile-only client data page. It now forwards to the view-as-client
- * profile, so existing links keep working.
- */
+/** The old client data page: what it held is on the client's page, so existing links lead there. */
 export default async function AdminClientDataPage({
   params,
 }: {
@@ -12,5 +9,5 @@ export default async function AdminClientDataPage({
 }) {
   const { id } = await params;
   await requireStaff();
-  redirect(`/admin/clients/${id}/view/profile`);
+  redirect(`/admin/clients/${id}`);
 }

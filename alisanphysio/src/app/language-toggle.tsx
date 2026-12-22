@@ -2,12 +2,12 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LANGS, setLangCookie, type Lang } from "@/lib/i18n";
-import { createClient } from "@/lib/supabase/client";
+import { chooseLanguage } from "@/app/dashboard/actions";
+import { LANGS, type Lang } from "@/lib/i18n";
 import { useI18n } from "./i18n-provider";
 
-/** Small TR / EN segmented toggle. Sets the `lang` cookie for the session and
- *  refreshes so every server + client string re-renders in the new language. */
+/** Small TR / EN segmented toggle. The server remembers the choice, then every
+ *  server and client string renders again in the new language. */
 export default function LanguageToggle() {
   const { lang } = useI18n();
   const router = useRouter();
@@ -15,15 +15,8 @@ export default function LanguageToggle() {
 
   function set(next: Lang) {
     if (next === lang) return;
-    setLangCookie(next);
     startTransition(async () => {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        await supabase.from("profiles").update({ language: next }).eq("id", user.id);
-      }
+      await chooseLanguage(next).catch(() => {});
       router.refresh();
     });
   }

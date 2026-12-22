@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/app/i18n-provider";
+import { DESK_QUIET } from "@/app/admin/desk-styles";
 import { setNutritionEnabled } from "@/app/admin/nutrition-toggle-action";
 export default function NutritionToggle({ clientId, enabled }: { clientId: string; enabled: boolean }) {
   const { t } = useI18n(); const router = useRouter();
@@ -12,7 +13,7 @@ export default function NutritionToggle({ clientId, enabled }: { clientId: strin
     catch { setError(true); } finally { setPending(false); }
   }
   return <div><button type="button" role="switch" aria-checked={enabled} disabled={pending} onClick={toggle}
-    className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50">
+    className={DESK_QUIET}>
     {t(enabled ? "nutrition.on" : "nutrition.off")}</button>
     {error && <p role="alert" className="text-sm text-danger">{t("nutrition.error")}</p>}</div>;
 }

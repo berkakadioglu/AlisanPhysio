@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { MAX_SETS } from "./dose";
 
 const SEGMENTS = [1, 2, 3, 4, 5] as const;
-const MAX_SETS = 99;
 
 /**
  * The set count as one tap: a segmented 1 2 3 4 5 (aria-pressed buttons in a

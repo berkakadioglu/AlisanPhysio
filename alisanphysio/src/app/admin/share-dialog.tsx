@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, ExternalLink, FileDown, Loader2, MessageCircle, Share2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, FileDown, Loader2, Share2, X } from "lucide-react";
 import { LANGS, formatMonth, type Lang } from "@/lib/i18n";
 import { pdfFileName } from "@/lib/pdf/file-name";
 import {
@@ -21,10 +21,13 @@ import {
   savedExportUrl,
   type ExportVariant,
 } from "@/lib/pdf-export-protocol";
+import { clientAddressUrl } from "@/lib/client-address";
+import { copyText } from "@/lib/copy-text";
 import { newExportToken } from "@/lib/pdf-download";
 import { useExportWatch } from "@/components/use-export-watch";
 import { displayLink, shareMessage, shareOrigin, shareUrl, whatsappUrl } from "@/lib/share-link";
 import type { ShareState } from "@/lib/share-state";
+import WhatsAppIcon from "@/components/whatsapp-icon";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import { newProgramShareLink, setProgramShare } from "./share-actions";
@@ -45,7 +48,8 @@ export interface ShareTarget {
 const noSubscribe = () => () => {};
 
 /**
- * "Share": the private link (on/off, copy, preview, new link), the message for
+ * "Share": the link (a client's month: their own address, opened with their
+ * password; else the private link: on/off, copy, preview, new link), the message for
  * WhatsApp / the share sheet / copying (EN or TR), and the phone and A4 PDFs
  * with their file names. In the programme editor's toolbar and on each
  * programme card of the client page. iPad (landscape, keyboard) first.
@@ -55,7 +59,7 @@ export default function ShareButton({
   initial,
   dirty = false,
   saveForPdf,
-  compact = false,
+  className,
 }: {
   target: ShareTarget;
   initial: ShareState;
@@ -64,8 +68,8 @@ export default function ShareButton({
   /** The editor's own save: on an iPad / iPhone an unsaved editor saves before
    *  its PDF opens (null once saved, else the error). */
   saveForPdf?: () => Promise<string | null>;
-  /** A small text button (programme cards) instead of the toolbar button. */
-  compact?: boolean;
+  /** The look of the button on the client page; else the toolbar's. */
+  className?: string;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -81,12 +85,11 @@ export default function ShareButton({
         onClick={() => setOpen(true)}
         data-twa-share={state.enabled ? "on" : "off"}
         className={
-          compact
-            ? "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-            : "inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          className ??
+          "inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         }
       >
-        <Share2 className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
+        <Share2 className="h-4 w-4" aria-hidden />
         {t("share.button")}
         {state.enabled && (
           <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden title={t("share.turnedOn")} />
@@ -128,29 +131,6 @@ function focusables(root: HTMLElement): HTMLElement[] {
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ),
   ].filter((el) => el.getClientRects().length > 0);
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Older Safari / no permission: a selected textarea and execCommand.
-    try {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand("copy");
-      area.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
 }
 
 function Panel({
@@ -252,7 +232,14 @@ function Panel({
 
   const saved = target.programId !== null;
   const on = state.available && state.enabled && Boolean(state.token);
-  const link = on && state.token ? shareUrl(state.token, shareOrigin(window.location.origin)) : null;
+  // A client's month has an address of its own; the private link made before is
+  // only still there to be switched off.
+  const address =
+    saved && target.kind === "client" && state.username && target.monthStart
+      ? clientAddressUrl(state.username, target.monthStart, lang, window.location.origin)
+      : null;
+  const privateLink = on && state.token ? shareUrl(state.token, shareOrigin(window.location.origin)) : null;
+  const link = address ?? privateLink;
   const message = link
     ? shareMessage({ lang, firstName: target.clientName, monthStart: target.monthStart, title: target.title, link })
     : null;
@@ -271,11 +258,11 @@ function Panel({
     const res = await setProgramShare({ programId: target.programId, enabled: !on });
     setBusy(false);
     if (!res.ok) {
-      if (res.needsMigration) onState({ available: false, token: null, enabled: false });
+      if (res.needsMigration) onState({ ...state, available: false, token: null, enabled: false });
       toast.error(res.error);
       return;
     }
-    onState({ available: true, token: res.token, enabled: res.enabled });
+    onState({ ...state, available: true, token: res.token, enabled: res.enabled });
     setCopied(false);
     toast(res.enabled ? t("share.turnedOn") : t("share.turnedOff"));
   }
@@ -290,7 +277,7 @@ function Panel({
       toast.error(res.error);
       return;
     }
-    onState({ available: true, token: res.token, enabled: res.enabled });
+    onState({ ...state, available: true, token: res.token, enabled: res.enabled });
     setCopied(false);
     toast(t("share.newLinkDone"));
   }
@@ -373,6 +360,34 @@ function Panel({
         ? t("share.off")
         : t("share.never");
 
+  const privateSwitch = (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <p id={switchLabelId} className="text-[15px] font-bold text-foreground">
+          {address ? t("share.oldLink") : t("share.link")}
+        </p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground" data-twa-share-state>
+          {linkState}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={switchLabelId}
+        disabled={!saved || !state.available || busy}
+        onClick={toggle}
+        className="flex h-11 w-16 flex-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span className={`flex h-[30px] w-[52px] items-center rounded-full p-[3px] transition ${on ? "justify-end bg-brand" : "justify-start bg-border"}`}>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-surface shadow">
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden />}
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-scrim sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
@@ -416,33 +431,15 @@ function Panel({
           </p>
         )}
 
-        {/* Private link */}
-        <section className="mt-4 space-y-3 rounded-xl border border-border bg-background p-4" aria-labelledby={switchLabelId}>
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p id={switchLabelId} className="text-[15px] font-bold text-foreground">
-                {t("share.link")}
-              </p>
-              <p className="mt-0.5 text-[13px] text-muted-foreground" data-twa-share-state>
-                {linkState}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={on}
-              aria-labelledby={switchLabelId}
-              disabled={!saved || !state.available || busy}
-              onClick={toggle}
-              className="flex h-11 w-16 flex-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <span className={`flex h-[30px] w-[52px] items-center rounded-full p-[3px] transition ${on ? "justify-end bg-brand" : "justify-start bg-border"}`}>
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-surface shadow">
-                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden />}
-                </span>
-              </span>
-            </button>
-          </div>
+        {/* The link: the client's own address, or the private link */}
+        <section className="mt-4 space-y-3 rounded-xl border border-border bg-background p-4" aria-labelledby={address ? `${titleId}-address` : switchLabelId}>
+          {address ? (
+            <p id={`${titleId}-address`} className="text-[15px] font-bold text-foreground">
+              {t("share.address")}
+            </p>
+          ) : (
+            privateSwitch
+          )}
 
           {link && (
             <div className="space-y-2.5">
@@ -463,7 +460,7 @@ function Panel({
                   {copied ? t("share.copied") : t("share.copy")}
                 </button>
               </div>
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{t("share.anyone")}</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{address ? t("share.addressNote") : t("share.anyone")}</p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <a
                   href={link}
@@ -474,7 +471,7 @@ function Panel({
                   {t("share.preview")} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                   <span className="sr-only">{t("share.newTab")}</span>
                 </a>
-                {!confirmNew ? (
+                {address ? null : !confirmNew ? (
                   <button
                     type="button"
                     onClick={() => setConfirmNew(true)}
@@ -508,6 +505,11 @@ function Panel({
             </div>
           )}
         </section>
+        {address && state.token && (
+          <section className="mt-3 rounded-xl border border-border p-4" aria-labelledby={switchLabelId} data-twa-old-link>
+            {privateSwitch}
+          </section>
+        )}
 
         {/* Send */}
         <section className="mt-5 space-y-2.5" aria-labelledby={`${titleId}-send`}>
@@ -551,7 +553,7 @@ function Panel({
                 className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 text-[15px] font-bold text-brand-solid-fg transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                 data-twa-share-whatsapp
               >
-                <MessageCircle className="h-4 w-4" aria-hidden />
+                <WhatsAppIcon className="h-4 w-4" />
                 {t("share.whatsapp")}
                 <span className="sr-only">{t("share.newTab")}</span>
               </a>
@@ -625,7 +627,7 @@ function Panel({
               </div>
             );
           })}
-          <p className="text-[13px] leading-relaxed text-muted-foreground">{on ? t("share.pdfButtonOn") : t("share.pdfButtonOff")}</p>
+          <p className="text-[13px] leading-relaxed text-muted-foreground">{link ? t("share.pdfButtonOn") : t("share.pdfButtonOff")}</p>
         </section>
       </div>
     </div>
@@ -639,7 +641,7 @@ function DisabledAction({ children }: { children: ReactNode }) {
       disabled
       className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-4 text-[15px] font-bold text-brand-solid-fg opacity-40"
     >
-      <MessageCircle className="h-4 w-4" aria-hidden />
+      <WhatsAppIcon className="h-4 w-4" />
       {children}
     </button>
   );

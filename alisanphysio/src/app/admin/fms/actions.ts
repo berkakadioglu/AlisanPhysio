@@ -1,6 +1,6 @@
 "use server";
 import { requireStaff } from "@/lib/admin-auth";
-import { FMS_STATUSES, validFmsSettings, type FmsSettingsInput, type FmsStatus } from "@/lib/fms";
+import { FMS_STATUSES, validFmsSettings, type FmsSettings, type FmsStatus } from "@/lib/fms";
 import { revalidatePath } from "next/cache";
 export async function updateFmsBooking(input: { id: string; status: FmsStatus; admin_note: string }) {
   const { supabase } = await requireStaff();
@@ -10,11 +10,12 @@ export async function updateFmsBooking(input: { id: string; status: FmsStatus; a
   if (error || !data) return { ok: false, taken: error?.code === "23505" };
   revalidatePath("/admin", "layout"); revalidatePath("/fms"); return { ok: true };
 }
-export async function updateFmsSettings(input: FmsSettingsInput) {
+export async function updateFmsSettings(input: FmsSettings) {
   const { supabase } = await requireStaff();
   if (!validFmsSettings(input)) return false;
-  // Explicit allowlist: never modify scheduling_mode, coach_id or client settings.
+  // Explicit allowlist: the row also holds coach_id and old scheduling settings.
   const { data, error } = await supabase.from("coach_settings").update({
+    timezone: input.timezone,
     fms_enabled: input.fms_enabled, fms_days: input.fms_days,
     fms_window_start: input.fms_window_start, fms_window_end: input.fms_window_end,
     fms_slot_min: input.fms_slot_min, fms_min_notice_hours: input.fms_min_notice_hours,

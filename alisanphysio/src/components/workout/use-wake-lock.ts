@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * Keeps the phone's screen on while workout mode is on (Screen Wake Lock).
- * `requestWakeLock()` must be called synchronously inside the Start tap
- * handler (before any await), so the browser still sees the tap. The lock
- * drops by itself when the page is hidden, so it is requested again on
- * visibilitychange → visible while `active`; released on Finish / Discard
- * (`releaseWakeLock`) and on unmount. Feature-detected and silent: a missing
- * API or a refusal only means the screen may dim.
+ * Keeps the phone's screen on while a workout runs in the open deck (Screen
+ * Wake Lock). `requestWakeLock()` must be called synchronously inside the tap
+ * that starts it (before any await), so the browser still sees the tap. The
+ * lock drops by itself when the page is hidden, so it is requested again on
+ * visibilitychange → visible while `active`; released when `active` ends
+ * (Finish, a paused stopwatch, back to the days) and on unmount.
+ * Feature-detected and silent: a missing API or a refusal only means the
+ * screen may dim.
  */
 import { useCallback, useEffect, useRef } from "react";
 
@@ -68,7 +69,7 @@ export function useWakeLock(active: boolean) {
   // A running workout can come back with no tap (iOS reloads a tab that was in
   // the background and the session resumes from storage), and WebKit may
   // refuse the visibilitychange request above because it is not inside a
-  // gesture. So while workout mode is on, any pointerdown anywhere on the page
+  // gesture. So while a workout runs, any pointerdown anywhere on the page
   // asks again, synchronously in that event (capture phase, so a control that
   // stops the event can't swallow it). requestWakeLock's own guards keep it to
   // one request in flight and none while a lock is held.
@@ -78,6 +79,10 @@ export function useWakeLock(active: boolean) {
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [active, requestWakeLock]);
+
+  useEffect(() => {
+    if (!active) releaseWakeLock();
+  }, [active, releaseWakeLock]);
 
   useEffect(() => releaseWakeLock, [releaseWakeLock]);
 

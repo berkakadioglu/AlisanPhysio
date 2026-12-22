@@ -35,7 +35,8 @@ export const config = {
      * - favicon.ico and other static image assets
      * - robots.txt and sitemap.xml (crawlers have no session; the auth gate
      *   would otherwise redirect them to /login)
+     * - manifest.webmanifest (a signed-out browser asks for it too)
      */
-    "/((?!_next/static|_next/image|favicon.ico|robots\\.txt$|sitemap\\.xml$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

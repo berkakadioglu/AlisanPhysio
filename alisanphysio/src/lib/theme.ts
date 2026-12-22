@@ -20,6 +20,23 @@ export function setThemeCookie(theme: Theme): void {
   document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=31536000; samesite=lax`;
 }
 
+/** What the person picked; "system" follows the device and has no cookie. */
+export type ThemeChoice = Theme | "system";
+
+/** The choice this browser holds (client-side). */
+export function readThemeChoice(): ThemeChoice {
+  const value = document.cookie.match(new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(dark|light)`))?.[1];
+  return isTheme(value) ? value : "system";
+}
+
+/** Keep the choice and show it at once (client-side). */
+export function applyThemeChoice(choice: ThemeChoice): void {
+  if (choice === "system") document.cookie = `${THEME_COOKIE}=; path=/; max-age=0; samesite=lax`;
+  else setThemeCookie(choice);
+  const dark = choice === "dark" || (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.classList.toggle("dark", dark);
+}
+
 /**
  * Inline script (runs synchronously in <head>, before first paint) that adds
  * the `.dark` class to <html> based on the cookie, falling back to the OS

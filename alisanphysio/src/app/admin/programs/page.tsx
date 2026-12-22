@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, CalendarDays } from "lucide-react";
 import { requireStaff } from "@/lib/admin-auth";
+import { pageTitle } from "@/lib/brand";
 import { isProgramId, loadCatalogPrograms } from "@/lib/catalog-programs";
 import { getLang } from "@/lib/i18n-server";
 import { t, type Lang } from "@/lib/i18n";
 import { programTimeZone } from "@/lib/month";
+import { catalogueHref, monthParam } from "@/lib/shelf";
 import { loadSavedDays, purgeExpiredSavedDays } from "@/lib/templates";
 import AdminHeader from "../admin-header";
 import CatalogList from "./catalog-list";
@@ -14,21 +16,21 @@ import SavedDaysTab from "./saved-days-tab";
 /** `/admin/programs?tab=saved-days` — the second tab of this page. */
 const SAVED_DAYS_TAB = "saved-days";
 
-type Query = { client?: string; tab?: string };
+type Query = { client?: string; month?: string; tab?: string };
 
 export async function generateMetadata({ searchParams }: {
   searchParams: Promise<Query>;
 }): Promise<Metadata> {
   const [lang, query] = await Promise.all([getLang(), searchParams]);
-  return { title: t(lang, query.tab === SAVED_DAYS_TAB ? "sd.heading" : "catalog.heading") };
+  return { title: pageTitle(t(lang, query.tab === SAVED_DAYS_TAB ? "sd.heading" : "catalog.heading")) };
 }
 
 /** Programmes | Saved days. Links (not ARIA tabs): each tab is its own URL. */
-function ProgramsTabs({ lang, savedDays, clientId }: { lang: Lang; savedDays: boolean; clientId?: string }) {
+function ProgramsTabs({ lang, savedDays, clientId, month = null }: { lang: Lang; savedDays: boolean; clientId?: string; month?: string | null }) {
   // Choosing a catalogue programme FOR a client: the Saved days tab would drop
   // that context, so it is not offered (saved days are on the new-programme page).
   const tabs = [
-    { href: `/admin/programs${clientId ? `?client=${clientId}` : ""}`, label: t(lang, "sd.tabProgrammes"), Icon: BookOpen, active: !savedDays },
+    { href: catalogueHref(clientId ?? null, month), label: t(lang, "sd.tabProgrammes"), Icon: BookOpen, active: !savedDays },
     ...(!clientId
       ? [{ href: `/admin/programs?tab=${SAVED_DAYS_TAB}`, label: t(lang, "sd.tabSavedDays"), Icon: CalendarDays, active: savedDays }]
       : []),
@@ -67,7 +69,7 @@ export default async function CatalogPage({ searchParams }: {
     // Lazily remove saved days that have been deleted for 30+ days first.
     await purgeExpiredSavedDays(supabase);
     const { live, deleted } = await loadSavedDays(supabase);
-    return <div className="min-h-screen"><AdminHeader container="max-w-6xl" />
+    return <div className="min-h-screen"><AdminHeader />
       <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
         <ProgramsTabs lang={lang} savedDays />
         <SavedDaysTab live={live} deleted={deleted} timeZone={timeZone} />
@@ -82,14 +84,15 @@ export default async function CatalogPage({ searchParams }: {
   ]);
   if (clientResult.error) throw new Error("Could not load client");
   const client = clientResult.data;
-  return <div className="min-h-screen"><AdminHeader container="max-w-6xl" />
+  const month = client ? monthParam(query.month) : null;
+  return <div className="min-h-screen"><AdminHeader />
     <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
       {client && <div className="mb-6 space-y-2">
         <Link href={`/admin/clients/${client.id}`} className="text-sm font-medium text-brand">← {t(lang, "editor.backToClient")}</Link>
         <p className="text-sm text-muted-foreground">{t(lang, "catalog.chooseFor", { name: client.full_name || t(lang, "catalog.unnamedClient") })}</p>
       </div>}
-      <ProgramsTabs lang={lang} savedDays={false} clientId={client?.id} />
-      <CatalogList programs={programs} clientId={client?.id} timeZone={timeZone} />
+      <ProgramsTabs lang={lang} savedDays={false} clientId={client?.id} month={month} />
+      <CatalogList programs={programs} clientId={client?.id} month={month} timeZone={timeZone} />
     </main>
   </div>;
 }

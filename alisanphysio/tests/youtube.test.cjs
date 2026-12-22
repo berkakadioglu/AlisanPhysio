@@ -119,28 +119,28 @@ test("externalVideoUrl: a non-YouTube http(s) override is a link only when nothi
     assert.equal(externalVideoUrl(u, null), null, String(u));
 });
 
-test("muted-loop player: the tap-to-play URL plus muted autoplay, no control bar, loop of the one video and the IFrame API", () => {
-  const { youtubeMutedLoopUrl, youtubePlayerUrl, youtubeListThumb } = require("../src/lib/youtube.ts");
-  const url = youtubeMutedLoopUrl(V, "https://www.trainwithalisan.com");
-  assert.ok(url.startsWith(`${youtubePlayerUrl(V)}&`), "keeps autoplay=1&playsinline=1&rel=0");
-  const q = new URL(url).searchParams;
-  assert.equal(q.get("autoplay"), "1");
-  assert.equal(q.get("playsinline"), "1");
-  assert.equal(q.get("rel"), "0");
-  assert.equal(q.get("mute"), "1");
-  assert.equal(q.get("controls"), "0", "our row below the player replaces YouTube's control bar");
-  assert.equal(q.get("loop"), "1");
-  assert.equal(q.get("playlist"), V, "loop needs the video as its own playlist");
-  assert.equal(q.get("enablejsapi"), "1");
-  assert.equal(q.get("origin"), "https://www.trainwithalisan.com", "origin only, never a path");
-  assert.equal(new URL(url).hostname, "www.youtube-nocookie.com");
-  assert.equal(new URL(url).pathname, `/embed/${V}`);
-  assert.equal([...q.keys()].length, new Set(q.keys()).size, "no parameter twice");
-  assert.equal(
-    youtubeMutedLoopUrl(V, "http://localhost:3000"),
-    `https://www.youtube-nocookie.com/embed/${V}?autoplay=1&playsinline=1&rel=0&mute=1&controls=0&loop=1&playlist=${V}&enablejsapi=1&origin=http%3A%2F%2Flocalhost%3A3000`,
-  );
-  assert.equal(youtubeListThumb(V), `https://i.ytimg.com/vi/${V}/mqdefault.jpg`);
+test("a video's shape: only a Shorts link says it is vertical, and storing it keeps that", () => {
+  const { effectiveVideo } = require("../src/lib/youtube.ts");
+  assert.deepEqual(effectiveVideo(`https://www.youtube.com/shorts/${V}?si=x`, null), { id: V, vertical: true });
+  assert.deepEqual(effectiveVideo(`https://youtube.com/shorts/${V}`, null), { id: V, vertical: true });
+  assert.deepEqual(effectiveVideo(`https://youtu.be/${V}`, null), { id: V, vertical: false });
+  // The row's own video wins over the library's, with its own shape.
+  assert.deepEqual(effectiveVideo(`https://youtu.be/${V}`, "https://www.youtube.com/shorts/AAAAAAAAAAA"), { id: V, vertical: false });
+  assert.deepEqual(effectiveVideo("see notes", `https://www.youtube.com/shorts/${V}`), { id: V, vertical: true });
+  assert.equal(effectiveVideo(null, "https://vimeo.com/1"), null);
+  assert.equal(normalizeYouTubeUrl(`https://youtube.com/shorts/${V}?si=abc`), `https://www.youtube.com/shorts/${V}`);
+  assert.equal(normalizeYouTubeUrl(`https://youtu.be/${V}?si=abc`), `https://www.youtube.com/watch?v=${V}`);
+});
+
+test("the deck's player URL: muted, inline, the IFrame API, the page's origin only; YouTube's own controls stay", () => {
+  const { youtubeDeckUrl } = require("../src/lib/youtube.ts");
+  const u = new URL(youtubeDeckUrl(V, "https://www.trainwithalisan.com", true));
+  assert.equal(u.hostname, "www.youtube-nocookie.com");
+  assert.equal(u.pathname, `/embed/${V}`);
+  assert.deepEqual(Object.fromEntries(u.searchParams), {
+    autoplay: "1", mute: "1", playsinline: "1", rel: "0", enablejsapi: "1", origin: "https://www.trainwithalisan.com",
+  });
+  assert.equal(new URL(youtubeDeckUrl(V, "http://localhost:3000", false)).searchParams.get("autoplay"), "0", "prepared, not started");
 });
 
 test("default player URL is unchanged (admin editor, library): no controls=0, no API, not muted", () => {
@@ -148,57 +148,28 @@ test("default player URL is unchanged (admin editor, library): no controls=0, no
   assert.equal(youtubePlayerUrl(V), `https://www.youtube-nocookie.com/embed/${V}?autoplay=1&playsinline=1&rel=0`);
 });
 
-test("reduceYouTubeLoop: the row follows the player's muted flag and playerState", () => {
-  const { reduceYouTubeLoop, YOUTUBE_LOOP_START, parseYouTubeMessage } = require("../src/lib/youtube.ts");
-  const S = YOUTUBE_LOOP_START;
-  assert.deepEqual(S, { muted: true, playing: true }, "before any report: playing muted");
-  const st = (playerState, from = S) => reduceYouTubeLoop(from, { ready: true, playerState });
-  const paused = { muted: true, playing: false };
-  assert.deepEqual(st(2), paused, "2 paused");
-  assert.deepEqual(st(1, paused), S, "1 playing");
-  assert.deepEqual(st(3, paused), S, "3 buffering counts as playing");
-  assert.deepEqual(st(0, paused), S, "0 ended: loop=1 restarts it by itself");
-  for (const quiet of [-1, 5, undefined]) {
-    assert.equal(st(quiet), S, `${quiet} says nothing (same object, no re-render)`);
-    assert.equal(st(quiet, paused), paused);
-  }
-  assert.deepEqual(reduceYouTubeLoop(S, { ready: true, muted: false }), { muted: false, playing: true });
-  assert.deepEqual(reduceYouTubeLoop({ muted: false, playing: false }, { ready: true, muted: true }), paused, "muting leaves a pause alone");
-  const time = parseYouTubeMessage('{"event":"infoDelivery","info":{"currentTime":5.11}}');
-  assert.equal(reduceYouTubeLoop(S, time), S, "time ticks change nothing");
-  // A refusal while muted: even muted autoplay was blocked, the video stands still.
-  assert.deepEqual(reduceYouTubeLoop(S, { ready: true, autoplayBlocked: true }), paused);
-  // A refusal after "Sound on" is the link's fallback, not a pause: the
-  // player's reports (paused, then muted + playing) drive the row.
-  let s = { muted: false, playing: true };
-  s = reduceYouTubeLoop(s, { ready: true, autoplayBlocked: true });
-  assert.deepEqual(s, { muted: false, playing: true });
-  s = reduceYouTubeLoop(s, { ready: true, playerState: 2 });
-  s = reduceYouTubeLoop(s, { ready: true, muted: true });
-  s = reduceYouTubeLoop(s, { ready: true, playerState: 1 });
-  assert.deepEqual(s, S, "back to playing muted");
-});
-
 // Real messages the nocookie player posted in the WebKit / Chromium harness.
 const MSG = {
-  initial: '{"event":"initialDelivery","info":{"muted":true,"volume":100,"playerState":3,"currentTime":0},"channel":"widget","id":1}',
+  initial: `{"event":"initialDelivery","info":{"muted":true,"volume":100,"playerState":3,"currentTime":0,"videoData":{"video_id":"${V}"}},"channel":"widget","id":1}`,
   ready: '{"event":"onReady","info":null,"channel":"widget","id":1}',
   muted: '{"event":"infoDelivery","info":{"muted":true,"volume":100},"channel":"widget","id":1}',
   unmuted: '{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}',
-  paused: '{"event":"infoDelivery","info":{"playerState":2,"currentTime":3.566768,"duration":1344},"channel":"widget","id":1}',
-  time: '{"event":"infoDelivery","info":{"currentTime":5.11},"channel":"widget","id":1}',
+  playing: '{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.2,"duration":15},"channel":"widget","id":1}',
+  ended: '{"event":"infoDelivery","info":{"playerState":0,"currentTime":15},"channel":"widget","id":1}',
   blocked: '{"event":"onAutoplayBlocked","info":null,"channel":"widget","id":1}',
+  refusedVideo: '{"event":"onError","info":150,"channel":"widget","id":1}',
 };
+const at = (currentTime) => JSON.stringify({ event: "infoDelivery", info: { currentTime } });
 
-test("parseYouTubeMessage reads the player's muted flag, state, readiness and refusals", () => {
+test("parseYouTubeMessage reads the state, the video, the time, the sound, refusals and errors", () => {
   const { parseYouTubeMessage } = require("../src/lib/youtube.ts");
-  assert.deepEqual(parseYouTubeMessage(MSG.initial), { ready: true, muted: true, playerState: 3 });
+  assert.deepEqual(parseYouTubeMessage(MSG.initial), { ready: true, muted: true, playerState: 3, currentTime: 0, videoId: V });
   assert.deepEqual(parseYouTubeMessage(MSG.ready), { ready: true });
   assert.deepEqual(parseYouTubeMessage(MSG.muted), { ready: true, muted: true });
-  assert.deepEqual(parseYouTubeMessage(MSG.unmuted), { ready: true, muted: false });
-  assert.deepEqual(parseYouTubeMessage(MSG.paused), { ready: true, playerState: 2 });
-  assert.deepEqual(parseYouTubeMessage(MSG.time), { ready: true }, "deltas without muted say nothing about it");
+  assert.deepEqual(parseYouTubeMessage(MSG.playing), { ready: true, playerState: 1, currentTime: 0.2, duration: 15 });
   assert.deepEqual(parseYouTubeMessage(MSG.blocked), { ready: true, autoplayBlocked: true });
+  assert.deepEqual(parseYouTubeMessage(MSG.refusedVideo), { ready: true, error: 150 });
+  assert.deepEqual(parseYouTubeMessage('{"event":"onError"}'), { ready: true, error: 5 }, "an error without a number is still one");
   assert.deepEqual(parseYouTubeMessage('{"event":"onStateChange","info":1,"channel":"widget","id":1}'), { ready: true, playerState: 1 });
   assert.deepEqual(parseYouTubeMessage({ event: "infoDelivery", info: { muted: false } }), { ready: true, muted: false }, "an already-parsed object");
 });
@@ -255,7 +226,10 @@ function fakePlayer({ crossOriginAlready = false } = {}) {
   };
 }
 
-test("linkYouTubePlayer knocks with 'listening' after load until the player answers, then subscribes to refusals", () => {
+const SUBSCRIBE = [["addEventListener", "onAutoplayBlocked"], ["addEventListener", "onError"]];
+const W = "WWWWWWWWWWW";
+
+test("linkYouTubePlayer knocks with 'listening' after load until the player answers, then subscribes", () => {
   const p = fakePlayer();
   assert.equal(p.posted.length, 0, "nothing is posted into the initial about:blank");
   p.load();
@@ -265,102 +239,61 @@ test("linkYouTubePlayer knocks with 'listening' after load until the player answ
   assert.equal(p.knocks(), 3, "repeats while the player is still starting");
   p.say(MSG.initial);
   assert.equal(p.timers.size, 0, "stops knocking once it answers");
-  assert.deepEqual(p.commands(), [["addEventListener", "onAutoplayBlocked"]]);
+  assert.deepEqual(p.commands(), SUBSCRIBE);
   for (const m of p.posted) assert.equal(m.channel, "widget");
   p.say(MSG.ready);
-  assert.deepEqual(p.updates, [{ ready: true, muted: true, playerState: 3 }, { ready: true }]);
+  assert.equal(p.updates.length, 2);
+  assert.equal(p.updates[0].videoId, V);
 
   const q = fakePlayer({ crossOriginAlready: true });
   assert.equal(q.knocks(), 1, "already on YouTube's page: knocks at once");
 });
 
-test("linkYouTubePlayer: sound on = unMute + volume 100 + playVideo; mute = mute only", () => {
+test("linkYouTubePlayer: another exercise loads another video into the same player; play and pause", () => {
   const p = fakePlayer();
   p.load();
   p.say(MSG.initial);
-  p.link.setMuted(false);
-  assert.deepEqual(p.commands().slice(1), [["unMute"], ["setVolume", 100], ["playVideo"]]);
-  p.link.setMuted(true);
-  assert.deepEqual(p.commands().slice(4), [["mute"]], "muting never restarts a video the viewer paused");
+  p.link.load(W);
+  p.link.pause();
+  p.link.play();
+  assert.deepEqual(p.commands().slice(2), [["loadVideoById", W], ["pauseVideo"], ["playVideo"]]);
 });
 
-test("linkYouTubePlayer: a choice made before the player answers is sent once it does (latest only)", () => {
+test("linkYouTubePlayer: what is asked before the player answers is sent once it does (the latest only)", () => {
   const p = fakePlayer();
   p.load();
-  p.link.setMuted(false);
-  p.link.setMuted(true);
-  p.link.setMuted(false);
+  p.link.play();
+  p.link.load("AAAAAAAAAAA");
+  p.link.load(W);
   assert.deepEqual(p.commands(), [], "nothing reaches a player that is not listening yet");
   p.say(MSG.ready);
-  assert.deepEqual(p.commands(), [["addEventListener", "onAutoplayBlocked"], ["unMute"], ["setVolume", 100], ["playVideo"]]);
-});
+  assert.deepEqual(p.commands(), [...SUBSCRIBE, ["loadVideoById", W]], "loading starts it: no extra play");
+  p.say(MSG.playing);
+  assert.equal(p.commands().length, 3, "sent once");
 
-test("linkYouTubePlayer: setPlaying sends pauseVideo / playVideo and nothing else", () => {
-  const p = fakePlayer();
-  p.load();
-  p.say(MSG.initial);
-  p.link.setPlaying(false);
-  p.link.setPlaying(true);
-  assert.deepEqual(p.commands().slice(1), [["pauseVideo"], ["playVideo"]]);
-  for (const m of p.posted.filter((m) => m.event === "command")) assert.deepEqual(Object.keys(m).sort(), ["args", "channel", "event", "func", "id"]);
-  p.link.setPlaying(false);
-  p.link.setMuted(true);
-  assert.deepEqual(p.commands().slice(-2), [["pauseVideo"], ["mute"]], "muting a paused video keeps it paused");
-});
-
-test("linkYouTubePlayer: play / pause before the player answers is queued (latest only), after the sound choice", () => {
-  const p = fakePlayer();
-  p.load();
-  p.link.setPlaying(false);
-  p.link.setPlaying(true);
-  p.link.setPlaying(false);
-  assert.deepEqual(p.commands(), [], "nothing reaches a player that is not listening yet");
-  p.say(MSG.ready);
-  assert.deepEqual(p.commands(), [["addEventListener", "onAutoplayBlocked"], ["pauseVideo"]]);
-  p.say(MSG.paused);
-  assert.equal(p.commands().length, 2, "sent once");
-
-  // "Sound on, then Pause": paused with sound.
   const q = fakePlayer();
   q.load();
-  q.link.setMuted(false);
-  q.link.setPlaying(false);
+  q.link.play();
+  q.link.pause();
   q.say(MSG.ready);
-  assert.deepEqual(q.commands().slice(1), [["unMute"], ["setVolume", 100], ["playVideo"], ["pauseVideo"]]);
-
-  // "Pause, then Sound on": sound on plays, the earlier pause is dropped.
-  const r = fakePlayer();
-  r.load();
-  r.link.setPlaying(false);
-  r.link.setMuted(false);
-  r.say(MSG.ready);
-  assert.deepEqual(r.commands().slice(1), [["unMute"], ["setVolume", 100], ["playVideo"]]);
-
-  // A reloaded player waits again; disconnect sends nothing more.
-  const s = fakePlayer();
-  s.load();
-  s.say(MSG.ready);
-  s.load();
-  s.link.setPlaying(false);
-  assert.deepEqual(s.commands(), [["addEventListener", "onAutoplayBlocked"]], "waits for the new player");
-  s.say(MSG.ready);
-  assert.deepEqual(s.commands().slice(-1), [["pauseVideo"]]);
-  s.link.disconnect();
-  s.say(MSG.ready);
-  assert.equal(s.updates.length, 2, "no updates after disconnect");
+  assert.deepEqual(q.commands().slice(2), [["pauseVideo"]]);
 });
 
-test("linkYouTubePlayer: Play after a paused sound-on video, refused by the browser, falls back to muted playback", () => {
+test("linkYouTubePlayer: the video loops by going back just before its end, once per round; the end itself also restarts it", () => {
   const p = fakePlayer();
   p.load();
   p.say(MSG.initial);
-  p.link.setMuted(false);
-  p.say(MSG.unmuted);
-  p.link.setPlaying(false);
-  p.link.setPlaying(true);
-  p.say(MSG.paused);
-  p.say(MSG.blocked);
-  assert.deepEqual(p.commands().slice(-4), [["pauseVideo"], ["playVideo"], ["mute"], ["playVideo"]]);
+  p.say(MSG.playing); // 15 s long
+  p.say(at(14.5));
+  assert.equal(p.commands().length, 2, "not yet");
+  p.say(at(14.7));
+  p.say(at(14.9));
+  assert.deepEqual(p.commands().slice(2), [["seekTo", 0, true]], "once, while the player still reports the old time");
+  p.say(at(0.1));
+  p.say(at(14.8));
+  assert.equal(p.commands().length, 4, "and again in the next round");
+  p.say(MSG.ended);
+  assert.deepEqual(p.commands().slice(-2), [["seekTo", 0, true], ["playVideo"]]);
 });
 
 test("linkYouTubePlayer: only the nocookie origin AND this iframe's window are heard", () => {
@@ -375,32 +308,36 @@ test("linkYouTubePlayer: only the nocookie origin AND this iframe's window are h
   assert.equal(p.timers.size, 1, "still knocking: none of those was our player");
 });
 
-test("linkYouTubePlayer: a refused unmute (player says muted:false, paused, onAutoplayBlocked) falls back to muted playback once", () => {
+test("linkYouTubePlayer: a start refused because the sound is on is tried once without; any other refusal is told", () => {
   const p = fakePlayer();
   p.load();
   p.say(MSG.initial);
-  p.link.setMuted(false);
-  // What Chromium's player posted when the unmute had no accepted gesture:
-  p.say(MSG.unmuted);
-  p.say(MSG.paused);
+  p.say(MSG.unmuted); // the viewer turned the sound on
+  p.link.load(W);
   p.say(MSG.blocked);
-  assert.deepEqual(p.commands().slice(-2), [["mute"], ["playVideo"]], "keeps looping, muted");
-  assert.ok(p.updates.some((u) => u.autoplayBlocked));
+  assert.deepEqual(p.commands().slice(-2), [["mute"], ["playVideo"]]);
+  assert.equal(p.updates.some((u) => u.autoplayBlocked), false, "handled here");
   const sent = p.commands().length;
-  p.say(MSG.blocked); // even muted playback blocked (e.g. Low Power Mode): no loop
-  assert.equal(p.commands().length, sent);
+  p.say(MSG.blocked); // refused without sound too (Low Power Mode)
+  assert.equal(p.commands().length, sent, "no loop");
+  assert.equal(p.updates.at(-1).autoplayBlocked, true, "the page is told");
 
-  // A refusal with no sound request (muted autoplay itself blocked) sends nothing.
   const q = fakePlayer();
   q.load();
   q.say(MSG.initial);
   q.say(MSG.blocked);
-  assert.deepEqual(q.commands(), [["addEventListener", "onAutoplayBlocked"]]);
-  // Nor after the viewer muted again.
-  q.link.setMuted(false);
-  q.link.setMuted(true);
-  q.say(MSG.blocked);
-  assert.deepEqual(q.commands().slice(-1), [["mute"]]);
+  assert.deepEqual(q.commands(), SUBSCRIBE);
+  assert.equal(q.updates.at(-1).autoplayBlocked, true);
+});
+
+test("linkYouTubePlayer: a video that can't play here is told, and the player takes the next one", () => {
+  const p = fakePlayer();
+  p.load();
+  p.say(MSG.initial);
+  p.say(MSG.refusedVideo);
+  assert.equal(p.updates.at(-1).error, 150);
+  p.link.load(W);
+  assert.deepEqual(p.commands().slice(-1), [["loadVideoById", W]]);
 });
 
 test("linkYouTubePlayer: a reloaded player is knocked again; disconnect stops everything", () => {
@@ -409,10 +346,10 @@ test("linkYouTubePlayer: a reloaded player is knocked again; disconnect stops ev
   p.say(MSG.ready);
   p.load(); // the iframe navigated again
   assert.equal(p.timers.size, 1);
-  p.link.setMuted(false);
-  assert.deepEqual(p.commands(), [["addEventListener", "onAutoplayBlocked"]], "waits for the new player");
+  p.link.load(W);
+  assert.deepEqual(p.commands(), SUBSCRIBE, "waits for the new player");
   p.say(MSG.ready);
-  assert.deepEqual(p.commands().slice(-3), [["unMute"], ["setVolume", 100], ["playVideo"]]);
+  assert.deepEqual(p.commands().slice(-1), [["loadVideoById", W]]);
 
   const q = fakePlayer();
   q.load();
@@ -422,159 +359,17 @@ test("linkYouTubePlayer: a reloaded player is knocked again; disconnect stops ev
   assert.equal(q.on.iframe.load, undefined);
 });
 
-const LABELS = {
-  soundOn: "Sound on",
-  mute: "Mute",
-  play: "Play",
-  pause: "Pause",
-  playingMuted: "Playing muted · loops",
-  playingSound: "Playing with sound",
-  paused: "Paused",
-};
-
-/** renderToString of YouTubeEmbed; `live` renders what the browser shows once
- *  it knows its origin (the server snapshot is always null). */
-function renderEmbed(props, { live = false } = {}) {
+test("YouTubeEmbed (editor, library): the picture until the tap, then the player with an origin-only Referer", () => {
   const React = require("react");
   const { renderToString } = require("react-dom/server");
   const YouTubeEmbed = require("../src/components/youtube-embed.tsx").default;
-  const el = React.createElement(YouTubeEmbed, { id: V, title: "Squat", playLabel: "Play Squat", ...props });
-  if (!live) return renderToString(el).replace(/&amp;/g, "&");
-  const real = React.useSyncExternalStore;
-  const hadWindow = "window" in globalThis;
-  globalThis.window = { location: { origin: "https://www.trainwithalisan.com" } };
-  React.useSyncExternalStore = (_subscribe, getSnapshot) => getSnapshot();
-  try {
-    return renderToString(el).replace(/&amp;/g, "&");
-  } finally {
-    React.useSyncExternalStore = real;
-    if (!hadWindow) delete globalThis.window;
-  }
-}
-
-test("YouTubeEmbed on the server: default path unchanged, muted-loop waits for the browser's origin, flush drops the corners", () => {
-  const { youtubePlayerUrl, youtubeThumb } = require("../src/lib/youtube.ts");
-  const html = (props) => renderEmbed(props);
-
-  // Facade first, in both modes: no YouTube request before the tap.
-  for (const mode of ["default", "muted-loop"]) {
-    const facade = html({ mode, labels: LABELS });
-    assert.doesNotMatch(facade, /<iframe/, mode);
-    assert.match(facade, /aria-label="Play Squat"/, mode);
-    assert.match(facade, /rounded-xl/, mode);
-    assert.doesNotMatch(facade, /Playing muted|>Pause<|>Sound on</, `${mode}: no control row before the player`);
-  }
-  // Default: exactly today's box, no 200 px floor, no wrapper.
-  assert.ok(html({}).startsWith('<div class="relative aspect-video w-full overflow-hidden bg-video-tile rounded-xl"><button'));
-  assert.doesNotMatch(html({}), /min-h-\[200px\]/);
-  // Muted-loop facade: the same box at least 200 px tall, in a wrapper the row joins later.
-  assert.ok(
-    html({ mode: "muted-loop", labels: LABELS }).startsWith(
-      '<div class="w-full"><div class="relative aspect-video w-full overflow-hidden bg-video-tile min-h-[200px] rounded-xl"><button',
-    ),
-  );
-  // Default + autoplay: today's player, origin-only Referer.
+  const { youtubePlayerUrl } = require("../src/lib/youtube.ts");
+  const html = (props) => renderToString(React.createElement(YouTubeEmbed, { id: V, title: "Squat", playLabel: "Play Squat", ...props })).replace(/&amp;/g, "&");
+  assert.ok(html({}).startsWith('<div class="relative aspect-video w-full overflow-hidden rounded-xl bg-video-tile"><button'));
+  assert.doesNotMatch(html({}), /<iframe/, "no request to the player before the tap");
+  assert.match(html({}), /aria-label="Play Squat"/);
   const player = html({ autoplay: true });
   assert.ok(player.includes(`src="${youtubePlayerUrl(V)}"`));
   assert.match(player, /referrerPolicy="strict-origin-when-cross-origin"/i);
-  assert.doesNotMatch(player, /enablejsapi|mute=1|controls=0|Sound on/);
-  // Muted-loop + autoplay on the server: the poster (no origin yet, so no
-  // iframe and no hydration mismatch); the player comes right after hydration.
-  const ssr = html({ autoplay: true, mode: "muted-loop", labels: LABELS });
-  assert.doesNotMatch(ssr, /<iframe|<button/);
-  assert.ok(ssr.includes(`src="${youtubeThumb(V)}"`));
-  assert.match(ssr, /min-h-\[200px\]/);
-  assert.doesNotMatch(ssr, /Playing muted|Pause|Sound on/);
-  // flush: edge to edge, no rounded corners, in both modes; className is appended.
-  assert.doesNotMatch(html({ flush: true }), /rounded-xl/);
-  assert.doesNotMatch(html({ flush: true, mode: "muted-loop", autoplay: true }), /rounded-xl/);
-  const edge = html({ flush: true, mode: "muted-loop", className: "sm:rounded-xl" });
-  assert.match(edge, /class="relative aspect-video w-full overflow-hidden bg-video-tile min-h-\[200px\] sm:rounded-xl"/);
-  assert.match(html({ className: "max-w-md" }), /^<div class="relative aspect-video w-full overflow-hidden bg-video-tile rounded-xl max-w-md">/);
+  assert.doesNotMatch(player, /enablejsapi|mute=1|controls=0/);
 });
-
-test("YouTubeEmbed muted-loop in the browser: the iframe alone in the 16:9 box, the control row below it", () => {
-  const { youtubeMutedLoopUrl } = require("../src/lib/youtube.ts");
-  const html = renderEmbed(
-    { mode: "muted-loop", autoplay: true, labels: LABELS, flush: true, className: "sm:rounded-xl", controlsClassName: "px-4 sm:px-0" },
-    { live: true },
-  );
-  const m = /^<div class="w-full"><div class="([^"]*)">(<iframe [^>]*><\/iframe>)<\/div>(<div [\s\S]*)<\/div>$/.exec(html);
-  assert.ok(m, `wrapper > [16:9 box > iframe only] + row:\n${html}`);
-  const [, box, iframe, row] = m;
-  assert.equal(box, "relative aspect-video w-full overflow-hidden bg-video-tile min-h-[200px] sm:rounded-xl");
-  assert.ok(iframe.includes(`src="${youtubeMutedLoopUrl(V, "https://www.trainwithalisan.com")}"`));
-  assert.match(iframe, /referrerPolicy="strict-origin-when-cross-origin"/i);
-  assert.match(iframe, /title="Squat"/);
-  // Nothing positioned over (or next to) the live player, anywhere in the markup.
-  assert.doesNotMatch(html, /\babsolute\b|\binset-|\bz-\d/);
-  // The row: status left, Pause / Play and Sound on / Mute right, wraps on narrow phones.
-  assert.match(row, /^<div class="flex flex-wrap items-center justify-between [^"]*px-4 sm:px-0" data-twa-player-controls="true">/);
-  assert.match(row, /<p class="[^"]*text-\[13px\][^"]*text-muted-foreground[^"]*">Playing muted · loops<\/p>/);
-  const buttons = row.match(/<button[\s\S]*?<\/button>/g);
-  assert.equal(buttons.length, 2);
-  assert.match(buttons[0], /<\/svg>Pause<\/button>$/, "playing at first: the action is Pause");
-  assert.match(buttons[1], /<\/svg>Sound on<\/button>$/, "muted at first: the action is Sound on");
-  for (const b of buttons) {
-    const classes = /class="([^"]*)"/.exec(b)[1].split(" ");
-    for (const cls of ["min-h-11", "rounded-full", "border", "border-border", "text-foreground", "text-sm", "font-bold", "focus-visible:outline-brand"])
-      assert.ok(classes.includes(cls), cls);
-    assert.doesNotMatch(b, /hover:|text-white|bg-black|aria-label/);
-    assert.match(b, /type="button"/);
-    assert.match(b, /<svg[^>]*aria-hidden="true"/);
-  }
-  assert.match(buttons[0], /lucide-pause/);
-  assert.match(buttons[1], /lucide-volume-2/);
-
-  // Translated labels go straight through; a forgotten labels prop falls back to English, never empty buttons.
-  const tr = renderEmbed(
-    { mode: "muted-loop", autoplay: true, labels: { ...LABELS, pause: "Duraklat", soundOn: "Sesi aç", playingMuted: "Sessiz oynuyor · döngüde" } },
-    { live: true },
-  );
-  assert.match(tr, />Sessiz oynuyor · döngüde<\/p>/);
-  assert.match(tr, /<\/svg>Duraklat<\/button>/);
-  assert.match(tr, /<\/svg>Sesi aç<\/button>/);
-  assert.match(tr, /class="relative aspect-video w-full overflow-hidden bg-video-tile min-h-\[200px\] rounded-xl"/, "rounded when not flush");
-  const fallback = renderEmbed({ mode: "muted-loop", autoplay: true }, { live: true });
-  assert.match(fallback, />Playing muted · loops<\/p>/);
-  assert.match(fallback, /<\/svg>Pause<\/button>/);
-  assert.match(fallback, /<\/svg>Sound on<\/button>/);
-});
-
-test("YouTubeEmbed source: the muted-loop player and its row follow the rules", () => {
-  const fs = require("node:fs");
-  const path = require("node:path");
-  const src = fs.readFileSync(path.join(__dirname, "../src/components/youtube-embed.tsx"), "utf8");
-  // Every iframe in the file sends the origin only (Error 153 otherwise).
-  const iframes = src.match(/<iframe[\s\S]*?\/>/g);
-  assert.equal(iframes.length, 2);
-  for (const tag of iframes) {
-    assert.match(tag, /referrerPolicy="strict-origin-when-cross-origin"/);
-    assert.match(tag, /allow=\{PLAYER_ALLOW\}/);
-  }
-  assert.match(src, /src=\{youtubeMutedLoopUrl\(id, origin\)\}/);
-  assert.match(src, /PLAYER_ALLOW =\s*"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"/);
-  assert.match(src, /mutedLoop \? " min-h-\[200px\]" : ""/, "YouTube's 200 px minimum on narrow screens");
-
-  // The live player: the 16:9 box holds the iframe alone, nothing absolutely
-  // positioned anywhere in it (YouTube RMF: no overlays on the player).
-  const start = src.indexOf("function MutedLoopPlayer(");
-  assert.ok(start > 0);
-  const player = src.slice(start);
-  assert.match(player, /<div className=\{boxClassName\}>\s*<iframe[\s\S]*?\/>\s*<\/div>/);
-  assert.doesNotMatch(player, /absolute|inset-|z-\d|hover:|text-white|bg-black/);
-  // The row reads every label, and follows the player's state.
-  for (const key of ["pause", "play", "soundOn", "mute", "playingMuted", "playingSound", "paused"])
-    assert.match(player, new RegExp(`label\\("${key}"\\)`), key);
-  assert.match(player, /reduceYouTubeLoop\(s, update\)/);
-  assert.match(player, /setPlaying\(next\)/);
-  assert.match(player, /setMuted\(next\)/);
-  // Pill buttons: 44 px, 1 px token border, token text, visible keyboard focus.
-  const rowButton = /const ROW_BUTTON =\s*"([^"]+)"/.exec(src)[1];
-  for (const cls of ["min-h-11", "rounded-full", "border", "border-border", "text-foreground", "focus-visible:outline-2", "focus-visible:outline-brand"])
-    assert.ok(rowButton.split(" ").includes(cls), cls);
-  assert.doesNotMatch(rowButton, /hover:|text-white|bg-black|#[0-9a-f]{3}/i);
-  // No YouTube script tag or library: postMessage only.
-  assert.doesNotMatch(src, /<script|iframe_api|youtube\.com\/iframe_api/);
-});
-

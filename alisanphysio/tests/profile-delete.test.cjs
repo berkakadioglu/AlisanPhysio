@@ -9,7 +9,7 @@ const { t } = require("../src/lib/i18n.ts");
 
 const USER = "11111111-1111-4111-8111-111111111111";
 
-/** The profile actions with a scripted Supabase delete (mocked modules, no network). */
+/** The Progress actions with a scripted Supabase delete (mocked modules, no network). */
 function loadActions(script) {
   const calls = [];
   const db = {
@@ -33,7 +33,7 @@ function loadActions(script) {
     if (request === "next/navigation") return { redirect: () => { throw new Error("redirect"); } };
     return original.call(this, request, parent, main);
   };
-  const file = require.resolve("../src/app/dashboard/profile/actions.ts");
+  const file = require.resolve("../src/app/dashboard/progress/actions.ts");
   delete require.cache[file];
   try {
     return { actions: require(file), calls };
@@ -43,7 +43,7 @@ function loadActions(script) {
 }
 
 test("profile deletes are scoped to the signed-in user and report every failure (Part 5)", async () => {
-  for (const [action, table, key] of [["deleteMeasurement", "measurements", "err.measurementDelete"], ["deleteComplaint", "complaints", "err.noteDelete"]]) {
+  for (const [action, table, key] of [["deleteMeasurement", "measurements", "err.measurementDelete"]]) {
     // Success: exactly one own row removed.
     let loaded = loadActions(() => ({ data: [{ id: "row" }], error: null }));
     assert.deepEqual(await loaded.actions[action]({ id: "row" }), { ok: true });
@@ -67,13 +67,20 @@ test("profile deletes are scoped to the signed-in user and report every failure 
   }
 });
 
-test("the profile view shows an error toast for failed and thrown deletes", () => {
-  const view = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/profile/profile-view.tsx"), "utf8");
-  for (const [action, key] of [["deleteMeasurement", "err.measurementDelete"], ["deleteComplaint", "err.noteDelete"]]) {
+test("the measurements show an error toast for failed and thrown deletes", () => {
+  const view = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/progress/measurements.tsx"), "utf8");
+  for (const [action, key] of [["deleteMeasurement", "err.measurementDelete"]]) {
     const start = view.indexOf(`await ${action}(`);
     assert.ok(start > 0, `${action} is called`);
     const handler = view.slice(view.lastIndexOf("async function remove", start), view.indexOf("finally", start));
     assert.match(handler, /else \{\s*toast\.error\(res\.error\);/, `${action}: a failed result shows its error`);
-    assert.match(handler, new RegExp(`catch \\{[\\s\\S]*toast\\.error\\(t\\("${key.replace(".", "\\.")}"\\)\\)`), `${action}: a thrown call shows a toast`);
+    assert.match(handler, new RegExp(`catch \\{[\\s\\S]*toast\\.error\\(t\\((?:lang, )?"${key.replace(".", "\\.")}"\\)\\)`), `${action}: a thrown call shows a toast`);
   }
+});
+
+test("clients write no complaints any more; the old ones stay readable for staff", () => {
+  const src = path.join(__dirname, "../src");
+  const files = fs.readdirSync(path.join(src, "app/dashboard"), { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f));
+  for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(src, "app/dashboard", file), "utf8"), /complaints/, file);
+  assert.match(fs.readFileSync(path.join(src, "app/admin/clients/[id]/page.tsx"), "utf8"), /from\("complaints"\)[\s\S]*\.eq\("client_id", id\)[\s\S]*<ClientNotes/);
 });

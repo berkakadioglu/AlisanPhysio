@@ -1,5 +1,6 @@
 import { t, type Lang } from "@/lib/i18n";
-import { parseDose, SIDE_ALL, SIDE_ANY } from "@/lib/dose";
+import { parseDose, SIDE_ALL, SIDE_ANY, type ParsedDose } from "@/lib/dose";
+import { textDose } from "@/lib/text-dose";
 import { parseYouTubeId } from "@/lib/youtube";
 
 /**
@@ -48,6 +49,7 @@ export function doseText(parts: DoseParts): string {
 // (displayDose).
 
 export { parseDose, type ParsedDose } from "@/lib/dose";
+export { MAX_SETS } from "@/lib/text-dose";
 
 /** One tap in the preset rows. `value` is the key the parser matches ("8-12", "20-30 sec"). */
 export interface DosePreset {
@@ -84,6 +86,32 @@ const sideWord = (lang: Lang) => t(lang, "ed.chip.eachSide");
 export function writeDose(preset: DosePreset, { side, lang }: { side: boolean; lang: Lang }): string {
   const text = `${preset.amount} ${unitWord(preset.unit, lang)}`;
   return side ? `${text} ${sideWord(lang)}` : text;
+}
+
+/** A read dose in the words the editor writes in `lang` ("15 reps each side", "8-12 tekrar, 3 sn bekleme"). */
+function doseWords(dose: Exclude<ParsedDose, { kind: "free" }>, lang: Lang): string {
+  const amount =
+    dose.kind === "time"
+      ? `${dose.time} ${unitWord(dose.unit, lang)}`
+      : dose.kind === "reps"
+        ? `${dose.reps} ${unitWord("reps", lang)}`
+        : `${dose.reps} ${unitWord("reps", lang)}, ${dose.hold} ${unitWord(dose.holdUnit, lang)} ${t(lang, "ed.dose.hold")}`;
+  return dose.side ? `${amount} ${sideWord(lang)}` : amount;
+}
+
+/**
+ * The dose a NEW exercise arrives with (the editor's search, nowhere else): the
+ * library text's own "Sets × Reps" when it is clear, else 3 × 10. Written in
+ * the programme's language. Rows that already exist are never filled.
+ */
+export function newExerciseDose(
+  instructions: string | null | undefined,
+  lang: Lang,
+): { sets: number; reps: string } {
+  const read = textDose(instructions);
+  return read
+    ? { sets: read.sets, reps: doseWords(read.dose, lang) }
+    : { sets: 3, reps: `10 ${unitWord("reps", lang)}` };
 }
 
 /** The preset button's label: "8–12" for reps, "20–30 sec" / "2–3 dk" for time. */

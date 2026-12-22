@@ -462,6 +462,7 @@ export default function ExerciseList({
             library={effectiveLibrary}
             categories={categories}
             inDayIds={inDayIds}
+            contentLang={contentLang}
             onAdd={add}
           />
         </div>

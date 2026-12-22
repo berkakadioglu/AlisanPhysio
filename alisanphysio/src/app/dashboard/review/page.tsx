@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import { formatMonth, t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { thisMonthISO, isReviewDue, daysInMonth } from "@/lib/month";
@@ -10,9 +10,9 @@ import { reviewContext } from "@/lib/reviews";
 import DashboardSectionIntro from "@/components/dashboard-section-intro";
 import ReviewForm, { type ReviewProgram } from "./review-form";
 
-export const metadata: Metadata = {
-  title: `Monthly review · ${BRAND_NAME}`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: pageTitle(t(await getLang(), "title.review")) };
+}
 
 type ProgramRow = {
   id: string;

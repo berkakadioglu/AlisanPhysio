@@ -1,9 +1,10 @@
 /**
  * The private link page's data: the JSON `public.get_shared_program(token)`
- * returns (migration 0023), checked and turned into the programme view's
+ * returns (migrations 0023 and 0025), checked and turned into the programme view's
  * shape. The RPC is the only source and it is already minimal (first name,
  * month, notes, days, exercises); this module still treats it as untrusted.
  */
+import { applyAdjustments, parseAdjustments } from "@/lib/adjustments";
 import type { Lang } from "@/lib/i18n";
 import { isMonthStart } from "@/lib/month";
 import { viewDays, type RawViewExercise, type ViewDay } from "@/lib/programme-view";
@@ -40,6 +41,7 @@ function exercises(v: unknown): RawViewExercise[] {
       instructions: str(row.instructions),
       media_url: str(row.media_url),
       library_video_url: str(row.library_video_url),
+      library_id: str(row.library_id),
     }];
   });
 }
@@ -63,6 +65,6 @@ export function parseSharedProgram(json: unknown, lang: Lang): SharedProgram | n
     monthStart: isMonthStart(raw.month_start_date) ? raw.month_start_date : null,
     notes: str(raw.notes),
     firstName: raw.kind === "client" ? firstName : null,
-    days: viewDays(days, lang).filter((day) => day.exercises.length > 0),
+    days: applyAdjustments(viewDays(days, lang), parseAdjustments(raw.adjustments), lang).filter((day) => day.exercises.length > 0),
   };
 }

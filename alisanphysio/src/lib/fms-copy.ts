@@ -60,8 +60,8 @@ const en = {
   bookedStatus: "Booked", cancelled: "Cancelled", completed: "Completed", no_show: "No-show", note: "Private admin note",
   save: "Save", saving: "Saving…", saved: "Saved", copyEmail: "Copy email", copied: "Email copied", noBookings: "No bookings match this status.",
   enabled: "Accept FMS bookings", days: "Days", start: "Window starts", end: "Window ends", slot: "Call duration (minutes)",
-  notice: "Minimum notice (hours)", horizon: "Booking horizon (days)", settingsHelp: "Window times use the coach’s time zone. Calls must divide the window evenly (5–180 minutes, in steps of 5).",
-  settingsInvalid: "Choose at least one day, an end after the start, and a call duration that divides the window. Notice: 0–720 hours; horizon: 1–90 days.",
+  notice: "Minimum notice (hours)", horizon: "Booking horizon (days)", timezone: "Coach’s time zone", settingsHelp: "Window times use the coach’s time zone. Calls must divide the window evenly (5–180 minutes, in steps of 5).",
+  settingsInvalid: "Choose a valid time zone (like Europe/Istanbul), at least one day, an end after the start, and a call duration that divides the window. Notice: 0–720 hours; horizon: 1–90 days.",
   weekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
 };
 
@@ -119,8 +119,8 @@ const tr: typeof en = {
   bookedStatus: "Planlandı", cancelled: "İptal", completed: "Tamamlandı", no_show: "Katılmadı", note: "Özel yönetici notu",
   save: "Kaydet", saving: "Kaydediliyor…", saved: "Kaydedildi", copyEmail: "E-postayı kopyala", copied: "E-posta kopyalandı", noBookings: "Bu durumda randevu yok.",
   enabled: "FMS randevularını kabul et", days: "Günler", start: "Başlangıç saati", end: "Bitiş saati", slot: "Görüşme süresi (dakika)",
-  notice: "En az ön bildirim (saat)", horizon: "Randevu ufku (gün)", settingsHelp: "Saat aralığı koçun saat dilimindedir. Görüşme süresi aralığı eşit bölmelidir (5’er dakikalık adımlarla 5–180 dakika).",
-  settingsInvalid: "En az bir gün, başlangıçtan sonraki bir bitiş ve aralığı eşit bölen süre seçin. Ön bildirim: 0–720 saat; ufuk: 1–90 gün.",
+  notice: "En az ön bildirim (saat)", horizon: "Randevu ufku (gün)", timezone: "Koçun saat dilimi", settingsHelp: "Saat aralığı koçun saat dilimindedir. Görüşme süresi aralığı eşit bölmelidir (5’er dakikalık adımlarla 5–180 dakika).",
+  settingsInvalid: "Geçerli bir saat dilimi (Europe/Istanbul gibi), en az bir gün, başlangıçtan sonraki bir bitiş ve aralığı eşit bölen süre seçin. Ön bildirim: 0–720 saat; ufuk: 1–90 gün.",
   weekdays: ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"],
 };
 

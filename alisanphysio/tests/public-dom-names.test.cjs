@@ -368,7 +368,7 @@ test("/demo is noindex and out of the sitemap; /privacy is in it", async () => {
 test("/privacy covers what, why, where, who, how long and deletion, in both languages", async () => {
   for (const lang of ["en", "tr"]) {
     const html = await renderRoute("/privacy", lang);
-    assert.equal((html.match(/<h2/g) ?? []).length, 6, `${lang}: six sections`);
+    assert.equal((html.match(/<h2/g) ?? []).length, 8, `${lang}: eight sections, workouts and pain reports among them`);
     assert.match(html, /Supabase/);
     assert.doesNotMatch(html, /\{contact\}|TODO|placeholder/i);
   }

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
+import { t } from "@/lib/i18n";
 import { loadNutritionPlan, nutritionEnabled } from "@/lib/nutrition";
 import { getLang } from "@/lib/i18n-server";
 import { ClientNutritionView } from "./nutrition-content";
 
-export const metadata: Metadata = {
-  title: `Nutrition · ${BRAND_NAME}`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: pageTitle(t(await getLang(), "dash.tab.nutrition")) };
+}
 
 export default async function ClientNutritionPage() {
   const supabase = await createClient();

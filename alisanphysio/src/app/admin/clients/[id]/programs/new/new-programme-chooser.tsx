@@ -7,6 +7,7 @@ import { AlertTriangle, ChevronDown, RotateCw } from "lucide-react";
 import { useI18n } from "@/app/i18n-provider";
 import { daysCount } from "@/lib/i18n";
 import { picksToParam, type DayPick } from "@/lib/saved-day-picks";
+import { catalogueHref, newProgramHref } from "@/lib/shelf";
 import type { TemplateWithExercises } from "@/lib/types";
 import SavedDayPicker from "@/app/admin/editor/saved-day-picker";
 
@@ -34,6 +35,7 @@ const primary =
 export default function NewProgrammeChooser({
   clientId,
   clientName,
+  month,
   monthLabel,
   programmes,
   savedDays,
@@ -42,6 +44,8 @@ export default function NewProgrammeChooser({
 }: {
   clientId: string;
   clientName: string;
+  /** The month "Write" was tapped in; every path carries it on. Null = each path finds its own. */
+  month: string | null;
   monthLabel: string;
   programmes: ProgrammeChoice[];
   savedDays: TemplateWithExercises[];
@@ -51,13 +55,12 @@ export default function NewProgrammeChooser({
   const { t, lang } = useI18n();
   const router = useRouter();
   const [picks, setPicks] = useState<DayPick[]>([]);
-  const base = `/admin/clients/${clientId}/programs/new`;
   const [latest, ...older] = programmes;
   const count = picks.length;
 
   function openEditor() {
     if (count === 0) return;
-    router.push(`${base}?days=${picksToParam(picks)}`);
+    router.push(newProgramHref(clientId, month, { days: picksToParam(picks) }));
   }
 
   return (
@@ -83,7 +86,7 @@ export default function NewProgrammeChooser({
                 {t("np.continueBody", { from: latest.from, to: latest.to })}
               </p>
             </div>
-            <Link href={`${base}?copyFrom=${latest.id}`} className={`${primary} flex-none`}>
+            <Link href={newProgramHref(clientId, month, { copyFrom: latest.id })} className={`${primary} flex-none`}>
               {t("np.copy", { month: latest.from })}
             </Link>
           </div>
@@ -97,7 +100,7 @@ export default function NewProgrammeChooser({
                 {older.map((p) => (
                   <li key={p.id}>
                     <Link
-                      href={`${base}?copyFrom=${p.id}`}
+                      href={newProgramHref(clientId, month, { copyFrom: p.id })}
                       className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3.5 py-2 transition hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                     >
                       <span className="min-w-0 flex-1">
@@ -152,7 +155,7 @@ export default function NewProgrammeChooser({
 
       {allowCatalogue && (
         <Link
-          href={`/admin/programs?client=${clientId}`}
+          href={catalogueHref(clientId, month)}
           className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-2 hover:underline"
         >
           {t("np.catalogue")}

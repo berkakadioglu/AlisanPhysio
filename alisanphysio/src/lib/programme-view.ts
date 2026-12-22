@@ -6,7 +6,7 @@
  */
 import { t, type Lang } from "@/lib/i18n";
 import { exerciseEffort, type TrainingDay } from "@/lib/program-detail";
-import { effectiveVideoId, externalVideoUrl } from "@/lib/youtube";
+import { effectiveVideo, externalVideoUrl } from "@/lib/youtube";
 
 export interface ViewExercise {
   /** Stable within one render (day number + position); never a database id. */
@@ -19,10 +19,19 @@ export interface ViewExercise {
   reps: string | null;
   /** The YouTube video that plays inline: the row's own video, else the library's. */
   videoId: string | null;
+  /** That video is a vertical one (a Shorts link). */
+  vertical: boolean;
   /** A non-YouTube link of the row's own (a "Watch demo" link), when no video plays. */
   externalUrl: string | null;
   /** Coaching text (the Markdown subset of lib/rich-text). */
   instructions: string | null;
+  /** The library exercise it came from: stays the same when Alişan saves the programme again. */
+  libraryId: string | null;
+  /** Skipped by Alişan this month: shown dimmed, never asked for (lib/adjustments). */
+  off?: boolean;
+  /** He changed it: the name before, and the name in the program itself. */
+  was?: string;
+  planned?: string;
 }
 
 export interface ViewDay {
@@ -38,18 +47,22 @@ export interface RawViewExercise {
   instructions: string | null;
   media_url: string | null;
   library_video_url: string | null;
+  library_id?: string | null;
 }
 
 export function viewExercise(raw: RawViewExercise, key: string, lang: Lang): ViewExercise {
+  const video = effectiveVideo(raw.media_url, raw.library_video_url);
   return {
     key,
     name: raw.name,
     dose: exerciseEffort({ sets: raw.sets, reps: raw.reps }, lang),
     sets: raw.sets,
     reps: raw.reps,
-    videoId: effectiveVideoId(raw.media_url, raw.library_video_url),
+    videoId: video?.id ?? null,
+    vertical: video?.vertical ?? false,
     externalUrl: externalVideoUrl(raw.media_url, raw.library_video_url),
     instructions: raw.instructions,
+    libraryId: raw.library_id ?? null,
   };
 }
 
@@ -75,10 +88,19 @@ export function viewDaysFromTraining(days: TrainingDay[], lang: Lang): ViewDay[]
           instructions: exercise.instructions,
           media_url: exercise.media_url,
           library_video_url: exercise.exercise_library?.youtube_url ?? null,
+          library_id: exercise.library_id ?? null,
         },
         `${index + 1}-${position + 1}`,
         lang,
       ),
     ),
   }));
+}
+
+/**
+ * The picture of a day: the first landscape still among its exercises. Never a
+ * vertical video (its still has black bars); null draws the plain tile.
+ */
+export function dayPicture(day: ViewDay): string | null {
+  return day.exercises.find((e) => e.videoId && !e.vertical)?.videoId ?? null;
 }

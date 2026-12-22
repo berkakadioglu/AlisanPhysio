@@ -27,4 +27,3 @@ export const reviewContext = cache(async (): Promise<ReviewContext> => {
   if (!user) return { reviewedPrograms: new Set<string>(), timeZone: programTimeZone(), now: new Date() };
   return reviewContextFor(supabase, user.id);
 });
-export async function reviewedProgramSet(): Promise<Set<string>> { return (await reviewContext()).reviewedPrograms; }

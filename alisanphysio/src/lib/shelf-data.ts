@@ -1,0 +1,198 @@
+/**
+ * Everything the shelf needs, in one go for all clients: never a query per
+ * client. The training records (migration 0025) are an extra: without them the
+ * strip on top has nothing to say.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Lang } from "@/lib/i18n";
+import { localToday } from "@/lib/month";
+import type { PainLevel } from "@/lib/pain";
+import { trainingDays, type ExerciseWithVideo } from "@/lib/program-detail";
+import { initialsOf } from "@/lib/program-home";
+import { dayPicture, viewDaysFromTraining, type ViewDay } from "@/lib/programme-view";
+import { isMissing } from "@/lib/records";
+import { buildShelf, newestPrograms, openMonth, quietClients, shelfMonths, type Shelf, type ShelfPerson, type ShelfProgram } from "@/lib/shelf";
+import type { ProgramDay, Role } from "@/lib/types";
+
+const PAGE = 1000;
+/** New reports on the strip; the header counts all of them. */
+const STRIP_MAX = 6;
+
+export interface ShelfPage {
+  /** Everybody Alişan may see, for the search. */
+  people: { id: string; name: string; named: boolean; email: string; initials: string; role: Role }[];
+  month: string;
+  today: string;
+  shelf: Shelf;
+  /** Who has a program, for each month of the pills. */
+  written: Record<string, string[]>;
+  /** Reports he has not opened yet, newest first. */
+  pain: { id: string; clientId: string; name: string; exercise: string; level: PainLevel }[];
+  quiet: { id: string; name: string; days: number }[];
+}
+
+/** Supabase answers at most 1000 rows at a time. */
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw new Error("Could not load the shelf");
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE) return rows;
+  }
+}
+
+/** Days with an exercise; exercises from before there were days are one more. */
+function countDays(days: { exercises: { count: number }[] }[], exercises: number): number {
+  const sizes = days.map((d) => d.exercises?.[0]?.count ?? 0).filter((n) => n > 0);
+  return sizes.length + (exercises > sizes.reduce((a, b) => a + b, 0) ? 1 : 0);
+}
+
+/** The days as the client sees them: without exercises there is no day. */
+export function programDays(days: ProgramDay[], exercises: ExerciseWithVideo[], lang: Lang): ViewDay[] {
+  return viewDaysFromTraining(trainingDays(days, exercises, lang), lang).filter((day) => day.exercises.length > 0);
+}
+
+export const firstPicture = (days: readonly ViewDay[]): string | null => {
+  for (const day of days) {
+    const picture = dayPicture(day);
+    if (picture) return picture;
+  }
+  return null;
+};
+
+export async function loadShelf(
+  supabase: SupabaseClient,
+  {
+    asked,
+    timeZone,
+    lang,
+    staffToo,
+    emails,
+    now = new Date(),
+  }: {
+    /** The month in the address. */
+    asked: string | null;
+    /** Alişan's. */
+    timeZone: string | null;
+    lang: Lang;
+    /** Staff accounts are listed for admins. */
+    staffToo: boolean;
+    /** They stand under the names, and instead of one that is missing. */
+    emails: Promise<ReadonlyMap<string, string>>;
+    now?: Date;
+  },
+): Promise<ShelfPage> {
+  const [profiles, rows, reports, newest, emailOf] = await Promise.all([
+    allRows((from, to) =>
+      supabase
+        .from("profiles")
+        .select("id, full_name, role, created_at, timezone")
+        .order("id")
+        .range(from, to)
+        .returns<{ id: string; full_name: string | null; role: Role; created_at: string; timezone: string | null }[]>(),
+    ),
+    allRows((from, to) =>
+      supabase
+        .from("programs")
+        .select("id, client_id, month_start_date, exercises(count), program_days(id, exercises(count))")
+        .eq("kind", "client")
+        .order("id")
+        .range(from, to)
+        .returns<
+          {
+            id: string;
+            client_id: string;
+            month_start_date: string;
+            exercises: { count: number }[];
+            program_days: { id: string; exercises: { count: number }[] }[];
+          }[]
+        >(),
+    ),
+    supabase
+      .from("pain_reports")
+      .select("id, client_id, exercise_name, level")
+      .is("seen_at", null)
+      .order("reported_at", { ascending: false })
+      .limit(STRIP_MAX)
+      .returns<{ id: string; client_id: string; exercise_name: string; level: PainLevel }[]>(),
+    supabase
+      .from("profiles")
+      .select("id, workouts(local_date)")
+      .eq("role", "client")
+      .order("finished_at", { referencedTable: "workouts", ascending: false })
+      .limit(1, { referencedTable: "workouts" })
+      .returns<{ id: string; workouts: { local_date: string }[] }[]>(),
+    emails,
+  ]);
+  for (const { error } of [reports, newest]) {
+    if (error && !isMissing(error)) console.error("[shelf] records could not be read", error.code);
+  }
+
+  const today = localToday(now, timeZone);
+  const listed = profiles.filter((p) => staffToo || p.role === "client");
+  const people: ShelfPerson[] = listed.map((p) => ({
+    id: p.id,
+    name: p.full_name?.trim() || emailOf.get(p.id) || "?",
+    role: p.role,
+    createdOn: localToday(new Date(p.created_at), timeZone),
+  }));
+  const programs: ShelfProgram[] = rows.map((row) => ({
+    id: row.id,
+    clientId: row.client_id,
+    monthStart: row.month_start_date,
+    days: countDays(row.program_days ?? [], row.exercises?.[0]?.count ?? 0),
+  }));
+
+  const month = openMonth({ people, programs, today, asked });
+  const covers = await loadPictures(supabase, newestPrograms(programs), lang);
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  return {
+    people: listed.map((p) => {
+      const name = nameOf.get(p.id)!;
+      return { id: p.id, name, named: !!p.full_name?.trim(), email: emailOf.get(p.id) ?? "", initials: initialsOf(name, lang), role: p.role };
+    }),
+    month,
+    today,
+    shelf: buildShelf({ people, programs, pictures: covers, month, today, lang }),
+    written: Object.fromEntries(shelfMonths(today).map((m) => [m, programs.filter((p) => p.monthStart === m).map((p) => p.clientId)])),
+    pain: (reports.data ?? []).map((r) => ({
+      id: r.id,
+      clientId: r.client_id,
+      name: nameOf.get(r.client_id) ?? "?",
+      exercise: r.exercise_name,
+      level: r.level,
+    })),
+    quiet: quietClients({
+      people,
+      programs,
+      last: new Map((newest.data ?? []).flatMap((p) => (p.workouts?.[0] ? [[p.id, p.workouts[0].local_date] as const] : []))),
+      today,
+    }),
+  };
+}
+
+/** Per client: a still of their newest program, chosen like the day cards. */
+async function loadPictures(supabase: SupabaseClient, programs: ShelfProgram[], lang: Lang): Promise<Map<string, string | null>> {
+  if (programs.length === 0) return new Map();
+  const clientOf = new Map(programs.map((p) => [p.id, p.clientId]));
+  const ids = [...clientOf.keys()];
+  const out = new Map<string, string | null>();
+  // The ids travel in the address: not too many at once.
+  const parts = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+  await Promise.all(
+    parts.map(async (part) => {
+      const { data, error } = await supabase
+        .from("programs")
+        .select(
+          "id, program_days(id, title, order_index), exercises(id, name, sets, reps, media_url, order_index, day_id, exercise_library(youtube_url))",
+        )
+        .in("id", part)
+        .returns<{ id: string; program_days: ProgramDay[]; exercises: ExerciseWithVideo[] }[]>();
+      // Without pictures the covers still have their names.
+      if (error) console.error("[shelf] pictures could not be read", error.code);
+      for (const row of data ?? []) out.set(clientOf.get(row.id)!, firstPicture(programDays(row.program_days ?? [], row.exercises ?? [], lang)));
+    }),
+  );
+  return out;
+}

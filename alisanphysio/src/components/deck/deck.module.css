@@ -1,0 +1,1134 @@
+/* The workout deck. Colours only from the tokens in globals.css.
+
+   The page leaves a place for the video (.picture) and the one player lies
+   over exactly that place (.player). Both take it from the variables below. */
+
+.deck {
+  --e: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --bar: 56px;
+  --rail: 88px;
+  --head: calc(var(--safe-t) + var(--bar) + var(--rail));
+  /* A wide video: edge to edge, never more than about half of the screen. */
+  --video-w: min(100vw, 46dvh * 16 / 9);
+  --video-h: calc(var(--video-w) * 9 / 16);
+  --video-x: calc((100vw - var(--video-w)) / 2);
+  --video-r: 0px;
+  /* A vertical one: at the left, the name and the dose beside it. */
+  --tall-h: min(356px, 46dvh);
+  --tall-w: calc(var(--tall-h) * 9 / 16);
+  --tall-x: 0px;
+  --tall-r: 0 16px 16px 0;
+  --column: 640px;
+  --side: 20px;
+  --soft: color-mix(in srgb, var(--text) 11%, transparent);
+  --softer: color-mix(in srgb, var(--text) 8%, transparent);
+
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.26s, visibility 0s 0.26s;
+  outline: none;
+}
+.deck[data-twa-open] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.26s, visibility 0s;
+}
+.deck button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.deck button:focus-visible,
+.deck a:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.body,
+.content {
+  position: absolute;
+  inset: 0;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-t);
+}
+
+/* A tenth of the size, blurred, then enlarged: a large blur is slow on phones. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.backdrop img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10%;
+  height: 10%;
+  max-width: none;
+  object-fit: cover;
+  filter: blur(3px);
+  transform: scale(11);
+  transform-origin: 5% 5%;
+}
+.backdrop img[data-twa-now] {
+  animation: fade 0.5s;
+}
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    color-mix(in srgb, var(--background) 66%, transparent),
+    color-mix(in srgb, var(--background) 82%, transparent) 45%,
+    color-mix(in srgb, var(--background) 95%, transparent) 80%
+  );
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- bar ----------------------------------------------------------------- */
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--bar);
+  padding: 0 8px 0 6px;
+}
+.back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.back svg,
+.arrow svg {
+  width: 22px;
+  height: 22px;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 700;
+}
+.watch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--soft);
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+.watch i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.watch[data-twa-running] i {
+  animation: pulse 1.6s infinite;
+}
+.watch[data-twa-paused] {
+  color: var(--text-muted);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.finish {
+  flex: none;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* --- tiles (deck-parts.tsx has the same measures) ------------------------- */
+
+.railRow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: var(--rail);
+}
+.rail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 8px 0 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.rail::-webkit-scrollbar,
+.pager::-webkit-scrollbar,
+.text::-webkit-scrollbar {
+  display: none;
+}
+.tile {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: width 0.28s var(--e), height 0.28s var(--e), margin 0.28s var(--e), border-radius 0.28s;
+}
+.tile img,
+.tile .drawn {
+  opacity: 0.72;
+  transition: opacity 0.28s;
+}
+.tile[aria-current] {
+  width: 76px;
+  height: 76px;
+  margin: 0 5px;
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 5px var(--brand);
+}
+.tile[aria-current] img,
+.tile[aria-current] .drawn {
+  opacity: 1;
+}
+.tile[data-twa-done] img,
+.tile[data-twa-done] .drawn {
+  opacity: 0.3;
+}
+.tile[data-twa-done][aria-current] img,
+.tile[data-twa-done][aria-current] .drawn {
+  opacity: 0.75;
+}
+.tile[data-twa-dim] img,
+.tile[data-twa-dim] .drawn {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+.tile[data-twa-optional]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px dashed color-mix(in srgb, var(--text) 62%, transparent);
+  border-radius: inherit;
+}
+/* Reported today. */
+.tile[data-twa-hurts]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--play-badge);
+  box-shadow: 0 0 0 2px var(--video-tile);
+}
+.tileOff {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.tileOff svg {
+  width: 22px;
+  height: 22px;
+}
+.tileCheck {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+}
+.tileCheck svg {
+  width: 24px;
+  height: 24px;
+}
+.tile[aria-current] .tileCheck {
+  inset: auto 5px 5px auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--play-badge);
+  color: var(--play-badge-fg);
+}
+.tile[aria-current] .tileCheck svg {
+  width: 15px;
+  height: 15px;
+}
+.all {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 52px;
+  margin: 0 8px 0 4px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.all svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* --- pictures ------------------------------------------------------------- */
+
+.still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+/* The still of a vertical video stands between two black bars. */
+.still[data-twa-tall] {
+  transform: scale(1.78);
+}
+.drawn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 12%;
+  background: linear-gradient(150deg, var(--play-badge), color-mix(in srgb, var(--play-badge) 72%, var(--play-badge-fg)));
+  color: var(--play-badge-fg);
+}
+.drawn svg {
+  width: 100%;
+  max-width: 120px;
+  transform: rotate(-24deg);
+}
+.drawn b {
+  max-width: 100%;
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.12;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.tile .drawn,
+.rowPicture .drawn,
+.cardPicture .drawn {
+  padding: 10%;
+}
+.rowPicture {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.rowPicture[data-twa-dim] {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+/* --- pages ---------------------------------------------------------------- */
+
+.main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pager {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.page {
+  position: relative;
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  contain: layout paint;
+}
+.stage {
+  flex: none;
+  display: flex;
+}
+.picture {
+  position: relative;
+  flex: none;
+  width: var(--video-w);
+  height: var(--video-h);
+  margin: 0 auto;
+  border-radius: var(--video-r);
+  overflow: hidden;
+  background: var(--video-tile);
+}
+.page[data-twa-tall] .picture {
+  width: var(--tall-w);
+  height: var(--tall-h);
+  margin: 0 0 0 var(--tall-x);
+  border-radius: var(--tall-r);
+}
+/* In a vertical place the picture fills it without the bars by itself. */
+.picture .still[data-twa-tall] {
+  transform: none;
+}
+.page[data-twa-off] .picture > * {
+  opacity: 0.28;
+  filter: grayscale(1);
+}
+.page[data-twa-off] .beside,
+.page[data-twa-off] .column > :not([data-twa-note]) {
+  opacity: 0.45;
+}
+.outside {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--video-tile);
+  color: var(--video-tile-fg);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.beside {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 4px 16px 4px 18px;
+}
+.text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  outline: none;
+}
+.column {
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 18px var(--side) 22px;
+}
+.name {
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.beside .name {
+  font-size: 23px;
+}
+.chip {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border: 1.5px dashed var(--brand);
+  border-radius: 8px;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pill {
+  position: absolute;
+  top: calc(var(--video-h) + 12px);
+  right: 14px;
+  z-index: 1;
+}
+.page[data-twa-tall] .pill {
+  top: calc(var(--tall-h) + 12px);
+}
+/* The same pill once more, unseen: the text beside it keeps exactly its place free. */
+.pillSpace {
+  float: right;
+  height: 46px;
+  margin: -6px -6px 4px 12px;
+  visibility: hidden;
+}
+
+.dose {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 10px;
+  margin-top: 14px;
+}
+.dose p {
+  padding: 0 18px;
+  border-left: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+}
+.dose p:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.dose b {
+  display: block;
+  color: var(--brand);
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.dose b.doseText {
+  font-size: 22px;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dose span {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.beside .dose {
+  flex-direction: column;
+  margin: 0;
+}
+.beside .dose p {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+}
+.beside .dose span {
+  margin: 0;
+}
+.tempo {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--softer);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.tempo b {
+  color: var(--brand);
+}
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* --- the player ----------------------------------------------------------- */
+
+.player {
+  position: absolute;
+  top: var(--head);
+  left: var(--video-x);
+  z-index: 2;
+  width: var(--video-w);
+  height: var(--video-h);
+  border-radius: var(--video-r);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.player[data-twa-tall] {
+  left: var(--tall-x);
+  width: var(--tall-w);
+  height: var(--tall-h);
+  border-radius: var(--tall-r);
+}
+/* Appears softly over the still, goes at once. */
+.player[data-twa-shown] {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.18s;
+}
+.player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* --- the set button ------------------------------------------------------- */
+
+.dock {
+  position: relative;
+  flex: none;
+  width: 100%;
+  max-width: calc(var(--column) + 24px);
+  margin: 0 auto;
+  padding: 10px 12px calc(14px + var(--safe-b));
+}
+.dockRow {
+  display: flex;
+}
+.arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 64px;
+  border-radius: 18px;
+  background: var(--pill);
+  overflow: hidden;
+  transition: width 0.26s var(--e), opacity 0.2s, margin 0.26s var(--e);
+}
+.arrow:disabled {
+  opacity: 0.35;
+}
+.sets {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  margin: 0 8px;
+  transition: margin 0.26s var(--e);
+}
+.dock[data-twa-card] .arrow[data-twa-next] {
+  width: 0;
+  opacity: 0;
+}
+.dock[data-twa-card] .sets {
+  margin-right: 0;
+}
+.undo,
+.done {
+  flex: none;
+  width: 0;
+  height: 64px;
+  border-radius: 18px;
+  background: var(--pill);
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: width 0.25s var(--e), opacity 0.2s, margin 0.25s var(--e), background 0.25s, color 0.25s, visibility 0.25s;
+}
+.undo {
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+}
+.undo[data-twa-shown] {
+  width: 46px;
+  margin-right: 6px;
+  opacity: 1;
+  visibility: visible;
+}
+.undo svg {
+  width: 20px;
+  height: 20px;
+}
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.done svg {
+  width: 18px;
+  height: 18px;
+}
+.done[data-twa-shown] {
+  width: 62px;
+  margin-left: 6px;
+  opacity: 1;
+  visibility: visible;
+}
+.done[data-twa-enough] {
+  background: var(--play-badge);
+  color: var(--play-badge-fg);
+}
+
+.go {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
+  font-size: 18px;
+  font-weight: 700;
+  transition: transform 0.12s;
+}
+.go:active {
+  transform: scale(0.97);
+}
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--brand-solid-fill);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.34s var(--e);
+}
+.fill[data-twa-live] {
+  transition: transform 0.22s linear;
+}
+.marks b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: linear-gradient(
+    var(--brand-solid-fg) 0 9px,
+    transparent 9px calc(100% - 9px),
+    var(--brand-solid-fg) calc(100% - 9px)
+  );
+}
+.marks[data-twa-timed] b {
+  background: linear-gradient(transparent calc(100% - 6px), var(--brand-solid-fg) 0);
+}
+.label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 12px;
+  white-space: nowrap;
+  transition: opacity 0.16s, transform 0.16s;
+}
+.label[data-twa-timed] {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 11px;
+  align-content: center;
+  padding: 0 8px;
+  text-align: left;
+}
+.label[data-twa-timed] .icon {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.label[data-twa-timed] .pre {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.roll {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: clip;
+  overflow-clip-margin: 2px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.roll span {
+  display: block;
+}
+.roll.big {
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.label[data-twa-timed] .roll {
+  line-height: 1.2;
+}
+.label[data-twa-timed] .roll.big {
+  font-size: 23px;
+  line-height: 1.05;
+}
+.roll .rollOld {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  animation: roll-out 0.24s var(--e);
+}
+.rollNow {
+  animation: roll-in 0.24s var(--e);
+}
+.roll[data-twa-down] .rollOld {
+  animation-name: roll-out-down;
+}
+.roll[data-twa-down] .rollNow {
+  animation-name: roll-in-down;
+}
+@keyframes roll-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes roll-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-100%);
+  }
+}
+@keyframes roll-in-down {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes roll-out-down {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+}
+
+.dock[data-twa-card] .label {
+  opacity: 0;
+  transform: translateX(-24px);
+}
+.card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 12px 0 10px;
+  text-align: left;
+  animation: fade 0.2s;
+}
+.card > * {
+  animation: card-in 0.3s var(--e);
+}
+@keyframes card-in {
+  from {
+    transform: translateX(34px);
+  }
+}
+.cardPicture {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.cardText {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  line-height: 1.14;
+}
+.cardText small {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.cardText span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.skip {
+  display: block;
+  width: 100%;
+  height: 0;
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  transition: height 0.22s var(--e), margin 0.22s var(--e), opacity 0.2s, visibility 0.22s;
+}
+.skip[data-twa-shown] {
+  height: 44px;
+  margin: 4px 0 -10px;
+  opacity: 1;
+  visibility: visible;
+}
+
+/* --- toast, end of the workout ------------------------------------------- */
+
+.toastSpace {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(96px + var(--safe-b));
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 16px;
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
+  font-size: 15px;
+  font-weight: 500;
+  pointer-events: auto;
+  animation: toast 0.24s var(--e);
+}
+.toast button {
+  margin-right: -12px;
+  min-height: 48px;
+  padding: 0 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.finished {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow-y: auto;
+  padding: 28px 24px calc(28px + var(--safe-b));
+  background: linear-gradient(color-mix(in srgb, var(--background) 62%, transparent), var(--background) 62%);
+  animation: fade 0.3s;
+}
+.finishedBox {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  animation: toast 0.4s var(--e);
+}
+.finishedBox h2 {
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.finishedTime {
+  margin: 18px 0 10px;
+  color: var(--brand);
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 76px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- small phones --------------------------------------------------------- */
+
+@media (max-width: 374px) {
+  .dock {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .sets {
+    margin: 0 6px;
+  }
+  .arrow {
+    width: 44px;
+  }
+}
+
+/* A tablet held upright: a vertical video stands in line with the text. */
+@media (min-width: 640px) and (max-width: 899px) and (min-height: 501px) {
+  .deck {
+    --tall-x: calc((100vw - var(--column)) / 2 + var(--side));
+    --tall-r: 16px;
+  }
+}
+
+/* --- wide: the video at the left, the text and the button at the right ----- */
+
+@media (min-width: 900px), (min-width: 640px) and (max-height: 500px) {
+  .deck {
+    --gap: clamp(20px, 3vw, 44px);
+    --room: calc(100dvh - var(--head) - var(--gap));
+    --video-w: min(56vw, 1000px, var(--room) * 16 / 9);
+    --video-x: var(--gap);
+    --video-r: 20px;
+    --tall-h: min(var(--room), 680px, var(--video-w) * 16 / 9);
+    --tall-x: calc(var(--gap) + (var(--video-w) - var(--tall-w)) / 2);
+    --tall-r: 20px;
+    --right: calc(var(--video-w) + var(--gap) * 2);
+    --column: 560px;
+  }
+  .bar {
+    padding: 0 calc(var(--gap) - 10px) 0 calc(var(--gap) - 12px);
+  }
+  .title {
+    font-size: 18px;
+  }
+  .rail {
+    padding-left: 16px;
+  }
+  .page {
+    display: grid;
+    grid-template-columns: var(--right) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .stage {
+    display: contents;
+  }
+  .picture {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .page:not([data-twa-tall]) .picture {
+    margin: 0 0 0 var(--gap);
+  }
+  .beside {
+    grid-column: 2;
+    grid-row: 1;
+    max-width: var(--column);
+    padding: 0 var(--gap) 6px 0;
+  }
+  .beside .name,
+  .name {
+    font-size: 32px;
+  }
+  .beside .dose {
+    flex-direction: row;
+  }
+  .beside .dose p {
+    display: block;
+    padding: 0 18px;
+    border-left: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+  }
+  .beside .dose p:first-child {
+    padding-left: 0;
+    border: 0;
+  }
+  .beside .dose span {
+    margin-top: 5px;
+  }
+  .text {
+    grid-column: 2;
+    grid-row: 2;
+    margin-bottom: calc(88px + var(--safe-b));
+  }
+  .page:not([data-twa-tall]) .text {
+    grid-row: 1 / 3;
+  }
+  .column {
+    margin: 0;
+    padding: 4px var(--gap) 22px 0;
+  }
+  .pill,
+  .page[data-twa-tall] .pill {
+    top: 0;
+    right: max(var(--gap), 100vw - var(--right) - var(--column));
+  }
+  .dock {
+    position: absolute;
+    left: calc(var(--right) - 12px);
+    bottom: 0;
+    width: auto;
+    right: max(calc(var(--gap) - 12px), 100vw - var(--right) - var(--column));
+    max-width: none;
+    margin: 0;
+  }
+  .toastSpace {
+    left: var(--right);
+    justify-content: flex-start;
+  }
+}
+
+/* A phone on its side: smaller tiles, so the video keeps its room. */
+@media (min-width: 640px) and (max-height: 500px) {
+  .deck {
+    --bar: 48px;
+    --rail: 0px;
+    --gap: 16px;
+  }
+  .railRow {
+    display: none;
+  }
+  .name,
+  .beside .name {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck,
+  .deck * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,182 @@
+/* The client's pages: tabs under the thumb on a phone, on top from 768 px.
+   The program page is one screen high and only its chat scrolls. */
+
+.app {
+  --tabs: calc(58px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.tabs {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  order: 1;
+  height: var(--tabs);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.tabRow {
+  display: flex;
+  height: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.tab {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 6px;
+  color: var(--text-muted);
+  font-size: 15.5px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+.tab[aria-current="page"] {
+  color: var(--brand);
+}
+.tab:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: -5px;
+  border-radius: 12px;
+}
+
+/* Every page but the program: an ordinary page over the tabs. */
+.page {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1024px;
+  margin-inline: auto;
+  padding: 22px 16px 32px;
+}
+
+.home {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--tabs));
+  min-height: 0;
+  background: var(--background);
+}
+.bar {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+/* Reversed: it opens at the newest line without a script, like every chat. */
+.scroller {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column-reverse;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.thread {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 10px 12px 12px;
+}
+
+.bubble {
+  position: relative;
+  width: fit-content;
+  max-width: min(88%, 520px);
+  margin-left: 7px;
+  padding: 8px 12px 7px;
+  border-radius: 4px 16px 16px;
+  background: var(--bubble);
+  color: var(--text);
+  font-size: 15.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.bubble::before {
+  position: absolute;
+  top: 0;
+  left: -7px;
+  width: 8px;
+  height: 11px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  content: "";
+}
+/* The client's own line stands on the right. */
+.own {
+  align-self: flex-end;
+  margin: 0 7px 0 0;
+  border-radius: 16px 4px 16px 16px;
+  background: var(--bubble-own);
+}
+.own::before {
+  right: -7px;
+  left: auto;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.folded {
+  max-height: 4.2em;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(#000 60%, transparent);
+  mask: linear-gradient(#000 60%, transparent);
+}
+
+@media (min-width: 768px) {
+  .app {
+    --tabs: 58px;
+  }
+  .tabs {
+    top: 0;
+    bottom: auto;
+    order: 0;
+    padding-bottom: 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab[aria-current="page"] {
+    box-shadow: inset 0 -3px 0 var(--brand);
+  }
+  .page {
+    padding: 32px 24px 40px;
+  }
+}
+
+/* The staff preview stands inside the staff pages: as high as its content. */
+.preview {
+  min-height: 0;
+}
+.preview .tabs {
+  position: static;
+  order: 0;
+  height: 58px;
+  padding-bottom: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+.preview .home {
+  height: auto;
+}

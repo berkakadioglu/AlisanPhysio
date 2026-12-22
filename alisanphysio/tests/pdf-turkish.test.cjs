@@ -345,6 +345,7 @@ test("saved programme download (tr): an ASCII header, the name in filename*, and
       const q = {
         select() { return q; },
         eq() { return q; },
+        is() { return q; },
         order() { return q; },
         async maybeSingle() {
           if (table === "programs")

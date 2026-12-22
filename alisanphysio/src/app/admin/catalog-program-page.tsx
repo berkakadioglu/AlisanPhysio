@@ -22,7 +22,7 @@ export default async function CatalogProgramPage({ id, initialDayIndex = 0 }: { 
     id ? loadShareState(supabase, id) : Promise.resolve(SHARE_UNAVAILABLE),
   ]);
   // "Assign to client" lives in the editor's ⋯ menu.
-  return <div className="min-h-screen"><AdminHeader container="max-w-6xl" /><main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+  return <div className="min-h-screen"><AdminHeader /><main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
     <ProgramEditor mode="catalog" clientId={null} programId={id} initialDayIndex={initialDayIndex} contentLang={lang} library={library} categories={categories} savedDays={savedDays} savedDaysFailed={savedDaysFailed} share={share}
       initial={{ title: program?.title ?? "", monthStartDate: "", notes: program?.notes ?? "", days: asEditorDays(days) }} />
   </main></div>;

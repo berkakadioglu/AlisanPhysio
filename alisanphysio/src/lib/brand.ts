@@ -1,6 +1,8 @@
 export const BRAND = {
   name: "Train with Alisan",
   shortName: "TWA",
+  /** The name under the icon on a phone's home screen. */
+  homeScreenName: "Alisan",
   trainerName: "Alişan Alpdoğan",
   tagline: {
     en: "Personal training and physiotherapy, built around you.",
@@ -15,19 +17,27 @@ export const BRAND = {
  */
 export const SITE_URL = "https://www.trainwithalisan.com";
 
-/**
- * Alişan's WhatsApp number for the client's "Tell Alişan" (after a workout)
- * and "Message Alişan" (Does it hurt?) buttons: digits only, international,
- * no "+" or spaces (e.g. "905xxxxxxxxx"). EMPTY until Alişan confirms the
- * number: while empty (or not 8-15 digits) those buttons are not rendered.
- */
-export const COACH_WHATSAPP: string = "";
+/** In front of the addresses clients get (short: it redirects to www). */
+export const CLIENT_LINK_ORIGIN = "https://trainwithalisan.com";
 
-/** https://wa.me/<digits>?text=<encoded>, or null when no valid number is set. */
+/** A browser tab title: "<Page> | Train with Alisan". */
+export function pageTitle(page: string): string {
+  return `${page} | ${BRAND.name}`;
+}
+
+/**
+ * Alişan's WhatsApp number (confirmed 22 Dec 2026) for the button in the
+ * client's home header and the one in "Forgot your password?": digits only,
+ * international, no "+" or spaces. If it is empty or not 8-15 digits, those
+ * buttons are not rendered.
+ */
+export const COACH_WHATSAPP: string = "905365734369";
+
+/** https://wa.me/<digits>?text=<encoded> (no text: just the chat), or null when no valid number is set. */
 export function coachWhatsAppUrl(text: string, number: string = COACH_WHATSAPP): string | null {
   const digits = number.trim();
   if (!/^\d{8,15}$/.test(digits)) return null;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
 
 /**

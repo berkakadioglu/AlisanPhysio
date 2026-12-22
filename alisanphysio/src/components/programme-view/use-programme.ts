@@ -1,0 +1,68 @@
+"use client";
+
+/**
+ * What every program page shares (the client's home, a month's page, the
+ * staff preview and the private link page): the open day in the address, the
+ * workouts on this phone and what they say about each day.
+ */
+import { useEffect, useMemo } from "react";
+import { pageTitle } from "@/lib/brand";
+import type { ViewDay } from "@/lib/programme-view";
+import { localDay } from "@/lib/week";
+import { dayOfWorkout } from "@/lib/client-training";
+import { isStarted, type WorkoutLogEntry } from "@/lib/workout";
+import { useNow } from "@/components/deck/use-now";
+import { useDayWorkouts } from "@/components/workout/use-day-workouts";
+import type { DayState } from "./day-cards";
+import { useOpenDay } from "./use-open-day";
+
+export function useProgramme({
+  title,
+  days,
+  workoutScope,
+  known,
+  onRecord,
+}: {
+  /** The page's own title: back on the days, the tab says it again. */
+  title: string;
+  days: ViewDay[];
+  /**
+   * Where the workouts are kept on this device: the program id on the client's
+   * pages, a hash of the link token on the link page; null = the staff
+   * preview, kept in memory only.
+   */
+  workoutScope: string | null;
+  /** The signed-in client's page: what the server has of this program, and where a new record goes. */
+  known?: readonly WorkoutLogEntry[];
+  onRecord?: (entry: WorkoutLogEntry) => void;
+}) {
+  const { open, openDay, closeDay } = useOpenDay(days.length);
+  const workouts = useDayWorkouts({ days, scope: workoutScope, known, onRecord });
+  const now = useNow(true, 60_000);
+  const today = localDay(now);
+
+  /** Null until the phone was read. */
+  const states = useMemo<DayState[] | null>(() => {
+    if (!workouts.ready || !now) return null;
+    const titles = days.map((day) => day.title);
+    return days.map((_, i) => {
+      // By title first: Alişan may have put another day in front.
+      const last = workouts.log.find((entry) => dayOfWorkout(entry, titles) === i) ?? null;
+      return {
+        running: isStarted(workouts.sessionFor(i)),
+        last: last && { day: localDay(last.finishedAt), seconds: last.seconds },
+      };
+    });
+  }, [workouts, days, now]);
+
+  // The running day, else the first one: its first video is made ready.
+  const likely = Math.max(0, days.findIndex((_, i) => isStarted(workouts.sessionFor(i))));
+  const warmId = days[likely]?.exercises[workouts.sessionFor(likely)?.at ?? 0]?.videoId ?? null;
+
+  const openTitle = open === null ? null : days[open]?.title;
+  useEffect(() => {
+    document.title = openTitle ? pageTitle(openTitle) : title;
+  }, [openTitle, title]);
+
+  return { open, openDay, closeDay, workouts, states, today, warmId };
+}

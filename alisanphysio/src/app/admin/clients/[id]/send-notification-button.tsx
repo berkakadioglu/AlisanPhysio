@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/app/i18n-provider";
+import { DESK_QUIET } from "@/app/admin/desk-styles";
 import { useToast } from "@/app/toast";
 import { sendNotification } from "@/app/admin/actions";
 
@@ -23,7 +24,7 @@ export default function SendNotificationButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
+        className={DESK_QUIET}
       >
         {t("manage.sendNotification")}
       </button>

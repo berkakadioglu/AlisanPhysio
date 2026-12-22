@@ -35,7 +35,7 @@ test("neither the scope nor the storage keys (session and log) contain the token
     assert.equal(scope.includes(token), false);
     assert.equal(token.includes(scope), false);
     const key = workoutStorageKey(scope, 2);
-    assert.equal(key, `twa-workout:v2:${scope}:2`);
+    assert.equal(key, `twa-workout:v3:${scope}:2`);
     assert.equal(key.includes(token), false);
     const logKey = workoutLogKey(scope);
     assert.equal(logKey, `twa-workout-log:v1:${scope}`);

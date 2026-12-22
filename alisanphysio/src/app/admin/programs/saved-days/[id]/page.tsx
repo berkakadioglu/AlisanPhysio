@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageTitle } from "@/lib/brand";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { loadLibrary } from "@/lib/categories";
@@ -10,7 +11,7 @@ import ProgramEditor from "@/app/admin/program-editor";
 import { asEditorDays } from "@/app/admin/editor/day-ops";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: t(await getLang(), "ed.meta.editSavedDay") };
+  return { title: pageTitle(t(await getLang(), "ed.meta.editSavedDay")) };
 }
 
 /** Edit a live saved day in the shared editor (mode "template"). */
@@ -29,7 +30,7 @@ export default async function SavedDayPage({ params }: { params: Promise<{ id: s
   ]);
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-4xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-4xl px-5 py-8 sm:px-8 sm:py-12">
         <ProgramEditor
           mode="template"

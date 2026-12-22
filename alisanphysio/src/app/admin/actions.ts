@@ -3,11 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
+import { checkUsernameFor, loadUsername, type UsernameCheck } from "@/lib/client-username";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isLang, t, type Lang } from "@/lib/i18n";
 import { membershipUpdateFields } from "@/lib/membership";
 import { isMonthStart } from "@/lib/month";
 import { getLang } from "@/lib/i18n-server";
+import { readyPassword } from "@/lib/ready-password";
+import { emailKey } from "@/lib/sign-in-server";
 import type { Role } from "@/lib/types";
 
 const ROLES: Role[] = ["admin", "manager", "client"];
@@ -56,19 +59,27 @@ export async function createClientAccount(input: {
   email: string;
   password: string;
   language?: string;
-}): Promise<ActionResult> {
+  /** Left out before migration 0024: the client signs in with the email. */
+  username?: string;
+}): Promise<ActionResult<{ clientId: string; username: string | null }>> {
   const { supabase } = await requireStaff();
   const lang = await getLang();
 
   const fullName = input.fullName.trim();
   const email = input.email.trim().toLowerCase();
-  const { password } = input;
+  const password = input.password.trim();
   const language: Lang = isLang(input.language) ? input.language : "en";
 
   if (!fullName) return { ok: false, error: t(lang, "err.enterName") };
   if (!email) return { ok: false, error: t(lang, "err.enterEmail") };
   if (password.length < 8)
     return { ok: false, error: t(lang, "err.passwordShort") };
+  if (input.username !== undefined) {
+    // Before the account exists: afterwards a taken name would leave a half-made one.
+    const { state } = await checkUsernameFor(supabase, input.username);
+    if (state === "invalid") return { ok: false, error: t(lang, "err.usernameInvalid") };
+    if (state === "taken") return { ok: false, error: t(lang, "err.usernameTaken") };
+  }
 
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({
@@ -86,17 +97,27 @@ export async function createClientAccount(input: {
     return { ok: false, error: error.message };
   }
 
-  // Store the client's UI language (best-effort; skipped if the column doesn't
-  // exist yet, so client creation still works before migration 0004 is run).
-  if (data.user) {
-    await supabase
-      .from("profiles")
-      .update({ language })
-      .eq("id", data.user.id);
-  }
+  const clientId = data.user.id;
+  await supabase.from("profiles").update({ language }).eq("id", clientId);
+  // The database already made one from the name. Should the chosen one have been
+  // taken in this very second, that one stays, and the messages show it.
+  if (input.username !== undefined) await supabase.from("profiles").update({ username: input.username }).eq("id", clientId);
+  const username = await loadUsername(supabase, clientId);
 
   revalidatePath("/admin");
-  return { ok: true };
+  return { ok: true, clientId, username };
+}
+
+/** For the username field while typing: free, taken (with the next free one) or not possible. */
+export async function checkUsername(input: { username: string; clientId?: string }): Promise<UsernameCheck> {
+  const { supabase } = await requireStaff();
+  return checkUsernameFor(supabase, String(input?.username ?? ""), input?.clientId);
+}
+
+/** "kettlebell-maple-427", made on the server. */
+export async function newReadyPassword(): Promise<string> {
+  await requireStaff();
+  return readyPassword();
 }
 
 /** One RPC transaction replaces the programme, including optional library inserts. */
@@ -166,18 +187,22 @@ export async function resetClientPassword(input: {
   clientId: string;
   password: string;
 }): Promise<ActionResult> {
-  await requireStaff();
+  const { supabase } = await requireStaff();
   const lang = await getLang();
 
-  if (input.password.length < 8) {
+  const password = input.password.trim();
+  if (password.length < 8) {
     return { ok: false, error: t(lang, "err.passwordShort") };
   }
 
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.updateUserById(input.clientId, {
-    password: input.password,
-  });
+  const { data: updated, error } = await admin.auth.admin.updateUserById(input.clientId, { password });
   if (error) return { ok: false, error: error.message };
+  // Whoever ran out of tries, by name or by email, starts fresh with the new password.
+  const username = await loadUsername(supabase, input.clientId);
+  const email = updated.user?.email;
+  const keys = [username, email && emailKey(email)].filter((key) => typeof key === "string");
+  if (keys.length) await admin.from("sign_in_tries").delete().in("username", keys);
 
   return { ok: true };
 }
@@ -201,6 +226,8 @@ export async function updateClient(input: {
   height?: string;
   membership?: string | null;
   membershipEndDate?: string | null;
+  /** Only when it changes: links that were sent before stop working. */
+  username?: string;
 }): Promise<ActionResult> {
   const { supabase } = await requireStaff();
   const lang = await getLang();
@@ -229,6 +256,12 @@ export async function updateClient(input: {
     return { ok: false, error: t(lang, "err.endDate") };
   }
 
+  if (input.username !== undefined) {
+    const { state } = await checkUsernameFor(supabase, input.username, input.clientId);
+    if (state === "invalid") return { ok: false, error: t(lang, "err.usernameInvalid") };
+    if (state === "taken") return { ok: false, error: t(lang, "err.usernameTaken") };
+  }
+
   // Email lives in the auth schema → service-role, server-only.
   const admin = createAdminClient();
   const { error: emailErr } = await admin.auth.admin.updateUserById(
@@ -251,9 +284,10 @@ export async function updateClient(input: {
       language,
       height_cm: height,
       ...membershipFields,
+      ...(input.username !== undefined && { username: input.username }),
     })
     .eq("id", input.clientId);
-  if (profileErr) return { ok: false, error: profileErr.message };
+  if (profileErr) return { ok: false, error: profileErr.code === "23505" ? t(lang, "err.usernameTaken") : profileErr.message };
 
   revalidatePath("/admin");
   revalidatePath(`/admin/clients/${input.clientId}`);

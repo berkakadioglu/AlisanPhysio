@@ -4,7 +4,7 @@
  * the server (src/lib/share-token.ts).
  */
 import { BRAND, SITE_URL } from "@/lib/brand";
-import { formatMonth, t, type Lang } from "@/lib/i18n";
+import { formatMonth, monthName, t, type Lang } from "@/lib/i18n";
 import { isMonthStart } from "@/lib/month";
 
 /** 32 random bytes in base64url are 43 characters; the database CHECK allows up to 128. */
@@ -34,13 +34,6 @@ export function shareUrl(token: string, origin: string = SITE_URL): string {
 /** The link as printed (no scheme, no "www."): "trainwithalisan.com/p/…". */
 export function displayLink(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/, "");
-}
-
-/** "November" / "Kasım": the month name alone, for the message. */
-function monthName(monthStart: string, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-CA", { month: "long", timeZone: "UTC" }).format(
-    new Date(`${monthStart}T12:00:00Z`),
-  );
 }
 
 export interface ShareMessageInput {
@@ -74,19 +67,20 @@ export function whatsappUrl(text: string): string {
 }
 
 /**
- * `?day=2` → index 1. Days are addressed by their NUMBER (1-based), never by
- * id (day ids change on every Save). Anything else opens the first day.
+ * `?day=2` → index 1, that day's workout. Days are addressed by their NUMBER
+ * (1-based), never by id (day ids change on every Save). Anything else is
+ * null: the page shows the days.
  */
-export function dayIndexFromParam(param: string | string[] | undefined | null, count: number): number {
+export function openDayFromParam(param: string | string[] | undefined | null, count: number): number | null {
   const value = Array.isArray(param) ? param[0] : param;
-  if (!value || !/^[1-9]\d{0,2}$/.test(value)) return 0;
+  if (!value || !/^[1-9]\d{0,2}$/.test(value)) return null;
   const index = Number(value) - 1;
-  return index < count ? index : 0;
+  return index < count ? index : null;
 }
 
-/** The `day` query value for a day index (the first day keeps a clean URL). */
-export function dayParamFor(index: number): string | null {
-  return index > 0 ? String(index + 1) : null;
+/** The `day` query value for a day index. */
+export function dayParamFor(index: number): string {
+  return String(index + 1);
 }
 
 /** "<Month> program | Train with Alisan" (a catalogue programme: "<title> | Train with Alisan"). */

@@ -269,7 +269,8 @@ export type NotificationType =
   | "manual"
   | "availability"
   | "appointment_reminder"
-  | "appointment_cancelled";
+  | "appointment_cancelled"
+  | "pain_report";
 
 /** An in-app notification. A user only ever sees their own. */
 export interface Notification {
@@ -278,128 +279,14 @@ export interface Notification {
   type: NotificationType;
   title: string;
   body: string | null;
+  /** The facts behind the text (migration 0025): the reader's language writes the sentence. */
+  params?: Record<string, unknown> | null;
   /** Optional in-app route to open when clicked. */
   link: string | null;
   read: boolean;
   created_at: string;
 }
 
-// ---------------------------------------------------------------------------
-// Availability requests ("meeting requests") — staff ask a client when they're
-// free for a given week; the client answers with day + free-form time ranges.
-// ---------------------------------------------------------------------------
-
-/** A staff-sent request asking one client about one week's availability. */
-export interface AvailabilityRequest {
-  id: string;
-  client_id: string;
-  /** ISO date (YYYY-MM-DD) — the Monday of the asked-about week. */
-  week_start: string;
-  created_by: string | null;
-  created_at: string;
-}
-
-/** One day the client marked available, with a free-form time range + note. */
-export interface AvailabilitySlot {
-  id: string;
-  request_id: string;
-  /** ISO date (YYYY-MM-DD) — a specific day within the request's week. */
-  day_date: string;
-  time_from: string | null;
-  time_to: string | null;
-  note: string | null;
-  created_at: string;
-}
-
-/** A request with its submitted slots attached. */
-export interface AvailabilityRequestWithSlots extends AvailabilityRequest {
-  slots: AvailabilitySlot[];
-}
-
-// ---------------------------------------------------------------------------
-// Scheduling. These names deliberately distinguish the new bookable slots
-// from the legacy AvailabilitySlot response rows above while the migration
-// preserves old availability-request history.
-// ---------------------------------------------------------------------------
-
-export type SchedulingMode = "coach_slots" | "client_proposal";
-export type BookableSlotStatus = "open" | "booked" | "closed";
-export type AppointmentStatus =
-  | "pending"
-  | "confirmed"
-  | "cancelled"
-  | "completed";
-export type AppointmentCancelledBy = "client" | "coach";
-export type ClientProposalStatus = "pending" | "accepted" | "declined";
-export type AppointmentReminderKind = "24h" | "12h";
-
-/** Single-row scheduling preferences owned by the coach/staff UI. */
-export interface CoachSettings {
-  scheduling_mode: SchedulingMode;
-  default_duration_min: number;
-  /** Coach's IANA timezone. */
-  timezone: string;
-}
-
-/** A concrete UTC slot published by the coach for Mode A booking. */
-export interface BookableAvailabilitySlot {
-  id: string;
-  created_at: string;
-  starts_at: string;
-  duration_min: number;
-  status: BookableSlotStatus;
-  note: string | null;
-}
-
-/** A real appointment. All timestamps are UTC ISO strings from timestamptz. */
-export interface Appointment {
-  id: string;
-  created_at: string;
-  client_id: string;
-  coach_id: string | null;
-  slot_id: string | null;
-  starts_at: string;
-  duration_min: number;
-  status: AppointmentStatus;
-  meeting_url: string | null;
-  agenda: string | null;
-  coach_note: string | null;
-  cancelled_by: AppointmentCancelledBy | null;
-  cancelled_reason: string | null;
-  cancelled_at: string | null;
-}
-
-/** Client-facing row shape; the private coach note is never selected. */
-export type ClientAppointment = Omit<Appointment, "coach_note">;
-
-export type SchedulingClientSummary = Pick<
-  Profile,
-  "id" | "full_name" | "timezone"
->;
-
-/** Staff appointment query with client timezone/name embedded. */
-export interface AppointmentWithClient extends Appointment {
-  client: SchedulingClientSummary | null;
-}
-
-/** A client-authored candidate time in Mode B. */
-export interface ClientProposal {
-  id: string;
-  created_at: string;
-  client_id: string;
-  proposal_group_id: string;
-  proposed_start: string;
-  note: string | null;
-  status: ClientProposalStatus;
-  decision_note: string | null;
-  decided_at: string | null;
-  accepted_appointment_id: string | null;
-}
-
-/** Staff proposal query with client timezone/name embedded. */
-export interface ClientProposalWithClient extends ClientProposal {
-  client: SchedulingClientSummary | null;
-}
 
 /** Snapshot of a program / exercise stored in a review (survives later edits). */
 export interface ReviewProgramRef {

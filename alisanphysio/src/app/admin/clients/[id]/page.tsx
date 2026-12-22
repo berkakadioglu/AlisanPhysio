@@ -1,44 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireStaff } from "@/lib/admin-auth";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { BRAND_NAME } from "@/lib/constants";
-import type { Profile, ClientProgram, ProgramReview } from "@/lib/types";
-import { bucketForMonthStart, type Bucket } from "@/lib/month";
-import { isLang, t, type Lang } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
 import AdminHeader from "@/app/admin/admin-header";
-import ProgramExportButton from "@/components/program-export-button";
-import ShareButton from "@/app/admin/share-dialog";
+import { DESK_HEADING, DESK_MAIN, DESK_QUIET, DESK_SMALL } from "@/app/admin/desk-styles";
+import { CopySignInButton } from "@/app/admin/sign-in-messages";
+import LinkPulse from "@/components/client-home/link-pulse";
+import { requireStaff } from "@/lib/admin-auth";
+import { pageTitle } from "@/lib/brand";
+import { loadClientPrograms, loadLeftOut, programInUse } from "@/lib/client-page-data";
+import { loadUsername } from "@/lib/client-username";
+import { formatMonth, isLang, t, type Lang } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
+import { localToday, programTimeZone } from "@/lib/month";
+import { whenText } from "@/lib/pain-desk";
+import { loadStills } from "@/lib/pain-desk-data";
+import { initialsOf } from "@/lib/program-home";
+import { isUuid } from "@/lib/records";
+import { loadPainReports, loadTraining } from "@/lib/records-data";
 import { SHARE_UNAVAILABLE, loadShareStates } from "@/lib/share-state";
-import ProgramCard from "@/app/dashboard/program-card";
-import ResetPasswordButton from "./reset-password-button";
-import NutritionToggle from "./nutrition-toggle";
+import { newProgramHref, writingMonth } from "@/lib/shelf";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { Complaint, Profile, ProgramReview } from "@/lib/types";
+import { monthName } from "@/lib/week";
+import ClientNotes from "./client-notes";
+import ClientOverview from "./client-overview";
 import ManageClientButton from "./manage-client-button";
-import SendNotificationButton from "./send-notification-button";
+import NutritionToggle from "./nutrition-toggle";
 import ProgramReviewsList from "./program-reviews-list";
+import ResetPasswordButton from "./reset-password-button";
+import SendNotificationButton from "./send-notification-button";
 
 export const metadata: Metadata = {
-  title: `Client · ${BRAND_NAME}`,
+  title: pageTitle("Client"),
 };
 
-type ProgramWithCount = ClientProgram & {
-  exercises: { count: number }[];
-  program_days: { title: string | null; order_index: number }[];
-};
-
-function dayTitlesOf(p: ProgramWithCount): string[] {
-  return [...(p.program_days ?? [])]
-    .sort((a, b) => a.order_index - b.order_index)
-    .map((d) => d.title ?? "");
-}
-
-const SECTIONS: { key: Bucket; labelKey: string; emptyKey: string }[] = [
-  { key: "current", labelKey: "dash.thisMonth", emptyKey: "admin.emptyCurrent" },
-  { key: "upcoming", labelKey: "bucket.upcoming", emptyKey: "admin.emptyUpcoming" },
-  { key: "past", labelKey: "bucket.past", emptyKey: "admin.emptyPast" },
-];
+/** The newest pain reports; the rest is one tap away. */
+const REPORTS_SHOWN = 3;
 
 export default async function AdminClientDetailPage({
   params,
@@ -47,216 +44,149 @@ export default async function AdminClientDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ manage?: string }>;
 }) {
-  const { id } = await params;
-  const { manage } = await searchParams;
-  const { supabase, profile: viewer } = await requireStaff();
-  const isAdmin = viewer.role === "admin";
-  const lang = await getLang();
+  const [{ id }, { manage }, { supabase, profile: viewer }, lang] = await Promise.all([params, searchParams, requireStaff(), getLang()]);
+  if (!isUuid(id)) notFound();
 
-  const { data: client } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, created_at, timezone, height_cm, nutrition_enabled")
-    .eq("id", id)
-    .maybeSingle<Profile>();
+  const [{ data: client }, authUser, username, programs, { data: reviews }, { data: notes }, training, pain] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, role, language, created_at, timezone, height_cm, nutrition_enabled")
+      .eq("id", id)
+      .maybeSingle<Profile & { language: string | null }>(),
+    createAdminClient().auth.admin.getUserById(id),
+    loadUsername(supabase, id),
+    loadClientPrograms(supabase, id, lang),
+    // The monthly reviews this client sent (staff read via RLS).
+    supabase
+      .from("program_reviews")
+      .select("id, client_id, program_id, days_attended, programs_done, hard_exercises, note, created_at, programs!inner(title, month_start_date, kind)")
+      .eq("client_id", id)
+      .eq("programs.kind", "client")
+      .order("created_at", { ascending: false })
+      .returns<ProgramReview[]>(),
+    supabase
+      .from("complaints")
+      .select("id, client_id, body, created_at")
+      .eq("client_id", id)
+      .order("created_at", { ascending: false })
+      .returns<Complaint[]>(),
+    loadTraining(supabase, id),
+    loadPainReports(supabase, id),
+  ]);
+  if (!client) notFound();
 
-  if (!client) {
-    notFound();
-  }
+  const email = authUser.data?.user?.email ?? "";
+  const clientLang: Lang = isLang(client.language) ? client.language : "en";
+  const isClient = client.role === "client";
+  const now = new Date();
+  const today = localToday(now, client.timezone);
+  const home = programInUse(programs, today);
+  const newest = pain.slice(0, REPORTS_SHOWN);
+  const [shares, leftOut, stills] = await Promise.all([
+    loadShareStates(supabase, programs.map((p) => p.id)),
+    isClient && home ? loadLeftOut(supabase, home.id, lang) : [],
+    loadStills(supabase, newest),
+  ]);
 
-  const admin = createAdminClient();
-  const { data: authUser } = await admin.auth.admin.getUserById(id);
-  const email = authUser?.user?.email ?? "";
-
-  // Client's stored UI language (best-effort; column may not exist pre-0004).
-  const { data: langRow } = await supabase
-    .from("profiles")
-    .select("language")
-    .eq("id", id)
-    .maybeSingle<{ language: string | null }>();
-  const clientLang: Lang = isLang(langRow?.language) ? langRow.language : "en";
-
-  const { data: programs } = await supabase
-    .from("programs")
-    .select(
-      "id, kind, client_id, title, month_start_date, notes, created_at, exercises(count), program_days(title, order_index)",
-    )
-    .eq("kind", "client")
-    .eq("client_id", id)
-    .order("month_start_date", { ascending: false })
-    .returns<ProgramWithCount[]>();
-
-  // This user's submitted monthly reviews (staff read via RLS).
-  const { data: reviews } = await supabase
-    .from("program_reviews")
-    .select("id, client_id, program_id, days_attended, programs_done, hard_exercises, note, created_at, programs!inner(title, month_start_date, kind)")
-    .eq("client_id", id)
-    .eq("programs.kind", "client")
-    .order("created_at", { ascending: false })
-    .returns<ProgramReview[]>();
-
-  const rows = programs ?? [];
-  const shares = await loadShareStates(supabase, rows.map((p) => p.id));
-  const buckets: Record<Bucket, ProgramWithCount[]> = {
-    past: [],
-    current: [],
-    upcoming: [],
-  };
-  for (const p of rows) buckets[bucketForMonthStart(p.month_start_date, new Date(), client.timezone)].push(p);
-  buckets.upcoming.reverse();
-
-  const displayName = client.full_name?.trim() || email || "Unnamed client";
+  const displayName = client.full_name?.trim() || email || "?";
+  const signInClient = { lang: clientLang, fullName: client.full_name, username, email };
+  // What Alişan writes for now, like the shelf he came from.
+  const writing = writingMonth(localToday(now, viewer.timezone));
+  const written = programs.find((p) => p.monthStart === writing);
+  const viewerZone = programTimeZone(viewer.timezone);
 
   return (
-    <div className="min-h-screen">
-      <AdminHeader container="max-w-3xl" />
-
-      <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-brand"
-        >
-          <span aria-hidden>←</span> {t(lang, "admin.allClients")}
-        </Link>
-
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-foreground break-words sm:text-3xl">
+    <div className="min-h-dvh">
+      <AdminHeader />
+      <main className="mx-auto max-w-7xl px-4 pb-14 pt-5 sm:px-7">
+        <div className="mb-7 flex flex-wrap items-center gap-x-4 gap-y-4">
+          <Link href="/admin" className={DESK_SMALL}>
+            <LinkPulse>{t(lang, "account.back")}</LinkPulse>
+          </Link>
+          <div className="flex min-w-0 flex-1 basis-60 items-center gap-4">
+            <span
+              aria-hidden
+              className="flex size-[54px] flex-none items-center justify-center rounded-full bg-[var(--bubble-own)] font-display text-xl font-extrabold text-brand"
+            >
+              {initialsOf(displayName, lang)}
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]">
                 {displayName}
               </h1>
-              {client.role !== "client" && (
-                <span className="rounded-full border border-brand/30 bg-brand-tint px-2.5 py-0.5 text-xs font-semibold text-brand">
-                  {t(lang, `role.${client.role}`)}
-                </span>
-              )}
-            </div>
-            {client.full_name?.trim() && email && (
-              <p className="mt-1.5 break-words text-sm text-muted-foreground">
-                {email}
+              <p className="mt-0.5 text-[15px] text-muted-foreground">
+                {isClient ? t(lang, "client.since", { month: formatMonth(client.created_at.slice(0, 10), lang) }) : t(lang, `role.${client.role}`)}
               </p>
-            )}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/admin/clients/${id}/view`}
-              className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
-            >
-              {t(lang, "admin.viewData")}
-            </Link>
-            <Link
-              href={`/admin/clients/${id}/nutrition`}
-              className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted-foreground shadow-sm transition hover:border-brand/40 hover:text-brand"
-            >
-              {t(lang, "nutri.managePlan")}
-            </Link>
-            <NutritionToggle clientId={id} enabled={client.nutrition_enabled} />
-            <ManageClientButton
-              clientId={id}
-              fullName={client.full_name ?? ""}
-              email={email}
-              language={clientLang}
-              height={client.height_cm}
-              role={client.role}
-              isAdmin={isAdmin}
-              isSelf={viewer.id === id}
-              defaultOpen={manage === "1"}
-            />
-            <ResetPasswordButton clientId={id} />
-            <SendNotificationButton userId={id} userName={displayName} />
-            <Link
-              href={`/admin/clients/${id}/programs/new`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-            >
-              <span aria-hidden className="text-base leading-none">
-                +
-              </span>{" "}
-              {t(lang, "admin.newProgram")}
+          <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:px-3 max-sm:[&>*]:text-[15px]">
+            {isClient && <CopySignInButton client={signInClient} />}
+            <Link href={written ? `/admin/clients/${id}/programs/${written.id}/edit` : newProgramHref(id, writing)} className={DESK_MAIN} data-twa-write>
+              <LinkPulse>{t(lang, written ? "client.openMonth" : "shelf.writeMonth", { month: monthName(lang, writing) })}</LinkPulse>
             </Link>
           </div>
         </div>
 
-        <div className="mt-10 space-y-10">
-          {SECTIONS.map(({ key, labelKey, emptyKey }) => (
-            <section key={key} aria-labelledby={`sec-${key}`}>
-              <div className="mb-4 flex items-center gap-2.5 px-1">
-                <h2
-                  id={`sec-${key}`}
-                  className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
-                >
-                  {t(lang, labelKey)}
-                </h2>
-                <span className="rounded-full bg-pill px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                  {buckets[key].length}
-                </span>
-              </div>
+        <ClientOverview
+          lang={lang}
+          client={{ id, name: client.full_name ?? null, firstName: displayName.split(/\s+/)[0], lang: clientLang }}
+          programs={programs.map((p) => ({ ...p, share: { ...(shares.get(p.id) ?? SHARE_UNAVAILABLE), username } }))}
+          home={home?.id ?? null}
+          today={today}
+          training={isClient ? training : null}
+          leftOut={leftOut}
+          reports={newest.map((r) => ({
+            id: r.id,
+            name: r.name,
+            picture: stills.get(r.id) ?? null,
+            level: r.level,
+            when: whenText(lang, r.at, now, viewerZone),
+          }))}
+        />
 
-              {buckets[key].length > 0 ? (
-                <div className="space-y-4">
-                  {buckets[key].map((program) => (
-                    <div key={program.id} className="space-y-1.5">
-                      <ProgramCard
-                        id={program.id}
-                        title={program.title}
-                        monthStartDate={program.month_start_date}
-                        notes={program.notes}
-                        exerciseCount={program.exercises[0]?.count ?? 0}
-                        dayTitles={dayTitlesOf(program)}
-                        accent={key === "current"}
-                        href={`/admin/clients/${id}/programs/${program.id}/edit`}
-                      />
-                      <div className="flex items-center justify-between gap-2 px-1">
-                        <div className="flex items-center gap-1">
-                          <ProgramExportButton
-                            mode="program"
-                            id={program.id}
-                            compact
-                            align="left"
-                          />
-                          <ShareButton
-                            compact
-                            target={{
-                              programId: program.id,
-                              kind: "client",
-                              title: program.title,
-                              monthStart: program.month_start_date,
-                              clientName: client.full_name ?? null,
-                              defaultLang: clientLang,
-                            }}
-                            initial={shares.get(program.id) ?? SHARE_UNAVAILABLE}
-                          />
-                        </div>
-                        <Link
-                          href={`/admin/clients/${id}/view/${program.id}`}
-                          className="text-xs font-medium text-muted-foreground transition hover:text-brand"
-                        >
-                          {t(lang, "admin.viewAsUser")} <span aria-hidden>↗</span>
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-2xl border border-dashed border-border bg-surface/50 px-5 py-8 text-center text-sm text-subtle-foreground">
-                  {t(lang, emptyKey)}
-                </p>
-              )}
-            </section>
-          ))}
-
-          {/* Monthly reviews the user submitted (read-only for staff). */}
-          <section aria-labelledby="sec-reviews">
-            <div className="mb-4 flex items-center gap-2.5 px-1">
-              <h2
-                id="sec-reviews"
-                className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
-              >
+        <div className="mt-10 grid gap-x-10 gap-y-8 lg:grid-cols-2">
+          {!!reviews?.length && (
+            <section aria-labelledby="sec-reviews" className="min-w-0">
+              <h2 id="sec-reviews" className={`mb-2.5 ${DESK_HEADING}`}>
                 {t(lang, "review.staffHeading")}
               </h2>
-              <span className="rounded-full bg-pill px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                {reviews?.length ?? 0}
-              </span>
+              <ProgramReviewsList reviews={reviews} lang={lang} />
+            </section>
+          )}
+          <ClientNotes notes={notes ?? []} timeZone={viewerZone} lang={lang} />
+          <section aria-labelledby="sec-account" className="min-w-0 lg:col-span-2" data-twa-account>
+            <h2 id="sec-account" className={`mb-1.5 ${DESK_HEADING}`}>
+              {t(lang, "client.account")}
+            </h2>
+            <p className="text-muted-foreground [overflow-wrap:anywhere]">{email}</p>
+            {username && (
+              <p className="font-medium text-brand [overflow-wrap:anywhere]" data-twa-username>
+                trainwithalisan.com/{username}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap items-start gap-2">
+              <Link href={`/admin/clients/${id}/view`} className={DESK_QUIET}>
+                <LinkPulse>{t(lang, "admin.viewData")}</LinkPulse>
+              </Link>
+              <Link href={`/admin/clients/${id}/nutrition`} className={DESK_QUIET}>
+                <LinkPulse>{t(lang, "nutri.managePlan")}</LinkPulse>
+              </Link>
+              <NutritionToggle clientId={id} enabled={client.nutrition_enabled} />
+              <SendNotificationButton userId={id} userName={displayName} />
+              <ResetPasswordButton clientId={id} client={signInClient} />
+              <ManageClientButton
+                clientId={id}
+                fullName={client.full_name ?? ""}
+                email={email}
+                username={username}
+                language={clientLang}
+                height={client.height_cm}
+                role={client.role}
+                isAdmin={viewer.role === "admin"}
+                isSelf={viewer.id === id}
+                defaultOpen={manage === "1"}
+              />
             </div>
-            <ProgramReviewsList reviews={reviews ?? []} lang={lang} />
           </section>
         </div>
       </main>

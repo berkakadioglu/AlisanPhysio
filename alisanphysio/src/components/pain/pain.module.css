@@ -1,0 +1,187 @@
+/* "Hurts?" on the workout deck. Colours only from the tokens in globals.css. */
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px 0 6px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--brand), 0 6px 16px var(--scrim);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+.pill[data-twa-on] {
+  background: var(--play-badge);
+  color: var(--play-badge-fg);
+}
+.pill[data-twa-on] > span {
+  background: var(--play-badge-fg);
+  color: var(--play-badge);
+}
+
+.note {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 0 0 16px;
+  /* Beside the pill's place, not under it. */
+  overflow: hidden;
+}
+.said {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 14px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--bubble);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.said b {
+  display: block;
+  font-weight: 700;
+}
+.answers {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 5px;
+}
+.answers button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 20px;
+}
+.bars i {
+  width: 6px;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+}
+.bars i:nth-child(2) {
+  height: 14px;
+}
+.bars i:nth-child(3) {
+  height: 20px;
+}
+.bars i[data-twa-on] {
+  background: var(--brand);
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+.levels button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 104px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--pill);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.levels button:focus-visible,
+.link:focus-visible,
+.row:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.levels button[aria-pressed="true"] {
+  background: var(--play-badge);
+  color: var(--play-badge-fg);
+}
+.levels button[aria-pressed="true"] .bars i {
+  background: color-mix(in srgb, var(--play-badge-fg) 22%, transparent);
+}
+.levels button[aria-pressed="true"] .bars i[data-twa-on] {
+  background: var(--play-badge-fg);
+}
+
+.fine {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+.doctor {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+}
+.advice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 4px 16px 16px;
+  background: var(--pill);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.link {
+  min-height: 44px;
+  color: var(--brand);
+  font-size: 15px;
+  font-weight: 600;
+}
+.words {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pill);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;
+}
+.words:focus {
+  outline: 2px solid var(--brand);
+}
+.words::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+  text-align: left;
+}

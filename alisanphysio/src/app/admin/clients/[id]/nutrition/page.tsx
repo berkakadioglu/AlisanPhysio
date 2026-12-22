@@ -4,14 +4,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BRAND_NAME } from "@/lib/constants";
+import { pageTitle } from "@/lib/brand";
 import type { Profile } from "@/lib/types";
 import { loadFoodLibrary, loadNutritionPlan } from "@/lib/nutrition";
 import AdminHeader from "@/app/admin/admin-header";
 import NutritionEditor from "@/app/admin/nutrition-editor";
 
 export const metadata: Metadata = {
-  title: `Nutrition plan · ${BRAND_NAME}`,
+  title: pageTitle("Nutrition plan"),
 };
 
 export default async function ClientNutritionPage({
@@ -47,7 +47,7 @@ export default async function ClientNutritionPage({
 
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-5xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
         {!client.nutrition_enabled && <p className="mb-5 rounded-xl bg-pill p-4 text-sm text-muted-foreground">{t(lang, "nutrition.hiddenNote")}</p>}
         <NutritionEditor

@@ -2,19 +2,20 @@ import { notFound, redirect } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { loadLibrary } from "@/lib/categories";
 import { loadSavedDaysForEditor } from "@/lib/templates";
-import { defaultNewMonth, nextMonthISO } from "@/lib/month";
+import { nextMonthISO } from "@/lib/month";
 import { daysCount, exercisesCount, isLang, monthTitle, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { loadEditorDays } from "@/lib/program-editor-loader";
 import type { EditorDay } from "@/lib/program-editor-model";
 import { daysFromPicks, parseDaysParam } from "@/lib/saved-day-picks";
+import { assignHref, monthParam, newProgramMonth } from "@/lib/shelf";
 import type { Program } from "@/lib/types";
 import AdminHeader from "@/app/admin/admin-header";
 import ProgramEditor from "@/app/admin/program-editor";
 import { asEditorDays } from "@/app/admin/editor/day-ops";
 import NewProgrammeChooser, { type ProgrammeChoice } from "./new-programme-chooser";
 
-type Query = { copyFrom?: string; days?: string | string[]; start?: string };
+type Query = { copyFrom?: string; days?: string | string[]; start?: string; month?: string };
 
 type ProgramRow = {
   id: string;
@@ -41,8 +42,9 @@ function programmeSummary(p: ProgramRow, lang: Lang): string {
  * ("Continue from <month>", build it from saved days, or a catalogue
  * programme). With ?copyFrom=<programme>, ?days=<saved day ids | blank,…> or
  * ?start=blank it is the editor, prefilled with copies; nothing is written
- * until Save. The month logic is unchanged: a copy is for the month after its
- * source, anything else for the first month without a programme.
+ * until Save. ?month=2027-01 (from the shelf) goes along on every path; without
+ * it, or when that month is written already, a copy is for the month after its
+ * source and anything else for the first month without a programme.
  */
 export default async function NewProgramPage({
   params,
@@ -61,6 +63,7 @@ export default async function NewProgramPage({
   const clientName = client.full_name?.trim() || t(lang, "catalog.unnamedClient");
   const copyFrom = typeof query.copyFrom === "string" ? query.copyFrom : undefined;
   const tokens = parseDaysParam(query.days);
+  const asked = monthParam(query.month);
   const editing = Boolean(copyFrom) || tokens.length > 0 || query.start === "blank";
 
   if (!editing) {
@@ -76,21 +79,24 @@ export default async function NewProgramPage({
     ]);
     if (programs.error) throw new Error("Could not load programmes");
     const rows = programs.data ?? [];
-    const month = defaultNewMonth(rows.map((p) => p.month_start_date), new Date(), client.timezone);
+    const used = rows.map((p) => p.month_start_date);
+    const free = asked && !used.includes(asked) ? asked : null;
+    const month = newProgramMonth({ asked, used, copyOf: null, timeZone: client.timezone });
     const choices: ProgrammeChoice[] = rows.map((p) => ({
       id: p.id,
       title: p.title,
       from: monthName(p.month_start_date, lang),
-      to: monthName(nextMonthISO(p.month_start_date), lang),
+      to: monthName(free ?? nextMonthISO(p.month_start_date), lang),
       summary: programmeSummary(p, lang),
     }));
     return (
       <div className="min-h-screen">
-        <AdminHeader container="max-w-6xl" />
+        <AdminHeader />
         <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
           <NewProgrammeChooser
             clientId={id}
             clientName={clientName}
+            month={free}
             monthLabel={monthTitle(month, lang)}
             programmes={choices}
             savedDays={savedDays}
@@ -109,7 +115,7 @@ export default async function NewProgramPage({
   ]);
   if (used.error) throw new Error("Could not load programme months");
   const usedMonths = (used.data ?? []).map((p) => p.month_start_date as string);
-  let month = defaultNewMonth(usedMonths, new Date(), client.timezone);
+  let month = newProgramMonth({ asked, used: usedMonths, copyOf: null, timeZone: client.timezone });
   let notes = "";
   let days: EditorDay[] = [];
   let missing = 0;
@@ -119,8 +125,8 @@ export default async function NewProgramPage({
     const { data: catalog } = own ? { data: null } : await supabase.from("programs").select("*").eq("kind", "catalog").eq("id", copyFrom).maybeSingle<Program>();
     const source = own ?? catalog;
     if (!source) notFound();
-    if (source.kind === "catalog") redirect(`/admin/programs/${source.id}/assign?client=${id}`);
-    if (source.kind === "client") month = nextMonthISO(source.month_start_date);
+    if (source.kind === "catalog") redirect(assignHref(source.id, id, asked));
+    if (source.kind === "client") month = newProgramMonth({ asked, used: usedMonths, copyOf: source.month_start_date });
     days = asEditorDays(await loadEditorDays(supabase, source.id, t(lang, "editor.ungrouped")));
     notes = source.notes ?? "";
   } else if (tokens.length > 0) {
@@ -128,7 +134,7 @@ export default async function NewProgramPage({
   }
   return (
     <div className="min-h-screen">
-      <AdminHeader container="max-w-6xl" />
+      <AdminHeader />
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
         {missing > 0 && (
           <p role="status" className="mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground">

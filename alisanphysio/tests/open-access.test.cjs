@@ -39,7 +39,7 @@ async function runProxy(pathname, { user = { id: "user-1" }, profileRow = null }
   };
   const fakeNextServer = {
     NextResponse: {
-      next: () => ({ kind: "next", cookies: { set() {} } }),
+      next: () => ({ kind: "next", cookies: { set() {}, getAll: () => [] } }),
       redirect: (url) => ({ kind: "redirect", pathname: url.pathname }),
     },
   };
@@ -201,11 +201,15 @@ test("membership is hidden from the UI", () => {
   for (const rel of [
     "app/admin/clients/[id]/manage-client-button.tsx",
     "app/admin/clients/[id]/page.tsx",
-    "app/admin/admin-clients-view.tsx",
+    "app/admin/clients/[id]/client-overview.tsx",
     "app/admin/page.tsx",
-    "app/dashboard/profile/profile-view.tsx",
-    "app/dashboard/profile/page.tsx",
-    "app/admin/clients/[id]/view/profile/page.tsx",
+    "app/admin/shelf/shelf-view.tsx",
+    "app/admin/new-client-modal.tsx",
+    "app/dashboard/progress/measurements.tsx",
+    "app/dashboard/layout.tsx",
+    "components/client-home/client-home.tsx",
+    "components/client-home/account-menu.tsx",
+    "lib/program-home-data.ts",
   ]) {
     assert.doesNotMatch(read(rel), /membership/i, `${rel} still mentions membership`);
   }
@@ -215,8 +219,9 @@ test("membership is hidden from the UI", () => {
   assert.doesNotMatch(i18n, /"(inactive|membership|notif\.expiry)\./);
 });
 
-test("notifications: membership_expiry notices are no longer generated", () => {
-  const src = read("lib/notifications.ts");
-  assert.doesNotMatch(src, /type:\s*"membership_expiry"/);
-  assert.doesNotMatch(src, /membership_end_date|todayISO/);
+test("notifications: opening a page creates none (no height, membership or appointment reminders)", () => {
+  assert.equal(fs.existsSync(path.join(SRC, "lib/notifications.ts")), false);
+  for (const rel of ["app/dashboard/layout.tsx", "app/admin/admin-header.tsx", "lib/program-home-data.ts"]) {
+    assert.doesNotMatch(read(rel), /\.(insert|upsert)\(|Reminders|generate\w*Notif/, rel);
+  }
 });
