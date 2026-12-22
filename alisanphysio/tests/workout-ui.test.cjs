@@ -141,8 +141,8 @@ const entry = (id, meta, at) => W.finishEntry(running(), ASKS, { id, ...meta }, 
 function everyCall(scope) {
   const session = running();
   return [
-    store.readStoredWorkout(scope, 2, FP, ASKS),
-    store.writeStoredWorkout(scope, 2, session, FP),
+    store.readStoredWorkouts(scope),
+    store.writeStoredWorkout(scope, 2, W.serializeSession(session, FP)),
     store.removeStoredWorkout(scope, 2),
     store.readWorkoutLog(scope),
     store.writeWorkoutLog(scope, [entry("a", DAY, T0 + 120_000)]),
@@ -155,8 +155,9 @@ test("a null or empty scope (staff view-as-client) never touches storage, in all
   fake.data.set("twa-workout:v1:prog-1:1", "{}");
   withStorage(fake.storage, (reads) => {
     for (const scope of [null, ""]) {
-      const [session, , , log] = everyCall(scope);
-      assert.equal(session, null);
+      const [stored, written, , log] = everyCall(scope);
+      assert.deepEqual(stored, []);
+      assert.equal(written, false, "kept in memory instead");
       assert.deepEqual(log, []);
     }
     assert.equal(reads(), 0, "window.localStorage was read");
@@ -170,19 +171,25 @@ test("a session round trip under the lib key", () => {
   withStorage(fake.storage, () => {
     const session = running();
     assert.equal(session.ticks[0], 1, "one set ticked");
-    store.writeStoredWorkout("prog-1", 2, session, FP);
+    const raw = W.serializeSession(session, FP);
+    assert.equal(store.writeStoredWorkout("prog-1", 2, raw), true);
     const key = W.workoutStorageKey("prog-1", 2);
     assert.equal(key, "twa-workout:v3:prog-1:2");
     assert.deepEqual([...fake.data.keys()], [key]);
-    assert.equal(fake.data.get(key), W.serializeSession(session, FP), "positions only, via serializeSession");
     assert.equal(JSON.parse(fake.data.get(key)).v, 3);
-    assert.deepEqual(store.readStoredWorkout("prog-1", 2, FP, ASKS), session);
-    assert.equal(store.readStoredWorkout("prog-1", 3, FP, ASKS), null, "another day's key is empty");
-    assert.equal(store.readStoredWorkout("other", 2, FP, ASKS), null, "another program's key is empty");
+    assert.deepEqual(store.readStoredWorkouts("prog-1"), [{ dayNumber: 2, raw }]);
+    assert.deepEqual(W.parseStoredSession(raw, FP, ASKS), session);
+    assert.deepEqual(store.readStoredWorkouts("other"), [], "another program");
+    assert.deepEqual(store.readStoredWorkouts("prog"), [], "not by the beginning of its id");
+    store.writeStoredWorkout("prog-1", 11, raw);
+    fake.data.set("twa-workout:v3:prog-1:x", raw);
+    assert.deepEqual(store.readStoredWorkouts("prog-1").map((s) => s.dayNumber), [2, 11]);
+    store.removeStoredWorkout("prog-1", 11);
+    fake.data.delete("twa-workout:v3:prog-1:x");
 
     store.removeStoredWorkout("prog-1", 2);
     assert.equal(fake.data.size, 0);
-    assert.equal(store.readStoredWorkout("prog-1", 2, FP, ASKS), null);
+    assert.deepEqual(store.readStoredWorkouts("prog-1"), []);
   });
 });
 
@@ -191,41 +198,27 @@ test("a workout the old list left running is found, and moves to the new key wit
   withStorage(fake.storage, () => {
     const old = W.workoutStorageKey("prog-1", 2, 2);
     fake.data.set(old, JSON.stringify({ v: 2, fp: FP, startedAt: T0, lastTickAt: T0, ticks: [2, 0], hidden: [false, false], open: 0, finishedAt: null }));
-    const session = store.readStoredWorkout("prog-1", 2, FP, ASKS);
-    assert.deepEqual(session.ticks, [2, 0]);
+    const [stored] = store.readStoredWorkouts("prog-1");
+    const session = W.parseStoredSession(stored.raw, FP, ASKS);
+    assert.deepEqual([stored.dayNumber, session.ticks], [2, [2, 0]]);
     assert.deepEqual([...fake.data.keys()], [old], "reading changes nothing");
-    store.writeStoredWorkout("prog-1", 2, session, FP);
+    store.writeStoredWorkout("prog-1", 2, W.serializeSession(session, FP));
     assert.deepEqual([...fake.data.keys()], [W.workoutStorageKey("prog-1", 2)]);
     fake.data.set(old, "x");
+    assert.deepEqual(store.readStoredWorkouts("prog-1").map((s) => JSON.parse(s.raw).v), [3], "the new one counts");
     store.removeStoredWorkout("prog-1", 2);
     assert.equal(fake.data.size, 0, "Finish forgets both");
   });
 });
 
-test("an unusable stored session (another day's exercises, broken JSON, round 1's shape) is removed", () => {
-  const fake = fakeStorage();
-  withStorage(fake.storage, () => {
-    const key = W.workoutStorageKey("prog-1", 2);
-    const session = running();
-
-    store.writeStoredWorkout("prog-1", 2, session, W.dayFingerprint(["Other"]));
-    assert.equal(store.readStoredWorkout("prog-1", 2, FP, ASKS), null, "another fingerprint: not used");
-    assert.equal(fake.data.has(key), false, "and removed");
-
-    fake.data.set(key, "{not json");
-    assert.equal(store.readStoredWorkout("prog-1", 2, FP, ASKS), null);
-    assert.equal(fake.data.has(key), false, "broken JSON is removed");
-
-    const v1 = JSON.parse(W.serializeSession(session, FP));
-    v1.v = 1;
-    fake.data.set(key, JSON.stringify(v1));
-    assert.equal(store.readStoredWorkout("prog-1", 2, FP, ASKS), null);
-    assert.equal(fake.data.has(key), false, "a version 1 shape is removed");
-
-    fake.data.set(key, JSON.stringify({ v: 1, fingerprint: FP, index: 0, set: 1, startedAt: T0 }));
-    assert.equal(store.readStoredWorkout("prog-1", 2, FP, ASKS), null);
-    assert.equal(fake.data.has(key), false, "round 1's overlay session is removed");
-  });
+test("the phone is the truth: no page writes its own state back when it goes, and every page looks again when it returns", () => {
+  const hook = code(workoutFiles().find(({ name }) => name === "components/workout/use-day-workouts.ts").src);
+  assert.doesNotMatch(hook, /pagehide|"hidden"/);
+  for (const event of ["visibilitychange", "pageshow", "storage"]) assert.match(hook, new RegExp(`addEventListener\\("${event}"`), event);
+  assert.equal(store.isWorkoutKey(W.workoutStorageKey("prog-1", 2), ["other", "prog-1"]), true);
+  assert.equal(store.isWorkoutKey(W.workoutLogKey("prog-1"), ["prog-1"]), true);
+  assert.equal(store.isWorkoutKey(null, []), true, "everything was cleared");
+  assert.equal(store.isWorkoutKey("theme", ["prog-1"]), false);
 });
 
 test("the workout log round trip under its key, newest first", () => {
@@ -266,7 +259,7 @@ test("storage that throws on every call, or an accessor that throws, never makes
   withStorage(broken.storage, () => {
     let results;
     assert.doesNotThrow(() => (results = everyCall("prog-1")));
-    assert.equal(results[0], null);
+    assert.deepEqual([results[0], results[1]], [[], false]);
     assert.deepEqual(results[3], []);
   });
   assert.ok(broken.calls.length >= 5, "the throwing storage was really used");
@@ -280,7 +273,7 @@ test("storage that throws on every call, or an accessor that throws, never makes
     () => {
       let results;
       assert.doesNotThrow(() => (results = everyCall("prog-1")));
-      assert.equal(results[0], null);
+      assert.deepEqual([results[0], results[1]], [[], false]);
       assert.deepEqual(results[3], []);
     },
   );

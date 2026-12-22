@@ -156,16 +156,22 @@ grant select, insert, delete on public.sign_in_tries to service_role;
 
 -- Counts a try BEFORE the password is checked, so many at once cannot slip
 -- through; the app removes the row again when the password was right.
--- Returns the row's id, or null when it is time to wait.
+-- Returns the row's id, or null when it is time to wait: 8 in 15 minutes for one
+-- name from one address, 30 in 15 minutes from one address for all names, 40 a
+-- day for one username. A typed email ('email:...') has no daily limit over all
+-- addresses: with one, a stranger could keep staff out of their own admin area.
 create or replace function public.begin_sign_in_try(p_username text, p_address_hash text)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare try_id bigint;
 begin
   perform pg_advisory_xact_lock(hashtext('sign_in_tries:' || p_username));
   delete from public.sign_in_tries where created_at < now() - interval '1 day';
-  if (select count(*) from public.sign_in_tries where username = p_username) >= 40
+  if (p_username not like 'email:%'
+      and (select count(*) from public.sign_in_tries where username = p_username) >= 40)
     or (select count(*) from public.sign_in_tries where username = p_username
-      and address_hash = p_address_hash and created_at > now() - interval '15 minutes') >= 8 then
+      and address_hash = p_address_hash and created_at > now() - interval '15 minutes') >= 8
+    or (select count(*) from public.sign_in_tries
+      where address_hash = p_address_hash and created_at > now() - interval '15 minutes') >= 30 then
     return null;
   end if;
   insert into public.sign_in_tries (username, address_hash) values (p_username, p_address_hash)

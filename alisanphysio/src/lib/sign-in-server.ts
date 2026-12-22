@@ -8,6 +8,9 @@ export function keyedHash(value: string): string {
   return createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").update(value).digest("base64url").slice(0, 32);
 }
 
+/** What a typed email is counted as: never the address itself. */
+export const emailKey = (email: string): string => `email:${keyedHash(email.toLowerCase())}`;
+
 export function signInParts({
   session,
   admin,
@@ -43,7 +46,7 @@ export function signInParts({
       if (error?.status === 429) return { failed: "wait" };
       return { failed: error?.status === 400 || error?.status === 401 || error?.status === 422 ? "wrong" : "down" };
     },
-    emailKey: (email) => `email:${keyedHash(email)}`,
+    emailKey,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
   };

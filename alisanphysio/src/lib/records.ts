@@ -5,6 +5,7 @@
  * dashboard/records) checks what arrived before any of it becomes a row. Pure.
  */
 import { isPainLevel, type PainDraft } from "@/lib/pain";
+import { localDay } from "@/lib/week";
 import { parseLogEntry, type WorkoutLogEntry } from "@/lib/workout";
 
 export type RecordItem =
@@ -53,6 +54,10 @@ export const isSendable = (entry: WorkoutLogEntry): boolean =>
   entry.exercises.length <= EXERCISES_MAX &&
   entry.exercises.every((e) => isText(e.key) && isText(e.name)) &&
   entry.total <= EXERCISES_MAX;
+
+/** A log entry on its way to the server, on the client's own day; null for one that can't go there. */
+export const workoutItem = (program: string, entry: WorkoutLogEntry): RecordItem | null =>
+  isSendable(entry) ? { kind: "workout", id: entry.id!, program, day: localDay(entry.finishedAt), entry } : null;
 
 function painFrom(v: unknown): PainDraft | null {
   if (!v || typeof v !== "object") return null;

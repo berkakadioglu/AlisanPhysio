@@ -312,6 +312,11 @@ begin
     set params = excluded.params, read = false, created_at = now();
   return new;
 end $$;
+-- Whoever is no longer staff also loses the lines they once got about others.
+drop policy if exists "notifications_select_own" on public.notifications;
+create policy "notifications_select_own" on public.notifications
+  for select using (user_id = auth.uid() and (type <> 'pain_report' or public.is_staff()));
+
 drop trigger if exists pain_reports_notify on public.pain_reports;
 create trigger pain_reports_notify after insert or update or delete on public.pain_reports
   for each row execute function public.pain_reports_notify();

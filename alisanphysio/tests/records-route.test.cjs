@@ -12,13 +12,16 @@ const PROGRAM = "9a8b7c6d-aaaa-4bbb-8ccc-ddddeeeeffff";
 const NOW = Date.now();
 const today = new Date(NOW).toISOString().slice(0, 10);
 
-let user, calls, refuse;
+let user, calls, refuse, known;
 const client = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table) {
     const call = { table, filters: {} };
     calls.push(call);
-    const done = { then: (resolve) => resolve({ error: refuse(call) ?? null }), eq: (k, v) => ((call.filters[k] = v), done) };
+    const done = { then: (resolve) => {
+        const error = refuse(call) ?? null;
+        resolve({ error, data: error || !call.selects ? null : known.has(call.filters.id) ? [{ id: call.filters.id }] : [] });
+      }, eq: (k, v) => ((call.filters[k] = v), done), select: () => ((call.selects = true), done) };
     return {
       insert: (row) => ((call.does = "insert"), (call.row = row), done),
       update: (row) => ((call.does = "update"), (call.row = row), done),
@@ -38,6 +41,7 @@ beforeEach(() => {
   user = { id: ME };
   calls = [];
   refuse = () => null;
+  known = new Set();
 });
 const send = async (body, type = "application/json") => {
   const response = await POST(new Request("http://localhost/dashboard/records", { method: "POST", headers: { "Content-Type": type }, body: typeof body === "string" ? body : JSON.stringify(body) }));
@@ -66,14 +70,16 @@ test("every row carries the signed-in client's id, whatever the phone says", asy
   assert.equal(answer.status, 200);
   assert.equal(answer.cache, "private, no-store");
   assert.deepEqual(answer.body.arrived, items.map((i) => `${i.kind}:${i.id}`));
-  assert.deepEqual(calls.map((c) => [c.table, c.does]), [["workouts", "insert"], ["pain_reports", "insert"], ["program_opens", "insert"], ["pain_reports", "update"], ["pain_reports", "delete"]]);
+  assert.deepEqual(calls.map((c) => [c.table, c.does]), [["workouts", "insert"], ["pain_reports", "update"], ["pain_reports", "insert"], ["program_opens", "insert"], ["pain_reports", "update"], ["pain_reports", "delete"]]);
   for (const call of calls) assert.equal(call.does === "insert" ? call.row.client_id : call.filters.client_id, ME);
-  assert.equal("seen_at" in calls[1].row || "answer" in calls[1].row, false);
+  for (const call of calls.slice(1, 3)) assert.equal("seen_at" in call.row || "answer" in call.row, false);
 });
 
 test("a repeat changes nothing; a report that is there already is changed", async () => {
-  refuse = (call) => (call.does === "insert" ? { code: "23505" } : null);
   const p = pain(report({ level: "stopped" }));
+  known.add(p.id);
+  // Its program may be gone meanwhile: a new row would be refused, the change is not.
+  refuse = (call) => (call.does !== "insert" ? null : { code: call.table === "workouts" ? "23505" : "42501" });
   const answer = await send({ client: ME, items: [workout(), p] });
   assert.equal(answer.body.arrived.length, 2);
   const change = calls.at(-1);
@@ -140,8 +146,8 @@ test("the sender: waits without a connection, sends later, once, and only its ow
     await sendRecords(ME);
     assert.deepEqual(readOutbox(ME), []);
     assert.equal(sent.every((s) => s.client === ME && s.redirect === "manual" && s.url === "/dashboard/records"), true);
-    assert.deepEqual(calls.map((c) => c.table), ["workouts", "pain_reports"]);
-    assert.equal(calls[1].row.level, "stopped");
+    assert.deepEqual(calls.map((c) => [c.table, c.does]), [["workouts", "insert"], ["pain_reports", "update"], ["pain_reports", "insert"]]);
+    assert.equal(calls[2].row.level, "stopped");
     await sendRecords(ME);
     assert.equal(sent.length, 1, "nothing waits: nothing is sent");
 

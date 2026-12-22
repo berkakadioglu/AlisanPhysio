@@ -7,7 +7,6 @@
 
 export type Lang = "en" | "tr";
 export const LANGS: Lang[] = ["en", "tr"];
-export const DEFAULT_LANG: Lang = "en";
 export const LANG_COOKIE = "lang";
 
 export function isLang(v: unknown): v is Lang {
@@ -350,7 +349,6 @@ const en: Dict = {
   "nutrition.hiddenNote": "Nutrition is off for this client. You can prepare the plan here; they cannot see it yet.",
   "nutrition.error": "Could not change nutrition access. Please try again.",
   "requests.biggestExpectation": "What is your biggest expectation from me?",
-  "fms.nav": "FMS bookings",
 
   "editor.dayName": "Training day name",
   "editor.ungrouped": "Additional training",
@@ -443,9 +441,6 @@ const en: Dict = {
   "preview.description": "Tap to open it on your phone.",
 
   // Client dashboard
-  "dash.thisMonth": "This month",
-  "dash.pastPrograms": "Past programs",
-  "dash.upcomingPrograms": "Upcoming programs",
   "dash.clientFallback": "Client",
   // ---- Staff "View as client" (read-only client dashboard) ----
   "view.banner": "Viewing as {name} · read only",
@@ -453,14 +448,8 @@ const en: Dict = {
   "dash.tab.programme": "Program",
   "dash.tab.nutrition": "Nutrition",
   "dash.tab.progress": "Progress",
-  "dash.appointmentTitle": "Your next coaching session",
-  "dash.noAppointmentTitle": "No appointment recorded yet",
-  "dash.noAppointmentBody":
-    "Sessions are arranged directly. If Alişan needs your availability, the request will appear in Schedule.",
 
   // Buckets / lists
-  "bucket.upcoming": "Upcoming",
-  "bucket.past": "Past",
 
   // Program detail (client)
   "prog.back": "Back to dashboard",
@@ -478,25 +467,14 @@ const en: Dict = {
   "effort.set": "{sets} set",
 
   // Admin — header / nav
-  "admin.clients": "Clients",
-  "admin.library": "Library",
   "admin.refresh": "Refresh data",
 
   // Admin — clients list
   "admin.newClient": "New client",
-  "admin.searchClients": "Search by name or username…",
   "admin.addName": "Add a name",
   "admin.noClients": "No clients yet. Add your first one.",
-  "admin.noClientMatches": "No clients match your search.",
 
   // Admin — users list (3 tabs)
-  "admin.usersHeading": "Users",
-  "admin.tabAdmins": "Admins",
-  "admin.tabManagers": "Managers",
-  "admin.tabClients": "Clients",
-  "admin.searchUsers": "Search by name or email…",
-  "admin.noneInGroup": "No one in this group yet.",
-  "admin.noUserMatches": "No matches for your search.",
 
   // Admin — assessment requests
   "requests.nav": "Requests",
@@ -563,13 +541,9 @@ const en: Dict = {
   "role.client": "Client",
 
   // Admin — client detail
-  "admin.allClients": "All clients",
   "admin.manage": "Manage",
   "admin.resetPassword": "Reset password",
   "admin.newProgram": "New program",
-  "admin.emptyCurrent": "No programme for this month.",
-  "admin.emptyUpcoming": "Nothing scheduled.",
-  "admin.emptyPast": "No past programs.",
 
   // Program editor
   "editor.backToClient": "Back to client",
@@ -637,7 +611,6 @@ const en: Dict = {
 
   // Modals — new client
   "newClient.heading": "New client",
-  "newClient.subtitle": "Creates a login they can use right away.",
   "newClient.fullName": "Full name",
   "newClient.email": "Email",
   "newClient.emailHint": "For their account only. It can be made up, such as name@trainwithalisan.local.",
@@ -686,13 +659,9 @@ const en: Dict = {
   "lang.tr": "Türkçe",
 
   // Theme toggle
-  "theme.toDark": "Switch to dark mode",
-  "theme.toLight": "Switch to light mode",
   "theme.toggle": "Toggle color theme",
 
   // Staff nav — personal program view
-  "nav.personalExercises": "Personal Exercises",
-  "nav.templates": "Templates",
 
   // Monthly-review indicators + inline add-review
   "review.submitted": "Review submitted",
@@ -707,7 +676,6 @@ const en: Dict = {
   "toast.programDeleted": "Program deleted",
   "toast.clientUpdated": "Client updated",
   "toast.clientDeleted": "Client deleted",
-  "toast.roleUpdated": "Role updated",
   "toast.exerciseAdded": "Exercise added",
   "toast.exerciseSaved": "Exercise saved",
   "toast.exerciseDeleted": "Exercise deleted",
@@ -715,26 +683,18 @@ const en: Dict = {
   "toast.measurementDeleted": "Measurement deleted",
 
   // Client Profile — header link + page chrome
-  "profile.clientDataHeading": "Client data",
-  "profile.clientDataSubtitle": "A read-only view of what {name} sees.",
 
   // Profile — personal info
   "profile.height": "Height (cm)",
   "profile.heightHint": "Used to calculate your BMI.",
 
   // Profile — measurements
-  "profile.measurementsHeading": "Measurements",
-  "profile.measurementsSub":
-    "Log your weight and body measurements to track your progress.",
-  "profile.addMeasurement": "Add a measurement",
   "profile.date": "Date",
   "profile.weight": "Weight (kg)",
   "profile.waist": "Waist (cm)",
   "profile.hip": "Hips (cm)",
   "profile.arm": "Arm (cm)",
   "profile.chest": "Chest (cm)",
-  "profile.noMeasurements": "No measurements yet. Add your first one above.",
-  "profile.noMeasurementsReadonly": "No measurements recorded yet.",
   "profile.confirmDeleteMeasurement": "Delete this measurement?",
   "profile.colWeight": "Weight",
   "profile.colWaist": "Waist",
@@ -746,18 +706,13 @@ const en: Dict = {
   "profile.chartWeight": "Weight",
   "profile.chartBmi": "BMI",
   "profile.chartKg": "kg",
-  "profile.bmiNeedsHeight": "Add your height above to see your BMI trend.",
   "profile.bmiNeedsHeightReadonly": "No height set, so BMI can't be shown.",
-  "profile.chartEmpty": "Add a measurement with a weight to see your trend.",
-  "profile.chartEmptyReadonly": "No weight data to chart yet.",
 
   // Admin — view client data
   "admin.viewData": "View as client",
   "admin.backToClient": "Back to client",
 
   // Measurement optional-field hints
-  "profile.weightRequiredHint": "Required",
-  "profile.optional": "optional",
 
   // BMI classification (WHO) — category names + neutral one-liners
   "bmi.title": "Body Mass Index",
@@ -776,7 +731,6 @@ const en: Dict = {
 
   // Role (admin-only)
   "manage.role": "Role",
-  "manage.roleHint": "Only an admin can change roles.",
 
   // Delete client (admin, destructive)
   "manage.deleteClient": "Delete client",
@@ -809,7 +763,6 @@ const en: Dict = {
   "toast.notificationSent": "Notification sent",
 
   // Monthly review — form
-  "review.link": "Monthly review",
   "review.heading": "Monthly programme review",
   // The client's own review page (the admin list keeps review.heading).
   "review.clientHeading": "Monthly program review",
@@ -818,7 +771,7 @@ const en: Dict = {
   "review.hardExercises": "Which exercises were hard?",
   "review.hardHint": "Check the ones you struggled with.",
   "review.note": "Anything else for Alişan?",
-  "review.notePlaceholder": "Optional — pain, energy, questions…",
+  "review.notePlaceholder": "Optional: pain, energy, questions…",
   "review.submit": "Submit review",
   "review.update": "Update review",
   "review.none": "There is no monthly program to review.",
@@ -827,7 +780,6 @@ const en: Dict = {
 
   // Monthly review — staff view
   "review.staffHeading": "Monthly reviews",
-  "review.staffEmpty": "No monthly reviews submitted yet.",
   "review.daysLabel": "Days trained",
   "review.programsLabel": "Programs done",
   "review.hardLabel": "Found hard",
@@ -857,15 +809,11 @@ const en: Dict = {
   "err.notAClient": "This account can't be deleted here.",
   "err.cantChangeOwnRole": "You can't change your own role.",
   "err.invalidRole": "Pick a valid role.",
-  "err.adminOnly": "Only an admin can do that.",
   "err.notifTitle": "Enter a title for the notification.",
   "err.giveCategoryName": "Give the category a name.",
   "err.categoryExists": "A category with that name already exists.",
 
   // Admin nav — grouped ("Content" dropdown)
-  "nav.content": "Content",
-  "nav.exerciseLibrary": "Exercise Library",
-  "nav.foodLibrary": "Food Library",
 
   // Food library (admin)
   "food.heading": "Food library",
@@ -1764,7 +1712,6 @@ const tr: Dict = {
   "nutrition.hiddenNote": "Bu danışan için beslenme kapalı. Planı burada hazırlayabilirsiniz; danışan henüz göremez.",
   "nutrition.error": "Beslenme erişimi değiştirilemedi. Lütfen tekrar deneyin.",
   "requests.biggestExpectation": "Benden en büyük beklentin ne?",
-  "fms.nav": "FMS randevuları",
 
   "editor.dayName": "Antrenman günü adı",
   "editor.ungrouped": "Ek antrenman",
@@ -1807,10 +1754,10 @@ const tr: Dict = {
   "err.programMonthLocked": "Değerlendirilmiş program başka bir aya taşınamaz. Yeni bir kopya oluşturun.",
   "err.programSave": "Program kaydedilemedi. Değişiklikler uygulanmadı. Lütfen tekrar deneyin.",
   "review.notDue": "Değerlendirme, program ayının son yedi gününde açılır ve ay bittiğinde kapanır.",
-  "err.reviewAlreadySubmitted": "Bu programın aylık değerlendirmesini zaten gönderdiniz.",
+  "err.reviewAlreadySubmitted": "Bu programın aylık değerlendirmesini zaten gönderdin.",
   "err.reviewDays": "Bu takvim ayındaki gün sayısını aşmayan bir tam sayı girin.",
-  "err.reviewSelection": "Program değişti. Sayfayı yenileyip seçimlerinizi kontrol edin.",
-  "err.reviewSave": "Değerlendirmeniz gönderilemedi. Lütfen tekrar deneyin.",
+  "err.reviewSelection": "Program değişti. Sayfayı yenileyip seçimlerini kontrol et.",
+  "err.reviewSave": "Değerlendirmen gönderilemedi. Tekrar dene.",
   "pdf.notesFrom": "Alisan’dan notlar",
 
   // Common
@@ -1857,9 +1804,6 @@ const tr: Dict = {
   "preview.description": "Telefonunda açmak için dokun.",
 
   // Client dashboard
-  "dash.thisMonth": "Bu ay",
-  "dash.pastPrograms": "Geçmiş programlar",
-  "dash.upcomingPrograms": "Yaklaşan programlar",
   "dash.clientFallback": "Danışan",
   // ---- Personel "Danışan gözüyle gör" (salt okunur danışan paneli) ----
   "view.banner": "{name} olarak görüntüleniyor · salt okunur",
@@ -1867,14 +1811,8 @@ const tr: Dict = {
   "dash.tab.programme": "Program",
   "dash.tab.nutrition": "Beslenme",
   "dash.tab.progress": "İlerleme",
-  "dash.appointmentTitle": "Sıradaki koçluk seansınız",
-  "dash.noAppointmentTitle": "Henüz kayıtlı bir randevu yok",
-  "dash.noAppointmentBody":
-    "Seanslar doğrudan planlanır. Alişan uygunluğunuzu istediğinde talep Takvim bölümünde görünür.",
 
   // Buckets / lists
-  "bucket.upcoming": "Yaklaşan",
-  "bucket.past": "Geçmiş",
 
   // Program detail (client)
   "prog.back": "Panoya dön",
@@ -1892,25 +1830,14 @@ const tr: Dict = {
   "effort.set": "{sets} set",
 
   // Admin — header / nav
-  "admin.clients": "Danışanlar",
-  "admin.library": "Kütüphane",
   "admin.refresh": "Verileri yenile",
 
   // Admin — clients list
   "admin.newClient": "Yeni danışan",
-  "admin.searchClients": "Ad veya kullanıcı adına göre ara…",
   "admin.addName": "Ad ekle",
   "admin.noClients": "Henüz danışan yok. İlk danışanınızı ekleyin.",
-  "admin.noClientMatches": "Aramanızla eşleşen danışan yok.",
 
   // Admin — users list (3 tabs)
-  "admin.usersHeading": "Kullanıcılar",
-  "admin.tabAdmins": "Yöneticiler",
-  "admin.tabManagers": "Sorumlular",
-  "admin.tabClients": "Danışanlar",
-  "admin.searchUsers": "Ad veya e-postaya göre ara…",
-  "admin.noneInGroup": "Bu grupta henüz kimse yok.",
-  "admin.noUserMatches": "Aramanızla eşleşen sonuç yok.",
 
   // Admin — assessment requests
   "requests.nav": "Talepler",
@@ -1977,13 +1904,9 @@ const tr: Dict = {
   "role.client": "Danışan",
 
   // Admin — client detail
-  "admin.allClients": "Tüm danışanlar",
   "admin.manage": "Yönet",
   "admin.resetPassword": "Şifre sıfırla",
   "admin.newProgram": "Yeni program",
-  "admin.emptyCurrent": "Bu ay için program yok.",
-  "admin.emptyUpcoming": "Planlanmış bir şey yok.",
-  "admin.emptyPast": "Geçmiş program yok.",
 
   // Program editor
   "editor.backToClient": "Danışana dön",
@@ -2051,7 +1974,6 @@ const tr: Dict = {
 
   // Modals — new client
   "newClient.heading": "Yeni danışan",
-  "newClient.subtitle": "Hemen kullanabilecekleri bir giriş oluşturur.",
   "newClient.fullName": "Ad soyad",
   "newClient.email": "E-posta",
   "newClient.emailHint": "Yalnızca hesap için. Uydurma da olabilir, örneğin isim@trainwithalisan.local.",
@@ -2101,13 +2023,9 @@ const tr: Dict = {
   "lang.tr": "Türkçe",
 
   // Theme toggle
-  "theme.toDark": "Koyu moda geç",
-  "theme.toLight": "Açık moda geç",
   "theme.toggle": "Renk temasını değiştir",
 
   // Staff nav — personal program view
-  "nav.personalExercises": "Kendi Programım",
-  "nav.templates": "Taslaklar",
 
   // Monthly-review indicators + inline add-review
   "review.submitted": "Değerlendirme gönderildi",
@@ -2122,7 +2040,6 @@ const tr: Dict = {
   "toast.programDeleted": "Program silindi",
   "toast.clientUpdated": "Danışan güncellendi",
   "toast.clientDeleted": "Danışan silindi",
-  "toast.roleUpdated": "Rol güncellendi",
   "toast.exerciseAdded": "Egzersiz eklendi",
   "toast.exerciseSaved": "Egzersiz kaydedildi",
   "toast.exerciseDeleted": "Egzersiz silindi",
@@ -2130,26 +2047,18 @@ const tr: Dict = {
   "toast.measurementDeleted": "Ölçüm silindi",
 
   // Client Profile — header link + page chrome
-  "profile.clientDataHeading": "Danışan verileri",
-  "profile.clientDataSubtitle": "{name} adlı danışanın gördüğü salt-okunur görünüm.",
 
   // Profile — personal info
   "profile.height": "Boy (cm)",
   "profile.heightHint": "Vücut kitle indeksini (VKİ) hesaplamak için kullanılır.",
 
   // Profile — measurements
-  "profile.measurementsHeading": "Ölçümler",
-  "profile.measurementsSub":
-    "İlerlemenizi takip etmek için kilonuzu ve vücut ölçülerinizi kaydedin.",
-  "profile.addMeasurement": "Ölçüm ekle",
   "profile.date": "Tarih",
   "profile.weight": "Kilo (kg)",
   "profile.waist": "Bel (cm)",
   "profile.hip": "Kalça (cm)",
   "profile.arm": "Kol (cm)",
   "profile.chest": "Göğüs (cm)",
-  "profile.noMeasurements": "Henüz ölçüm yok. İlk ölçümünüzü yukarıdan ekleyin.",
-  "profile.noMeasurementsReadonly": "Henüz kaydedilmiş ölçüm yok.",
   "profile.confirmDeleteMeasurement": "Bu ölçüm silinsin mi?",
   "profile.colWeight": "Kilo",
   "profile.colWaist": "Bel",
@@ -2161,18 +2070,13 @@ const tr: Dict = {
   "profile.chartWeight": "Kilo",
   "profile.chartBmi": "VKİ",
   "profile.chartKg": "kg",
-  "profile.bmiNeedsHeight": "VKİ eğilimini görmek için yukarıdan boyunuzu ekleyin.",
   "profile.bmiNeedsHeightReadonly": "Boy belirtilmediği için VKİ gösterilemiyor.",
-  "profile.chartEmpty": "Eğiliminizi görmek için kilo içeren bir ölçüm ekleyin.",
-  "profile.chartEmptyReadonly": "Henüz grafik için kilo verisi yok.",
 
   // Admin — view client data
   "admin.viewData": "Danışan gözüyle gör",
   "admin.backToClient": "Danışana dön",
 
   // Measurement optional-field hints
-  "profile.weightRequiredHint": "Zorunlu",
-  "profile.optional": "opsiyonel",
 
   // BMI classification (WHO) — category names + neutral one-liners
   "bmi.title": "Vücut Kitle İndeksi",
@@ -2191,7 +2095,6 @@ const tr: Dict = {
 
   // Role (admin-only)
   "manage.role": "Rol",
-  "manage.roleHint": "Rolleri yalnızca bir yönetici değiştirebilir.",
 
   // Delete client (admin, destructive)
   "manage.deleteClient": "Danışanı sil",
@@ -2224,15 +2127,14 @@ const tr: Dict = {
   "toast.notificationSent": "Bildirim gönderildi",
 
   // Monthly review — form
-  "review.link": "Aylık değerlendirme",
   "review.heading": "Aylık program değerlendirmesi",
   "review.clientHeading": "Aylık program değerlendirmesi",
-  "review.daysAttended": "Bu ay kaç gün antrenman yaptınız?",
-  "review.programsDone": "Hangi programları yaptınız?",
+  "review.daysAttended": "Bu ay kaç gün antrenman yaptın?",
+  "review.programsDone": "Hangi programları yaptın?",
   "review.hardExercises": "Hangi egzersizler zorladı?",
-  "review.hardHint": "Zorlandıklarınızı işaretleyin.",
-  "review.note": "Alişan'a eklemek istediğiniz bir şey var mı?",
-  "review.notePlaceholder": "İsteğe bağlı — ağrı, enerji, sorular…",
+  "review.hardHint": "Zorlandıklarını işaretle.",
+  "review.note": "Alişan'a eklemek istediğin bir şey var mı?",
+  "review.notePlaceholder": "İsteğe bağlı: ağrı, enerji, sorular…",
   "review.submit": "Değerlendirmeyi gönder",
   "review.update": "Değerlendirmeyi güncelle",
   "review.none": "Değerlendirilecek bir aylık program yok.",
@@ -2241,7 +2143,6 @@ const tr: Dict = {
 
   // Monthly review — staff view
   "review.staffHeading": "Aylık değerlendirmeler",
-  "review.staffEmpty": "Henüz aylık değerlendirme gönderilmedi.",
   "review.daysLabel": "Antrenman günü",
   "review.programsLabel": "Yapılan programlar",
   "review.hardLabel": "Zorlayanlar",
@@ -2272,15 +2173,11 @@ const tr: Dict = {
   "err.notAClient": "Bu hesap buradan silinemez.",
   "err.cantChangeOwnRole": "Kendi rolünüzü değiştiremezsiniz.",
   "err.invalidRole": "Geçerli bir rol seçin.",
-  "err.adminOnly": "Bunu yalnızca bir yönetici yapabilir.",
   "err.notifTitle": "Bildirim için bir başlık girin.",
   "err.giveCategoryName": "Kategoriye bir ad verin.",
   "err.categoryExists": "Bu adda bir kategori zaten var.",
 
   // Admin nav — grouped ("Content" dropdown)
-  "nav.content": "İçerik",
-  "nav.exerciseLibrary": "Egzersiz Kütüphanesi",
-  "nav.foodLibrary": "Besin Kütüphanesi",
 
   // Food library (admin)
   "food.heading": "Besin kütüphanesi",
@@ -2418,12 +2315,12 @@ const tr: Dict = {
   // Nutrition — client-facing
   "nutriClient.emptyHint": "Planınızın parçasıysa Alişan bir tane ekleyecek.",
   "nutriClient.heading": "Beslenme",
-  "nutriClient.emptyFull": "Henüz bir beslenme planınız yok.",
+  "nutriClient.emptyFull": "Henüz bir beslenme planın yok.",
   "nutriClient.emptyFullHint":
-    "Planınızın parçası olduğunda Alişan bir tane ekleyecek.",
+    "Planının parçası olduğunda Alişan bir tane ekleyecek.",
   "nutriClient.notesFrom": "Alişan'dan notlar",
   "nutriClient.viewPlan": "Planı gör",
-  "nutriClient.eyebrow": "Beslenmeniz",
+  "nutriClient.eyebrow": "Beslenmen",
   "nutriClient.dailySummary": "Günlük beslenme",
   "nutriClient.dailyTotal": "Günlük toplam",
   "nutriClient.dailyTarget": "Günlük hedef",
@@ -2431,7 +2328,7 @@ const tr: Dict = {
   "nutriClient.mealTotal": "Öğün toplamı",
   "nutriClient.trackedTotal": "Kısmi toplam",
   "nutriClient.emptyMeal": "Bu öğünde besin yok",
-  "nutriClient.emptyMealHint": "Plan güncellendiğinde koçunuz besin ekleyebilir.",
+  "nutriClient.emptyMealHint": "Plan güncellendiğinde Alişan besin ekleyebilir.",
   "nutriClient.kcal": "kcal",
   "nutriClient.protein": "Protein",
   "nutriClient.carbs": "Karbonhidrat",
@@ -2490,7 +2387,7 @@ const tr: Dict = {
   "export.chooseLanguage": "PDF dili",
   "export.generating": "Oluşturuluyor…",
   "export.failed": "PDF oluşturulamadı. Lütfen tekrar deneyin.",
-  "export.sessionExpired": "Oturumunuzun süresi doldu. Lütfen yeniden giriş yapıp PDF’i tekrar kaydedin.",
+  "export.sessionExpired": "Oturum kapandı. Yeniden giriş yapınca PDF tekrar kaydedilebilir.",
   "export.open": "Aç",
   "export.opening": "Açılıyor…",
   "export.saveAndOpen": "Kaydet ve PDF'i aç",
@@ -2887,28 +2784,6 @@ export function formatDay(iso: string, lang: Lang): string {
   return lang === "tr" ? `${d} ${mon} ${y}` : `${mon} ${d}, ${y}`;
 }
 
-/** Short weekday names, index 0 = Monday … 6 = Sunday (deterministic — see note). */
-const WEEKDAYS_SHORT: Record<Lang, readonly string[]> = {
-  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  tr: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
-};
-
-/** A weekday + day/month, e.g. "Mon, Jul 6" / "Pzt, 6 Tem" (no year, no drift). */
-export function formatDayWithWeekday(iso: string, lang: Lang): string {
-  const [y, m, d] = ymd(iso);
-  const wd = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // 0=Mon
-  const mon = MONTHS_SHORT[lang][m - 1];
-  const dayMon = lang === "tr" ? `${d} ${mon}` : `${mon} ${d}`;
-  return `${WEEKDAYS_SHORT[lang][wd]}, ${dayMon}`;
-}
-
-/** "N day(s) available" — Turkish doesn't pluralize after numbers. */
-export function availDaysCount(lang: Lang, n: number): string {
-  return lang === "tr"
-    ? `${n} gün müsait`
-    : `${n} ${n === 1 ? "day" : "days"} available`;
-}
-
 // ---- Localized count helpers (Turkish doesn't pluralize after numbers) ----
 /**
  * The effort line for a prescription: "1 set × 8–12", "3 sets × 8–12",
@@ -2948,19 +2823,6 @@ export function savedDaysCount(lang: Lang, n: number): string {
     ? `${n} kayıtlı gün`
     : `${n} ${n === 1 ? "saved day" : "saved days"}`;
 }
-export function reviewsCount(lang: Lang, n: number): string {
-  return lang === "tr"
-    ? `${n} değerlendirme`
-    : `${n} ${n === 1 ? "review" : "reviews"}`;
-}
-export function clientsCount(lang: Lang, n: number): string {
-  return lang === "tr"
-    ? `${n} danışan`
-    : `${n} ${n === 1 ? "client" : "clients"}`;
-}
-export function mealsCount(lang: Lang, n: number): string {
-  return lang === "tr" ? `${n} öğün` : `${n} ${n === 1 ? "meal" : "meals"}`;
-}
 
 /** Category names are authored content, displayed exactly as stored. */
 export function categoryLabel(_lang: Lang, category: { name: string }): string {
@@ -2971,34 +2833,6 @@ export function categoryLabel(_lang: Lang, category: { name: string }): string {
 function ymd(iso: string): [number, number, number] {
   const [y, m, d] = iso.split("-").map(Number);
   return [y, m, d];
-}
-
-/** The Sunday (Monday + 6) that ends a calendar week, as [y, m, d] (UTC). */
-function weekEnd(iso: string): [number, number, number] {
-  const [y, m, d] = ymd(iso);
-  const e = new Date(Date.UTC(y, m - 1, d + 6));
-  return [e.getUTCFullYear(), e.getUTCMonth() + 1, e.getUTCDate()];
-}
-
-/**
- * Monday–Sunday range, deterministic + localized:
- *   en: "Jul 6 – 12, 2026" / "Jun 29 – Jul 5, 2026" / "Dec 28, 2026 – Jan 3, 2027"
- *   tr: "6 – 12 Tem 2026"  / "29 Haz – 5 Tem 2026"   / "28 Ara 2026 – 3 Oca 2027"
- */
-export function formatWeekRange(iso: string, lang: Lang): string {
-  const [sy, sm, sd] = ymd(iso);
-  const [ey, em, ed] = weekEnd(iso);
-  const sMon = MONTHS_SHORT[lang][sm - 1];
-  const eMon = MONTHS_SHORT[lang][em - 1];
-
-  if (lang === "tr") {
-    if (sy !== ey) return `${sd} ${sMon} ${sy} – ${ed} ${eMon} ${ey}`;
-    if (sm !== em) return `${sd} ${sMon} – ${ed} ${eMon} ${sy}`;
-    return `${sd} – ${ed} ${sMon} ${sy}`;
-  }
-  if (sy !== ey) return `${sMon} ${sd}, ${sy} – ${eMon} ${ed}, ${ey}`;
-  if (sm !== em) return `${sMon} ${sd} – ${eMon} ${ed}, ${sy}`;
-  return `${sMon} ${sd} – ${ed}, ${sy}`;
 }
 
 /** Localised month, independent of the display machine timezone. */

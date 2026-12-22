@@ -48,7 +48,14 @@ export default function ReportDetail({ lang, view, chosen }: { lang: Lang; view:
   // Seen when it really stands on the screen: on a phone the list is alone.
   const unseen = report.seenAt === null;
   useEffect(() => {
-    if (unseen && (chosen || matchMedia("(min-width: 768px)").matches)) void markReportSeen(report.id).catch(() => {});
+    if (!chosen && !matchMedia("(min-width: 768px)").matches) return;
+    // The one shown without a choice stays the one shown, also when a newer one comes in meanwhile.
+    if (!chosen) {
+      const address = new URL(window.location.href);
+      address.searchParams.set("report", report.id);
+      window.history.replaceState(null, "", address);
+    }
+    if (unseen) void markReportSeen(report.id).catch(() => {});
   }, [unseen, chosen, report.id]);
 
   const run = (action: () => Promise<DeskResult>, after?: () => void) =>

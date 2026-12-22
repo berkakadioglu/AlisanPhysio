@@ -161,10 +161,10 @@ export function AllExercisesSheet({
           const note = ask.off
             ? t(lang, "adjust.off")
             : session.skipped[i]
-            ? t(lang, "deck.skipped")
-            : ask.optional
-              ? `${doseLine(lang, ask)} · ${t(lang, "view.optional")}`
-              : doseLine(lang, ask);
+              ? t(lang, "deck.skipped")
+              : ask.optional
+                ? `${doseLine(lang, ask)} · ${t(lang, "view.optional")}`
+                : doseLine(lang, ask);
           return (
             <li key={exercise.key} className="flex items-center gap-3 border-t border-border">
               <button

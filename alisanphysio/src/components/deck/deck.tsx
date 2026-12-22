@@ -41,6 +41,7 @@ export default function Deck({
   open,
   warmId,
   workouts,
+  log,
   saved,
   pain = null,
   onClose,
@@ -52,6 +53,8 @@ export default function Deck({
   /** The video the client would most likely start with. */
   warmId: string | null;
   workouts: DayWorkouts;
+  /** Every finished workout that is known, of all programs: the week on the last screen. */
+  log: readonly WorkoutLogEntry[];
   /** False in the staff preview. */
   saved: boolean;
   /** "Hurts?"; null on the private link page. */
@@ -113,6 +116,7 @@ export default function Deck({
           asks={workouts.asks[dayIndex]}
           session={session}
           workouts={workouts}
+          log={log}
           saved={saved}
           pain={pain}
           failed={failed}
@@ -146,6 +150,7 @@ function DeckBody({
   asks,
   session,
   workouts,
+  log,
   saved,
   pain,
   failed,
@@ -162,6 +167,7 @@ function DeckBody({
   asks: readonly ExerciseAsk[];
   session: WorkoutSession;
   workouts: DayWorkouts;
+  log: readonly WorkoutLogEntry[];
   saved: boolean;
   pain: PainDesk | null;
   failed: ReadonlySet<string>;
@@ -375,7 +381,7 @@ function DeckBody({
         <FinishedScreen
           lang={lang}
           entry={finished}
-          log={workouts.log}
+          log={log}
           saved={saved}
           pain={pain?.asks ? reported : NO_REPORTS}
           onWords={(report) =>

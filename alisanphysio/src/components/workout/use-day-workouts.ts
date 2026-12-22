@@ -2,10 +2,11 @@
 
 /**
  * The client side of lib/workout for one program: a session per day and the
- * log of finished workouts. The phone's storage is read once after mount (the
- * server and the first client render show untouched days), every step is saved
- * at once, and again when the page goes away. A null scope (the staff
- * "view as client" preview) keeps everything in memory.
+ * log of finished workouts. The phone's storage is the truth: every step is
+ * saved at once, and it is read after mount (the server and the first client
+ * render show untouched days), when the page comes back to the front and when
+ * another tab wrote to it. So an old tab never brings back what is finished.
+ * A null scope (the staff "view as client" preview) keeps everything in memory.
  *
  * The next state is computed in the event handler itself (a ref mirrors the
  * state), so a caller can act on the result right away.
@@ -15,13 +16,13 @@ import type { ViewDay } from "@/lib/programme-view";
 import {
   addLogEntry,
   dayFingerprint,
+  endedAt,
   exerciseAsk,
   finishEntry,
   isStale,
   isStarted,
   mergeLogs,
   newSession,
-  parseStoredSession,
   serializeSession,
   isComplete,
   workoutStep,
@@ -30,8 +31,10 @@ import {
   type WorkoutLogEntry,
   type WorkoutSession,
 } from "@/lib/workout";
+import { takeUp, type DayNow } from "@/lib/workout-keep";
 import {
-  readStoredWorkout,
+  isWorkoutKey,
+  readStoredWorkouts,
   readWorkoutLog,
   removeLegacyWorkouts,
   removeStoredWorkout,
@@ -67,8 +70,8 @@ export interface DayWorkouts {
 
 const NONE: readonly WorkoutLogEntry[] = [];
 
-/** Worth keeping: started, or an optional exercise was skipped. */
-const kept = (s: WorkoutSession) => isStarted(s) || s.skipped.some(Boolean);
+/** Started, or an exercise was skipped. */
+const worthKeeping = (s: WorkoutSession) => isStarted(s) || s.skipped.some(Boolean);
 
 export function useDayWorkouts({
   days,
@@ -84,12 +87,15 @@ export function useDayWorkouts({
   onRecord?: (entry: WorkoutLogEntry) => void;
 }): DayWorkouts {
   const asks = useMemo(() => days.map((day) => day.exercises.map(exerciseAsk)), [days]);
-  const prints = useMemo(() => days.map((day) => dayFingerprint(day.exercises.map((e) => e.planned ?? e.name))), [days]);
+  const daysNow = useMemo(
+    () => days.map((day, i): DayNow => ({ title: day.title, print: dayFingerprint(day.exercises.map((e) => e.planned ?? e.name)), asks: asks[i] })),
+    [days, asks],
+  );
   const untouched = useMemo(() => asks.map((a) => newSession(a)), [asks]);
   const [state, setState] = useState<State>({ ready: false, sessions: {}, log: [] });
   const ref = useRef(state);
-  /** The days `state.sessions` belong to. */
-  const printsRef = useRef<string[]>([]);
+  /** By day number: what the phone's storage did not take (private mode, full, the preview). */
+  const memory = useRef({ scope, kept: new Map<number, string>() });
   const onRecordRef = useRef(onRecord);
   useEffect(() => {
     onRecordRef.current = onRecord;
@@ -102,62 +108,72 @@ export function useDayWorkouts({
 
   const save = useCallback(
     (dayIndex: number, session: WorkoutSession) => {
-      if (kept(session)) writeStoredWorkout(scope, dayIndex + 1, session, prints[dayIndex]);
-      else removeStoredWorkout(scope, dayIndex + 1);
+      const day = daysNow[dayIndex];
+      const { kept } = memory.current;
+      const dayNumber = dayIndex + 1;
+      kept.delete(dayNumber);
+      if (!worthKeeping(session)) return removeStoredWorkout(scope, dayNumber);
+      const raw = serializeSession(session, day.print, day);
+      if (!writeStoredWorkout(scope, dayNumber, raw)) kept.set(dayNumber, raw);
     },
-    [scope, prints],
+    [scope, daysNow],
   );
 
-  // Read the phone once; again when Alişan's save changed the days under an open page.
-  useEffect(() => {
-    removeLegacyWorkouts(scope);
+  /** Reads the phone again; what was forgotten, or lost its day, is written down. */
+  const refresh = useCallback(() => {
+    if (memory.current.scope !== scope) {
+      memory.current = { scope, kept: new Map() };
+      ref.current = { ready: false, sessions: {}, log: [] };
+    }
+    const { kept } = memory.current;
     const now = Date.now();
-    let log = mergeLogs(scope ? readWorkoutLog(scope) : ref.current.log, known);
-    const closed: WorkoutLogEntry[] = [];
-    const sessions: Record<number, WorkoutSession> = {};
-    days.forEach((day, i) => {
-      // An open page keeps what it shows; its ticks still have to fit today's sets.
-      const open = printsRef.current[i] === prints[i] ? ref.current.sessions[i] : undefined;
-      const stored = open
-        ? parseStoredSession(serializeSession(open, prints[i]), prints[i], asks[i])
-        : readStoredWorkout(scope, i + 1, prints[i], asks[i]);
-      if (!stored) return;
-      if (!isStale(stored, now)) {
-        sessions[i] = workoutStep(stored, { type: "clock", now }, asks[i]);
-        return;
-      }
-      // Forgotten for 12 hours: written down as of its last tick.
-      const at = stored.lastTickAt ?? now;
-      const entry = finishEntry(stored, asks[i], { id: recordId(), dayNumber: i + 1, dayTitle: day.title }, at);
-      if (entry) {
-        log = addLogEntry(log, entry);
-        closed.push(entry);
-      }
-      removeStoredWorkout(scope, i + 1);
-    });
+    const stored = new Map(readStoredWorkouts(scope).map(({ dayNumber, raw }) => [dayNumber, raw]));
+    for (const [dayNumber, raw] of kept) stored.set(dayNumber, raw);
+    const { sessions, closed, stay } = takeUp([...stored].map(([dayNumber, raw]) => ({ dayNumber, raw })), daysNow, now, recordId);
+    for (const dayNumber of stored.keys()) {
+      if (stay.has(dayNumber)) continue;
+      kept.delete(dayNumber);
+      removeStoredWorkout(scope, dayNumber);
+    }
+    let log = mergeLogs(mergeLogs(readWorkoutLog(scope), known), ref.current.log);
+    for (const entry of closed) log = addLogEntry(log, entry);
     if (closed.length) writeWorkoutLog(scope, log);
-    printsRef.current = prints;
-    // The phone's storage is the outside world this effect reads from.
+    for (const key of Object.keys(sessions)) {
+      const i = Number(key);
+      if (!stay.has(i + 1)) save(i, sessions[i]);
+      sessions[i] = workoutStep(sessions[i], { type: "clock", now }, asks[i]);
+    }
     commit({ ready: true, sessions, log });
     for (const entry of closed) onRecordRef.current?.(entry);
-  }, [scope, days, asks, prints, known, commit]);
+  }, [scope, daysNow, asks, known, commit, save]);
+
+  // The phone's storage is the outside world: read after mount, and again when
+  // Alişan's save changed the days under an open page.
+  useEffect(() => {
+    removeLegacyWorkouts(scope);
+    refresh();
+  }, [scope, refresh]);
 
   useEffect(() => {
-    const saveAll = () => {
-      for (const [key, session] of Object.entries(ref.current.sessions)) {
-        if (asks[Number(key)]?.length === session.ticks.length) save(Number(key), session);
-      }
+    if (!scope) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
     };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") saveAll();
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
     };
-    window.addEventListener("pagehide", saveAll);
-    document.addEventListener("visibilitychange", onVisibility);
+    const onStorage = (event: StorageEvent) => {
+      if (isWorkoutKey(event.key, [scope])) refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onShow);
+    window.addEventListener("storage", onStorage);
     return () => {
-      window.removeEventListener("pagehide", saveAll);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("storage", onStorage);
     };
-  }, [asks, save]);
+  }, [scope, refresh]);
 
   const sessionFor = useCallback(
     (dayIndex: number) => {
@@ -169,15 +185,20 @@ export function useDayWorkouts({
 
   const act = useCallback(
     (dayIndex: number, input: WorkoutInput) => {
+      const now = Date.now();
+      const held = ref.current.sessions[dayIndex];
+      // The page stayed open for days: the old workout is written down first.
+      if (held && isStale(held, now)) refresh();
       const cur = ref.current;
       const before = cur.sessions[dayIndex] ?? untouched[dayIndex];
-      const after = workoutStep(before, { ...input, now: Date.now() } as Parameters<typeof workoutStep>[1], asks[dayIndex] ?? []);
+      let after = workoutStep(before, { ...input, now } as Parameters<typeof workoutStep>[1], asks[dayIndex] ?? []);
       if (after === before) return before;
+      if (isStarted(after) && after.id === null) after = { ...after, id: recordId() };
       save(dayIndex, after);
       commit({ ...cur, sessions: { ...cur.sessions, [dayIndex]: after } });
       return after;
     },
-    [asks, untouched, save, commit],
+    [asks, untouched, refresh, save, commit],
   );
 
   const clock = useCallback(
@@ -204,12 +225,14 @@ export function useDayWorkouts({
       const day = days[dayIndex];
       if (!before || !day) return null;
       const session = workoutStep(before, { type: "finish", markRest, now }, asks[dayIndex]);
-      const entry = finishEntry(session, asks[dayIndex], { id: recordId(), dayNumber: dayIndex + 1, dayTitle: day.title }, now);
+      const meta = { id: before.id ?? recordId(), dayNumber: dayIndex + 1, dayTitle: day.title };
+      const entry = finishEntry(session, asks[dayIndex], meta, endedAt(before, now));
       const log = entry ? addLogEntry(cur.log, entry) : cur.log;
       if (entry) {
         writeWorkoutLog(scope, log);
         onRecordRef.current?.(entry);
       }
+      memory.current.kept.delete(dayIndex + 1);
       removeStoredWorkout(scope, dayIndex + 1);
       const sessions = { ...cur.sessions };
       delete sessions[dayIndex];

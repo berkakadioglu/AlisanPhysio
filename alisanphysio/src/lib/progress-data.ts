@@ -4,7 +4,7 @@ import { loadClientPrograms, programInUse, type ProgramOnPage } from "@/lib/clie
 import type { Lang } from "@/lib/i18n";
 import { localToday } from "@/lib/month";
 import { loadTraining, type TrainingRecords } from "@/lib/records-data";
-import type { Measurement } from "@/lib/types";
+import type { Measurement, Role } from "@/lib/types";
 
 export interface ProgressPageData {
   training: TrainingRecords;
@@ -14,6 +14,8 @@ export interface ProgressPageData {
   /** Newest first. */
   measurements: Measurement[];
   heightCm: number | null;
+  /** Staff's own training is not recorded. */
+  staff: boolean;
   /** Where the client lives, until the phone's own clock is read. */
   today: string;
 }
@@ -23,9 +25,9 @@ export async function loadProgress(supabase: SupabaseClient, clientId: string, l
   const [{ data: profile }, measurements, programs, training] = await Promise.all([
     supabase
       .from("profiles")
-      .select("height_cm, timezone")
+      .select("height_cm, timezone, role")
       .eq("id", clientId)
-      .maybeSingle<{ height_cm: number | null; timezone: string | null }>(),
+      .maybeSingle<{ height_cm: number | null; timezone: string | null; role: Role | null }>(),
     supabase
       .from("measurements")
       .select("id, client_id, measured_on, weight_kg, waist_cm, hip_cm, arm_cm, chest_cm, created_at")
@@ -44,6 +46,7 @@ export async function loadProgress(supabase: SupabaseClient, clientId: string, l
     programIds: programs.map((p) => p.id),
     measurements: measurements.data,
     heightCm: profile?.height_cm ?? null,
+    staff: profile?.role === "admin" || profile?.role === "manager",
     today,
   };
 }

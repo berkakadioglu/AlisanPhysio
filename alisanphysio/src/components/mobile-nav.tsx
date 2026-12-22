@@ -14,21 +14,17 @@ export type MobileNavLink = {
   label: string;
   badge?: number;
 };
-export type MobileNavGroup = { label: string; items: MobileNavLink[] };
 
 /**
- * Mobile-only hamburger + slide-in drawer, shared by the client and staff
- * headers. Renders nothing above the `md` breakpoint (the desktop nav takes
- * over). Holds the navigation links, an optional grouped section (the staff
- * "Content" areas), the theme + language controls (plus any extra utility
- * passed as children, e.g. Refresh), and Sign out. Closes on backdrop click,
- * the X, Escape, or a route change; locks body scroll while open.
+ * Mobile-only hamburger + slide-in drawer of the public site. Renders nothing
+ * above the breakpoint (the desktop nav takes over). Holds the links, the
+ * theme + language controls (plus any extra utility passed as children) and
+ * one call to action. Closes on backdrop click, the X, Escape, or a link;
+ * locks body scroll while open.
  */
 export default function MobileNav({
   homeHref,
   links,
-  groups = [],
-  signOutAction,
   cta,
   menuLabel,
   closeMenuLabel,
@@ -39,8 +35,6 @@ export default function MobileNav({
 }: {
   homeHref: string;
   links: MobileNavLink[];
-  groups?: MobileNavGroup[];
-  signOutAction?: () => void;
   cta?: MobileNavLink;
   menuLabel?: string;
   closeMenuLabel?: string;
@@ -184,54 +178,15 @@ export default function MobileNav({
                   </li>
                 ))}
               </ul>
-
-              {groups.map(
-                (group) =>
-                  group.items.length > 0 && (
-                    <div key={group.label} className="mt-4">
-                      <p className="px-3.5 pb-1.5 text-xs font-semibold uppercase tracking-wide text-subtle-foreground">
-                        {group.label}
-                      </p>
-                      <ul className="space-y-1">
-                        {group.items.map((l) => (
-                          <li key={l.href}>
-                            <Link
-                              href={l.href}
-                              onClick={() => setOpen(false)}
-                              className={rowFor(l.href)}
-                            >
-                              <span className="min-w-0 flex-1">{l.label}</span>
-                              {typeof l.badge === "number" && l.badge > 0 && (
-                                <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[10px] font-bold tabular-nums text-brand-solid-fg">
-                                  {l.badge > 99 ? "99+" : l.badge}
-                                </span>
-                              )}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ),
-              )}
             </nav>
 
-            {/* Utility controls + sign out */}
+            {/* Utility controls */}
             <div className="border-t border-border p-3">
               <div className="flex items-center gap-2 px-1 py-1">
                 <ThemeToggle />
                 <LanguageToggle />
                 {children}
               </div>
-              {signOutAction && (
-                <form action={signOutAction} className="mt-2">
-                  <button
-                    type="submit"
-                    className="w-full rounded-xl bg-pill px-3.5 py-3 text-base font-semibold text-foreground transition hover:bg-brand-tint hover:text-brand"
-                  >
-                    {t("common.signOut")}
-                  </button>
-                </form>
-              )}
               {cta && (
                 <Link
                   href={cta.href}

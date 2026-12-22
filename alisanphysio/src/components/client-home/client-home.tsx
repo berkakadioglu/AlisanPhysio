@@ -14,13 +14,12 @@ import DayCards from "@/components/programme-view/day-cards";
 import { useProgramme } from "@/components/programme-view/use-programme";
 import WeekDots from "@/components/week-dots";
 import WhatsAppIcon from "@/components/whatsapp-icon";
-import { record, useOutbox } from "@/components/workout/outbox";
-import { readWorkoutLog } from "@/components/workout/workout-storage";
+import { record, recordWorkout, useOutbox } from "@/components/workout/outbox";
+import { usePhoneLogs } from "@/components/workout/use-phone-logs";
 import { BRAND, coachWhatsAppUrl, pageTitle } from "@/lib/brand";
 import { formatMonth, t, type Lang } from "@/lib/i18n";
 import type { PainReport } from "@/lib/pain";
 import type { ProgramPage } from "@/lib/program-home-data";
-import { isSendable } from "@/lib/records";
 import { localDay, monthName, trainingWeek, weekCountText } from "@/lib/week";
 import { mergeLogs, type WorkoutLogEntry } from "@/lib/workout";
 import AccountMenu from "./account-menu";
@@ -66,13 +65,13 @@ export default function ClientHome({
     () => records.workouts.filter((w) => w.program === programId).map((w) => w.entry),
     [records.workouts, programId],
   );
-  const onRecord = useCallback(
-    (entry: WorkoutLogEntry) => {
-      if (!recorder || !programId || !isSendable(entry)) return;
-      record(recorder, { kind: "workout", id: entry.id!, program: programId, day: localDay(entry.finishedAt), entry });
+  const onRecordOf = useCallback(
+    (program: string, entry: WorkoutLogEntry) => {
+      if (recorder) recordWorkout(recorder, program, entry);
     },
-    [recorder, programId],
+    [recorder],
   );
+  const onRecord = useCallback((entry: WorkoutLogEntry) => programId && onRecordOf(programId, entry), [onRecordOf, programId]);
   const { open, openDay, closeDay, workouts, states, today, warmId } = useProgramme({
     title: pageTitle(t(lang, "dash.tab.programme")),
     days,
@@ -91,6 +90,13 @@ export default function ClientHome({
 
   // On which days the program was opened: the server keeps one line a day.
   const isOpen = open !== null;
+  // The week counts every program: this one, the others on this phone, and the server's.
+  const otherIds = useMemo(() => (readOnly ? NOTHING : page.programIds.filter((id) => id !== programId)), [readOnly, page.programIds, programId]);
+  const others = usePhoneLogs(otherIds, onRecordOf);
+  const everything = useMemo(
+    () => mergeLogs([...workouts.log, ...others.map((o) => o.entry)], records.workouts.map((w) => w.entry)),
+    [workouts.log, others, records.workouts],
+  );
   useEffect(() => {
     if (!isOpen || !recorder || !programId || !records.ready) return;
     const day = localDay(Date.now());
@@ -130,14 +136,14 @@ export default function ClientHome({
   }, []);
 
   const running = states?.findIndex((s) => s.running) ?? -1;
-  const doneToday = states ? workouts.log.find((e) => localDay(e.finishedAt) === today) : undefined;
+  const doneToday = states?.findIndex((s) => s.last?.day === today) ?? -1;
   const asks =
     days.length === 0
       ? t(lang, "prog.noExercises")
       : running >= 0
         ? t(lang, "home.carryOn", { day: days[running].title })
-        : doneToday && days[doneToday.dayNumber - 1]
-          ? t(lang, "home.doneToday", { day: days[doneToday.dayNumber - 1].title })
+        : doneToday >= 0
+          ? t(lang, "home.doneToday", { day: days[doneToday].title })
           : page.asksForToday
             ? t(lang, "home.whichDay")
             : t(lang, "home.thisIs", { month: monthName(lang, page.monthStart) });
@@ -194,11 +200,8 @@ export default function ClientHome({
           lang={lang}
           href={`${base}/progress`}
           today={workouts.ready ? today : page.today}
-          programId={program.id}
-          programIds={readOnly ? NOTHING : page.programIds}
           ready={states !== null}
-          log={workouts.log}
-          server={records.workouts}
+          log={everything}
         />
       )}
 
@@ -309,7 +312,7 @@ export default function ClientHome({
       )}
 
       {days.length > 0 && (
-        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} saved={!readOnly} pain={pain} onClose={closeDay} />
+        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} log={everything} saved={!readOnly} pain={pain} onClose={closeDay} />
       )}
     </main>
   );
@@ -340,29 +343,17 @@ function WeekStrip({
   lang,
   href,
   today,
-  programId,
-  programIds,
   ready,
   log,
-  server,
 }: {
   lang: Lang;
   href: string;
   today: string;
-  programId: string;
-  programIds: readonly string[];
   /** The phone was read. */
   ready: boolean;
-  /** The open program's workouts. */
   log: readonly WorkoutLogEntry[];
-  server: ProgramPage["records"]["workouts"];
 }) {
-  const others = useMemo(
-    () => (ready ? programIds.filter((id) => id !== programId).flatMap((id) => readWorkoutLog(id)) : []),
-    [ready, programId, programIds],
-  );
-  const all = mergeLogs([...log, ...others], server.map((w) => w.entry));
-  const week = trainingWeek(lang, ready ? all.map((e) => localDay(e.finishedAt)) : [], today);
+  const week = trainingWeek(lang, ready ? log.map((e) => localDay(e.finishedAt)) : [], today);
   const count = ready ? weekCountText(lang, week.workouts) : "";
   const trained = week.dots.filter((d) => d.trained).map((d) => d.name);
   return (

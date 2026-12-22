@@ -63,6 +63,9 @@ export interface ExerciseAsk {
   off: boolean;
 }
 
+/** What a record needs of an exercise. Kept with a running workout too: Alişan may change the day meanwhile. */
+export type RecordAsk = Pick<ExerciseAsk, "key" | "name" | "units" | "optional" | "off">;
+
 const toSec = (value: number, unit: "sec" | "min") => (unit === "min" ? value * 60 : value);
 
 /**
@@ -98,7 +101,7 @@ export function exerciseAsk(exercise: WorkoutExerciseInput): ExerciseAsk {
 }
 
 /** The exercise has a timer (a hold inside a rep dose is not one). */
-export const isTimed = (ask: ExerciseAsk | undefined): boolean => Boolean(ask) && ask!.kind === "time" && ask!.highSec > 0;
+export const isTimed = (ask: Pick<ExerciseAsk, "kind" | "highSec"> | undefined): boolean => ask?.kind === "time" && ask.highSec > 0;
 
 /** One unit ("Mark as done"), "Set 1".."Set N", left / right side, or sides inside sets. */
 export type TickLayout = "single" | "sets" | "sides" | "set-sides";
@@ -224,12 +227,14 @@ export interface WorkoutTimer {
 }
 
 export interface WorkoutSession {
+  /** The id its record will have, given with the first tick: two tabs that write it down write the same one. */
+  id: string | null;
   /** The first tap on the stopwatch or the first tick; null = only looking so far. */
   startedAt: number | null;
   /** The stopwatch: baseMs + (now - since) while it runs. */
   baseMs: number;
   since: number | null;
-  /** The last tick or untick, else the start. The auto-close uses it. */
+  /** The last tick or untick, else the start, or the first skip before it. The auto-close uses it. */
   lastTickAt: number | null;
   /** Ticked units per position, 0..units. */
   ticks: number[];
@@ -269,6 +274,7 @@ export type WorkoutInput = WorkoutAction extends infer A ? (A extends { now: num
 
 export function newSession(asks: readonly ExerciseAsk[], at = 0): WorkoutSession {
   return {
+    id: null,
     startedAt: null,
     baseMs: 0,
     since: null,
@@ -287,18 +293,18 @@ const inRange = (asks: readonly ExerciseAsk[], position: number) =>
 export const isStarted = (s: WorkoutSession): boolean => s.startedAt !== null;
 export const hasTicks = (s: WorkoutSession): boolean => s.ticks.some((n) => n > 0);
 
-export const isComplete = (s: WorkoutSession, asks: readonly ExerciseAsk[], i: number): boolean =>
+export const isComplete = (s: WorkoutSession, asks: readonly Pick<RecordAsk, "units">[], i: number): boolean =>
   (s.ticks[i] ?? 0) >= (asks[i]?.units ?? 1);
 
 /** Must be done today: not optional, not skipped by Alişan. */
-export const isRequired = (asks: readonly ExerciseAsk[], i: number): boolean => !asks[i]?.optional && !asks[i]?.off;
+export const isRequired = (asks: readonly RecordAsk[], i: number): boolean => !asks[i]?.optional && !asks[i]?.off;
 
 /** Nothing left to do here: ticked, skipped by the client or skipped by Alişan. */
-export const isSettled = (s: WorkoutSession, asks: readonly ExerciseAsk[], i: number): boolean =>
+export const isSettled = (s: WorkoutSession, asks: readonly RecordAsk[], i: number): boolean =>
   Boolean(asks[i]?.off) || Boolean(s.skipped[i]) || isComplete(s, asks, i);
 
 /** Still open today: required, not fully ticked, and not left out because it hurt. In order. */
-export const notTicked = (s: WorkoutSession, asks: readonly ExerciseAsk[]): number[] =>
+export const notTicked = (s: WorkoutSession, asks: readonly RecordAsk[]): number[] =>
   asks.map((_, i) => i).filter((i) => isRequired(asks, i) && !s.skipped[i] && !isComplete(s, asks, i));
 
 /**
@@ -306,7 +312,7 @@ export const notTicked = (s: WorkoutSession, asks: readonly ExerciseAsk[]): numb
  * exercise below it (an optional one too), else the first required one left
  * above, else null (offer Finish).
  */
-export function nextPosition(s: WorkoutSession, asks: readonly ExerciseAsk[], from: number): number | null {
+export function nextPosition(s: WorkoutSession, asks: readonly RecordAsk[], from: number): number | null {
   for (let j = from + 1; j < asks.length; j++) if (!isSettled(s, asks, j)) return j;
   for (let j = 0; j < Math.min(from, asks.length); j++) {
     if (isRequired(asks, j) && !isSettled(s, asks, j)) return j;
@@ -322,14 +328,17 @@ export const stopwatchMs = (s: WorkoutSession, now: number): number =>
 /** Any tick starts the stopwatch, also a paused one. */
 function running(s: WorkoutSession, now: number): WorkoutSession {
   if (s.since !== null) return s;
-  return { ...s, startedAt: s.startedAt ?? now, since: now, lastTickAt: s.lastTickAt ?? now };
+  if (s.startedAt === null) return { ...s, startedAt: now, since: now, lastTickAt: now };
+  return { ...s, since: now, lastTickAt: s.lastTickAt ?? now };
 }
+
+/** When a workout ended: now, or at its last tick when the phone was forgotten after it (a Sunday evening finished on Monday). */
+export const endedAt = (s: WorkoutSession, now: number): number =>
+  s.lastTickAt !== null && now - s.lastTickAt > FORGOTTEN_MS ? s.lastTickAt : now;
 
 /** The seconds a finished workout took (see FORGOTTEN_MS), at least one. */
 export function workoutSeconds(s: WorkoutSession, finishedAt: number): number {
-  const last = s.lastTickAt ?? finishedAt;
-  const end = finishedAt - last > FORGOTTEN_MS ? last : finishedAt;
-  return Math.max(1, Math.round(stopwatchMs(s, end) / 1000));
+  return Math.max(1, Math.round(stopwatchMs(s, endedAt(s, finishedAt)) / 1000));
 }
 
 // --- the timer --------------------------------------------------------------
@@ -470,7 +479,8 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
       const { position } = action;
       if (!inRange(asks, position) || asks[position].off || !(asks[position].optional || action.hurts)) return s;
       if (s.skipped[position] || isComplete(s, asks, position)) return s;
-      return { ...s, skipped: withAt(s.skipped, position, true), timer: s.timer?.position === position ? null : s.timer };
+      const timer = s.timer?.position === position ? null : s.timer;
+      return { ...s, skipped: withAt(s.skipped, position, true), timer, lastTickAt: s.lastTickAt ?? now };
     }
 
     case "timer": {
@@ -502,7 +512,7 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
   }
 }
 
-/** A started workout whose last tick is more than 12 h old: closed on the next load. */
+/** Nothing was ticked, or skipped, for more than 12 h: closed the next time somebody looks. */
 export const isStale = (s: WorkoutSession, now: number): boolean =>
   now - (s.lastTickAt ?? s.startedAt ?? now) > WORKOUT_AUTO_CLOSE_MS;
 
@@ -554,7 +564,7 @@ export interface WorkoutLogEntry {
 /** The record of a finished (or auto-closed) workout; null when nothing was ticked. */
 export function finishEntry(
   s: WorkoutSession,
-  asks: readonly ExerciseAsk[],
+  asks: readonly RecordAsk[],
   { id, dayNumber, dayTitle }: { id: string; dayNumber: number; dayTitle: string },
   finishedAt: number,
 ): WorkoutLogEntry | null {
@@ -603,10 +613,6 @@ export function mergeLogs(phone: readonly WorkoutLogEntry[], server: readonly Wo
   const ids = new Set(phone.map((e) => e.id));
   return [...phone, ...server.filter((e) => !ids.has(e.id))].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, WORKOUT_LOG_MAX);
 }
-
-/** The newest entry for a day ("Last done Thursday, 46 min"), or null. */
-export const lastEntryFor = (log: readonly WorkoutLogEntry[], dayNumber: number): WorkoutLogEntry | null =>
-  log.find((e) => e.dayNumber === dayNumber) ?? null;
 
 const isInt = (v: unknown, min = 0): v is number => typeof v === "number" && Number.isInteger(v) && v >= min;
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -703,8 +709,29 @@ export function dayFingerprint(names: readonly string[]): string {
   return `${names.length}-${fnv1a(JSON.stringify(names))}`;
 }
 
-export function serializeSession(s: WorkoutSession, fingerprint: string): string {
-  return JSON.stringify({ v: WORKOUT_STORAGE_VERSION, fp: fingerprint, ...s });
+/** The day a running workout belongs to, as it was when it was last saved. */
+export interface TrainedDay {
+  title: string;
+  asks: readonly RecordAsk[];
+}
+
+export function serializeSession(s: WorkoutSession, fingerprint: string, day?: TrainedDay): string {
+  const kept = day && { title: day.title, asks: day.asks.map(({ key, name, units, optional, off }) => ({ key, name, units, optional, off })) };
+  return JSON.stringify({ v: WORKOUT_STORAGE_VERSION, fp: fingerprint, ...s, ...(kept && { day: kept }) });
+}
+
+/** The day kept with a stored workout and its fingerprint; null for one of the old list, or a broken one. */
+export function parseTrainedDay(raw: string): (TrainedDay & { fingerprint: string }) | null {
+  const o = storedObject(raw);
+  const day = o?.day as { title?: unknown; asks?: unknown } | undefined;
+  if (typeof o?.fp !== "string" || !day || typeof day !== "object" || typeof day.title !== "string" || !Array.isArray(day.asks)) return null;
+  const asks: RecordAsk[] = [];
+  for (const row of day.asks as unknown[]) {
+    const { key, name, units, optional, off } = (row ?? {}) as Record<string, unknown>;
+    if (typeof key !== "string" || typeof name !== "string" || !isInt(units, 1)) return null;
+    asks.push({ key, name, units, optional: optional === true, off: off === true });
+  }
+  return { title: day.title, asks, fingerprint: o.fp };
 }
 
 function storedObject(raw: string | null | undefined): Record<string, unknown> | null {
@@ -732,7 +759,7 @@ const isBools = (v: unknown, n: number): v is boolean[] =>
 export function parseStoredSession(
   raw: string | null | undefined,
   fingerprint: string,
-  asks: readonly ExerciseAsk[],
+  asks: readonly (Pick<ExerciseAsk, "units"> & Partial<Pick<ExerciseAsk, "kind" | "highSec">>)[],
 ): WorkoutSession | null {
   const o = storedObject(raw);
   const n = asks.length;
@@ -745,6 +772,7 @@ export function parseStoredSession(
     const open = isInt(o.open) && o.open < n ? o.open : null;
     const first = ticks.findIndex((t, i) => t < asks[i].units);
     return {
+      id: null,
       startedAt: o.startedAt,
       baseMs: 0,
       since: o.startedAt,
@@ -764,11 +792,13 @@ export function parseStoredSession(
     const t = o.timer as Record<string, unknown>;
     if (typeof t !== "object" || !isInt(t.position) || t.position >= n || !isTime(t.baseMs)) return null;
     if (!(t.since === null || isTime(t.since)) || (t.phase !== "prep" && t.phase !== "run")) return null;
-    if (isTimed(asks[t.position])) {
+    const { kind = "free", highSec = 0 } = asks[t.position];
+    if (isTimed({ kind, highSec })) {
       timer = { position: t.position, phase: t.phase, baseMs: t.baseMs, since: t.since as number | null };
     }
   }
   return {
+    id: typeof o.id === "string" && o.id ? o.id : null,
     startedAt: o.startedAt as number | null,
     baseMs: o.baseMs,
     since: o.since as number | null,

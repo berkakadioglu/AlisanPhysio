@@ -7,7 +7,8 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { addToOutbox, withoutSent } from "@/lib/outbox";
-import { RECORDS_PER_SEND, type RecordItem } from "@/lib/records";
+import { RECORDS_PER_SEND, workoutItem, type RecordItem } from "@/lib/records";
+import type { WorkoutLogEntry } from "@/lib/workout";
 import { readOutbox, writeOutbox } from "./workout-storage";
 
 const ADDRESS = "/dashboard/records";
@@ -98,6 +99,17 @@ export function sendRecords(client: string): Promise<void> {
 export function record(client: string, item: RecordItem): void {
   keep(client, addToOutbox(stored(client), item));
   void sendRecords(client);
+}
+
+/**
+ * A finished workout, on the day the client finished it. `later`: signed out
+ * already, it only waits here for the next time they sign in.
+ */
+export function recordWorkout(client: string, program: string, entry: WorkoutLogEntry, later = false): void {
+  const item = workoutItem(program, entry);
+  if (!item) return;
+  if (later) keep(client, addToOutbox(stored(client), item));
+  else record(client, item);
 }
 
 function subscribe(listener: () => void) {

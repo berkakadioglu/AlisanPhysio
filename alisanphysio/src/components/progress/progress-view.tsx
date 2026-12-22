@@ -5,7 +5,7 @@
  * program; body measurements wait in a sheet. Counts what the server has and
  * what only this phone knows yet, like the week on the home.
  */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Ruler } from "lucide-react";
 import { MeasurementsSheet } from "@/app/dashboard/progress/measurements";
@@ -15,16 +15,18 @@ import { useNow } from "@/components/deck/use-now";
 import { SHEET_BUTTON_MAIN } from "@/components/sheet";
 import MonthGrid from "@/components/training/month-grid";
 import WeekRow from "@/components/training/week-row";
-import { useOutbox } from "@/components/workout/outbox";
-import { readWorkoutLog } from "@/components/workout/workout-storage";
+import { recordWorkout, useOutbox } from "@/components/workout/outbox";
+import { usePhoneLogs } from "@/components/workout/use-phone-logs";
 import { perDay, totals } from "@/lib/client-training";
 import { t, workoutsCount, type Lang } from "@/lib/i18n";
 import { nextMonthISO } from "@/lib/month";
 import { amountText, dayLine, monthsWith, weekStory, withPhone } from "@/lib/progress";
 import type { ProgressPageData } from "@/lib/progress-data";
 import { addDays, localDay, monthName } from "@/lib/week";
+import type { WorkoutLogEntry } from "@/lib/workout";
 import styles from "./progress.module.css";
 
+const NOTHING: readonly string[] = [];
 const HEADING = "font-display text-[21px] font-extrabold leading-tight tracking-tight text-foreground";
 const ARROW =
   "grid size-11 place-items-center rounded-full bg-pill text-foreground transition active:scale-95 disabled:opacity-35 motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-brand";
@@ -48,15 +50,16 @@ export default function ProgressView({
   const onPhone = now > 0 && !readOnly;
   const today = onPhone ? localDay(now) : data.today;
   // Workouts that still wait are sent from here too.
-  useOutbox(readOnly || !training.ready ? null : clientId);
-  const workouts = useMemo(
-    () =>
-      withPhone(
-        training.workouts,
-        onPhone ? programIds.flatMap((id) => readWorkoutLog(id).map((entry) => ({ program: id, entry }))) : [],
-      ),
-    [training.workouts, programIds, onPhone],
+  const recorder = readOnly || data.staff ? null : clientId;
+  useOutbox(training.ready ? recorder : null);
+  const onClosed = useCallback(
+    (program: string, entry: WorkoutLogEntry) => {
+      if (recorder) recordWorkout(recorder, program, entry);
+    },
+    [recorder],
   );
+  const phone = usePhoneLogs(readOnly ? NOTHING : programIds, onClosed);
+  const workouts = useMemo(() => withPhone(training.workouts, phone), [training.workouts, phone]);
   const story = weekStory(lang, workouts, today);
 
   const current = `${today.slice(0, 7)}-01`;

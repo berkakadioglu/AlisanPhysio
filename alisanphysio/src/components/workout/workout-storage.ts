@@ -12,26 +12,27 @@
  * - A session the old list left behind (v2) is read once and moves to v3 with
  *   its next save; round 1's `twa-workout:v1:` sessions are removed.
  * - Every call is wrapped: Safari private mode, a full quota or blocked site
- *   data only mean nothing is kept. A session that can't be used (another
- *   version, another day, broken, finished) is removed silently.
+ *   data only mean nothing is kept. What a stored session is worth today is
+ *   decided by lib/workout-keep.
  */
 import { outboxKey, parseOutbox, serializeOutbox } from "@/lib/outbox";
 import type { RecordItem } from "@/lib/records";
 import {
   LEGACY_WORKOUT_PREFIX,
   parseLog,
-  parseStoredSession,
   serializeLog,
-  serializeSession,
+  WORKOUT_STORAGE_VERSION,
   workoutLogKey,
   workoutStorageKey,
-  type ExerciseAsk,
   type WorkoutLogEntry,
-  type WorkoutSession,
 } from "@/lib/workout";
+import type { StoredWorkout } from "@/lib/workout-keep";
 
 /** The old list's session format, still read. */
 const LIST_VERSION = 2;
+
+/** The keys of a program's running workouts, without the day number. */
+const sessionPrefix = (scope: string, version: number) => workoutStorageKey(scope, 0, version).slice(0, -1);
 
 /** The browser's localStorage, or null (server, blocked, or the accessor throws). */
 function storage(): Storage | null {
@@ -42,41 +43,46 @@ function storage(): Storage | null {
   }
 }
 
-/** The stored session for this day, or null (an unusable one is removed). Never throws. */
-export function readStoredWorkout(
-  scope: string | null,
-  dayNumber: number,
-  fingerprint: string,
-  asks: readonly ExerciseAsk[],
-): WorkoutSession | null {
-  if (!scope) return null;
+/** Every running workout of this program on the phone, as it was written. Never throws. */
+export function readStoredWorkouts(scope: string | null): StoredWorkout[] {
+  if (!scope) return [];
   const store = storage();
-  if (!store) return null;
+  if (!store) return [];
+  const found = new Map<number, string>();
   try {
-    for (const key of [workoutStorageKey(scope, dayNumber), workoutStorageKey(scope, dayNumber, LIST_VERSION)]) {
-      const raw = store.getItem(key);
-      if (raw === null) continue;
-      const session = parseStoredSession(raw, fingerprint, asks);
-      if (session) return session;
-      store.removeItem(key);
+    const keys = Array.from({ length: store.length }, (_, i) => store.key(i));
+    for (const version of [LIST_VERSION, WORKOUT_STORAGE_VERSION]) {
+      const prefix = sessionPrefix(scope, version);
+      for (const key of keys) {
+        const dayNumber = key?.startsWith(prefix) ? Number(key.slice(prefix.length)) : 0;
+        const raw = dayNumber >= 1 ? store.getItem(key!) : null;
+        if (raw !== null) found.set(dayNumber, raw);
+      }
     }
-    return null;
   } catch {
-    return null;
+    /* what could be read */
+  }
+  return [...found].map(([dayNumber, raw]) => ({ dayNumber, raw })).sort((x, y) => x.dayNumber - y.dayNumber);
+}
+
+/** Keep a day's running workout (lib/workout's serializeSession); false when the phone did not take it. Never throws. */
+export function writeStoredWorkout(scope: string | null, dayNumber: number, raw: string): boolean {
+  if (!scope || forgotten.has(scope)) return false;
+  const store = storage();
+  if (!store) return false;
+  try {
+    store.setItem(workoutStorageKey(scope, dayNumber), raw);
+    store.removeItem(workoutStorageKey(scope, dayNumber, LIST_VERSION));
+    return true;
+  } catch {
+    return false;
   }
 }
 
-/** Keep this day's running session (positions only). Never throws. */
-export function writeStoredWorkout(scope: string | null, dayNumber: number, session: WorkoutSession, fingerprint: string): void {
-  if (!scope || forgotten.has(scope)) return;
-  const store = storage();
-  if (!store) return;
-  try {
-    store.setItem(workoutStorageKey(scope, dayNumber), serializeSession(session, fingerprint));
-    store.removeItem(workoutStorageKey(scope, dayNumber, LIST_VERSION));
-  } catch {
-    /* quota or private mode: the workout still runs, it just isn't kept */
-  }
+/** Whether this change of the storage (another tab made it) is about these programs' workouts. */
+export function isWorkoutKey(key: string | null, scopes: readonly string[]): boolean {
+  if (key === null) return true;
+  return scopes.some((scope) => key === workoutLogKey(scope) || key.startsWith(sessionPrefix(scope, WORKOUT_STORAGE_VERSION)));
 }
 
 /** Forget this day's session (Finish, auto-close). Never throws. */
@@ -156,7 +162,7 @@ export function forgetWorkouts(scopes: readonly string[]): void {
     const keys = Array.from({ length: store.length }, (_, i) => store.key(i)).filter((key): key is string => key !== null);
     for (const scope of scopes) {
       const log = workoutLogKey(scope);
-      const days = [workoutStorageKey(scope, 0), workoutStorageKey(scope, 0, LIST_VERSION)].map((key) => key.slice(0, -1));
+      const days = [WORKOUT_STORAGE_VERSION, LIST_VERSION].map((version) => sessionPrefix(scope, version));
       for (const key of keys) if (key === log || days.some((prefix) => key.startsWith(prefix))) store.removeItem(key);
     }
   } catch {

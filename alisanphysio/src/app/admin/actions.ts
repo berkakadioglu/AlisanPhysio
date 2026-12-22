@@ -10,6 +10,7 @@ import { membershipUpdateFields } from "@/lib/membership";
 import { isMonthStart } from "@/lib/month";
 import { getLang } from "@/lib/i18n-server";
 import { readyPassword } from "@/lib/ready-password";
+import { emailKey } from "@/lib/sign-in-server";
 import type { Role } from "@/lib/types";
 
 const ROLES: Role[] = ["admin", "manager", "client"];
@@ -195,11 +196,13 @@ export async function resetClientPassword(input: {
   }
 
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.updateUserById(input.clientId, { password });
+  const { data: updated, error } = await admin.auth.admin.updateUserById(input.clientId, { password });
   if (error) return { ok: false, error: error.message };
-  // Whoever ran out of tries starts fresh with the new password.
+  // Whoever ran out of tries, by name or by email, starts fresh with the new password.
   const username = await loadUsername(supabase, input.clientId);
-  if (username) await admin.from("sign_in_tries").delete().eq("username", username);
+  const email = updated.user?.email;
+  const keys = [username, email && emailKey(email)].filter((key) => typeof key === "string");
+  if (keys.length) await admin.from("sign_in_tries").delete().in("username", keys);
 
   return { ok: true };
 }

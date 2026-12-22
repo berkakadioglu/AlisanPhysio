@@ -9,7 +9,8 @@ import { useEffect, useMemo } from "react";
 import { pageTitle } from "@/lib/brand";
 import type { ViewDay } from "@/lib/programme-view";
 import { localDay } from "@/lib/week";
-import { isStarted, lastEntryFor, type WorkoutLogEntry } from "@/lib/workout";
+import { dayOfWorkout } from "@/lib/client-training";
+import { isStarted, type WorkoutLogEntry } from "@/lib/workout";
 import { useNow } from "@/components/deck/use-now";
 import { useDayWorkouts } from "@/components/workout/use-day-workouts";
 import type { DayState } from "./day-cards";
@@ -43,8 +44,10 @@ export function useProgramme({
   /** Null until the phone was read. */
   const states = useMemo<DayState[] | null>(() => {
     if (!workouts.ready || !now) return null;
+    const titles = days.map((day) => day.title);
     return days.map((_, i) => {
-      const last = lastEntryFor(workouts.log, i + 1);
+      // By title first: Alişan may have put another day in front.
+      const last = workouts.log.find((entry) => dayOfWorkout(entry, titles) === i) ?? null;
       return {
         running: isStarted(workouts.sessionFor(i)),
         last: last && { day: localDay(last.finishedAt), seconds: last.seconds },

@@ -29,7 +29,6 @@ const {
   tickLayout,
   finishEntry,
   addLogEntry,
-  lastEntryFor,
   serializeLog,
   parseLog,
   workoutStorageKey,
@@ -173,6 +172,7 @@ test("tickLayout: one unit, sets, sides, sets x sides", () => {
 test("a new session: nothing started, nothing ticked, the first exercise", () => {
   const s = newSession(ASKS);
   assert.deepEqual(s, {
+    id: null,
     startedAt: null,
     baseMs: 0,
     since: null,
@@ -433,8 +433,6 @@ test("log: newest first, the same record only once, a limit, the last one per da
   for (const e of [entry("a", T0), entry("c", T0 + 2000, 2), entry("b", T0 + 1000)]) log = addLogEntry(log, e);
   assert.deepEqual(log.map((e) => e.id), ["c", "b", "a"]);
   assert.equal(addLogEntry(log, entry("b", T0 + 1000)).length, 3, "the same id replaces itself");
-  assert.equal(lastEntryFor(log, 1).id, "b");
-  assert.equal(lastEntryFor(log, 3), null);
   for (let k = 0; k < WORKOUT_LOG_MAX + 5; k++) log = addLogEntry(log, entry(`n${k}`, T0 + 10_000 + k));
   assert.equal(log.length, WORKOUT_LOG_MAX);
 });

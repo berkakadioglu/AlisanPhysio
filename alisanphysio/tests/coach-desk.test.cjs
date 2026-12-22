@@ -135,7 +135,7 @@ test("every pain desk action asks who it is first, and checks the ids it gets", 
 
 test("a report is never marked seen while the page is only being drawn or fetched ahead", () => {
   assert.doesNotMatch(read("app/admin/pain-reports/page.tsx"), /markReportSeen|\.update\(/);
-  assert.match(read("app/admin/pain-reports/report-detail.tsx"), /useEffect\(\(\) => \{\s*if \(unseen[^}]*markReportSeen/);
+  assert.match(read("app/admin/pain-reports/report-detail.tsx"), /useEffect\(\(\) => \{\s*if \(!chosen && !matchMedia[^;]*return;[\s\S]{0,600}?if \(unseen\) void markReportSeen/);
 });
 
 test("the client's words are text, never HTML", () => {

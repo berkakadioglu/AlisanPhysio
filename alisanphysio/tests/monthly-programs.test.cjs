@@ -11,10 +11,9 @@ const { DEMO_DATA } = require("../src/lib/demo-data.ts");
 
 test("calendar month boundary follows Toronto, not the coach or UTC", () => {
   const now = new Date("2026-10-01T01:00:00Z");
-  assert.equal(month.bucketForMonthStart("2026-09-01", now, "America/Toronto"), "current");
-  assert.equal(month.bucketForMonthStart("2026-09-01", now, "Europe/Istanbul"), "past");
-  assert.equal(month.bucketForMonthStart("2026-10-01", now, "America/Toronto"), "upcoming");
-  assert.equal(month.bucketForMonthStart("2026-08-01", now, "America/Toronto"), "past");
+  assert.equal(month.thisMonthISO(now, "America/Toronto"), "2026-09-01");
+  assert.equal(month.thisMonthISO(now, "Europe/Istanbul"), "2026-10-01");
+  assert.equal(month.localToday(now, "America/Toronto"), "2026-09-30");
 });
 test("review window: exact last seven dates for 28/29/30/31-day months", () => {
   for (const [key, first, last] of [["2026-02-01",22,28],["2028-02-01",23,29],["2026-09-01",24,30],["2026-12-01",25,31]]) {

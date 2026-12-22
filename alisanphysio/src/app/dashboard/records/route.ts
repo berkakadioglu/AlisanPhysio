@@ -33,9 +33,11 @@ async function write(db: Db, clientId: string, item: RecordItem): Promise<DbErro
       return error?.code === DUPLICATE ? null : error;
     }
     case "pain": {
+      // The change first: once the program is gone a new row is refused, but the old report still takes it.
+      const change = await db.from("pain_reports").update(painChanges(item.report)).eq("id", item.id).eq("client_id", clientId).select("id");
+      if (change.error || change.data.length > 0) return change.error;
       const { error } = await db.from("pain_reports").insert(painInsert(clientId, item.report));
-      if (error?.code !== DUPLICATE) return error;
-      return (await db.from("pain_reports").update(painChanges(item.report)).eq("id", item.id).eq("client_id", clientId)).error;
+      return error?.code === DUPLICATE ? null : error;
     }
     case "fine":
       return (

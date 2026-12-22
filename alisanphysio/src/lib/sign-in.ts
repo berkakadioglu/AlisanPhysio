@@ -23,7 +23,7 @@ export interface SignInParts<User> {
 }
 
 /** Every "no" takes at least this long, so its speed says nothing. */
-export const SLOWEST_NO_MS = 900;
+export const SLOWEST_NO_MS = 1500;
 /** Nobody has this address: an unknown name goes the same way as a known one. */
 const NOBODY = "nobody@client.invalid";
 
@@ -59,7 +59,7 @@ export async function trySignIn<User>(
     return { ok: true, user: result.user };
   }
   const reason = "failed" in result ? result.failed : "wrong";
-  // The service did not answer: that was nobody's wrong password.
-  if (reason === "down" && tried !== null) await parts.forgetTry(tried);
+  // The service did not answer, or was too busy to look: nobody's wrong password.
+  if (reason !== "wrong" && tried !== null) await parts.forgetTry(tried);
   return no(reason);
 }

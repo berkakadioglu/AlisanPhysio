@@ -1,5 +1,4 @@
 /** Calendar periods use the viewer's IANA timezone; date keys never use UTC instants. */
-export type Bucket = "past" | "current" | "upcoming";
 export const DEFAULT_PROGRAM_TIMEZONE = "Europe/Istanbul";
 
 export function programTimeZone(value?: string | null): string {
@@ -39,12 +38,6 @@ export function nextMonthISO(iso: string): string { return addMonths(iso, 1); }
 
 export function daysInMonth(iso: string): number {
   return new Date(Date.parse(nextMonthISO(iso)) - 86_400_000).getUTCDate();
-}
-
-export function bucketForMonthStart(iso: string, now = new Date(), timeZone?: string | null): Bucket {
-  if (!isMonthStart(iso)) throw new RangeError("Invalid month");
-  const current = thisMonthISO(now, timeZone);
-  return iso < current ? "past" : iso > current ? "upcoming" : "current";
 }
 
 /** Exactly the last seven calendar dates, inclusive through local month-end. */

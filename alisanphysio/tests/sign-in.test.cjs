@@ -87,6 +87,11 @@ test("without the table nothing is counted and signing in works; an outage count
   const outage = world({ down: true });
   assert.deepEqual(await trySignIn({ identifier: "deniz-celik", password: PASSWORD }, outage.parts), { ok: false, reason: "down" });
   assert.equal(outage.log.tries.size, 0);
+  // Too busy to look at it is not a wrong password either.
+  const busy = world();
+  busy.parts.checkPassword = async () => ({ failed: "wait" });
+  assert.deepEqual(await trySignIn({ identifier: "deniz-celik", password: PASSWORD }, busy.parts), { ok: false, reason: "wait" });
+  assert.equal(busy.log.tries.size, 0);
 });
 
 test("empty or odd input is a plain wrong, and an email is never counted by its address", async () => {

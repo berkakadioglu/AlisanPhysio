@@ -1,8 +1,8 @@
 # AlisanPhysio (Train with Alisan)
 
 A coaching platform for a physiotherapist / personal trainer (Alişan): a public
-bilingual marketing site, a client dashboard (monthly programmes, nutrition,
-progress, appointments) and a staff area where the coach authors programmes,
+bilingual marketing site, the client's program (one page like a chat, workouts
+one exercise per screen, progress, nutrition) and a staff area where the coach authors programmes,
 nutrition plans and reusable content. The app lives in the `alisanphysio/`
 subdirectory — run all commands from there.
 
@@ -29,29 +29,45 @@ subdirectory — run all commands from there.
     page `/fms` (same `components/free-call-booking.tsx`), the assessment
     request form, and `/demo` (static sample data from `lib/demo-data.ts`,
     no database access).
-  - `app/dashboard` — client-facing (this-month programme, past/upcoming,
-    programme detail, nutrition, progress, appointments, profile, monthly
-    review).
-  - `app/admin` — staff area: clients list + client detail (incl. nutrition
-    editor and read-only **view-as-client** at `clients/[id]/view/*`),
+  - `app/[username]` and `app/[username]/[month]` — a client's own address
+    (`trainwithalisan.com/deniz-celik/december-2026`): signed out it is the
+    sign-in page, signed in it leads to the program. It answers the same for a
+    name nobody has. `app/preview` draws the pictures of link previews.
+    `app/p/[token]` is the private link without an account.
+  - `app/dashboard` — the client: `page.tsx` = this month's program,
+    `[programId]` = another month, `?day=N` = that day's workout; `progress`,
+    `nutrition`, the monthly `review`, and `records` (POST: finished workouts
+    and pain reports arrive here). There is no overview, schedule or profile
+    page; old addresses redirect in `next.config.ts`.
+  - `app/admin` — staff area: the month shelf (`page.tsx`: who still needs a
+    program for the month), client page (`clients/[id]`, incl. nutrition editor
+    and read-only **view-as-client** at `clients/[id]/view/*`), `pain-reports/`,
     programmes (catalogue programmes + **Saved days**, under `programs/`),
-    exercise library, food library, assessment requests (`requests/`), FMS
-    bookings (`fms/`), scheduling (`availability/`), and PDF export route
-    handlers (`export/`). `admin/templates/*` only redirects: Day Templates
-    became the Saved days tab of Programmes.
+    exercise library, food library, `requests/` and `fms/` (one header entry,
+    two tabs), and PDF export route handlers (`export/`). `admin/templates/*`
+    only redirects: Day Templates became the Saved days tab of Programmes.
+  - `components` — `client-home/` (chat, tabs, account sheet), `programme-view/`
+    (days; `use-programme.ts` is shared by the home and `/p`), `deck/` (the
+    workout), `workout/` (the phone's storage, outbox), `pain/`, `progress/`,
+    `training/` (month and week rows, both sides), `sheet.tsx` (every sheet).
   - `lib` — Supabase clients (incl. a **server-only service-role** admin client
     in `supabase/admin.ts`), `i18n.ts` (a `t()` helper + `en`/`tr` catalogs),
     `i18n-server.ts` (`getLang()`), `admin-auth.ts` (`requireStaff` /
     `requireAdmin`), `rich-text.ts` (Markdown-subset coaching text),
     `scheduling.ts` (IANA time-zone maths), `pdf/` (react-pdf export),
     `saved-days.ts`, `templates.ts`, `catalog-programs.ts`, `nutrition*.ts`,
-    `types.ts`.
+    `types.ts`; and, pure and tested without a browser: `workout.ts` +
+    `workout-keep.ts` (a running workout, and what happens to it when the
+    program changes), `records.ts`, `adjustments.ts`, `pain*.ts`, `shelf.ts`,
+    `program-home.ts`, `progress.ts`, `sign-in.ts`, `client-address.ts`. The
+    matching `*-data.ts` files do the queries.
   - `proxy.ts` — the route guard / middleware. **Lives at `src/proxy.ts`** (not
-    the repo root) — Next 16 silently ignores it elsewhere. It is the
-    membership-gate enforcement point.
+    the repo root) — Next 16 silently ignores it elsewhere. Two gates: signing
+    in, and staff only for `/admin`.
   - `app/globals.css` — design tokens (CSS variables) that are the single source
     of truth for all colors and drive both light and dark modes.
-- `supabase/migrations` holds `0001`–`0022`; `supabase/seed_*.sql` are manual
+- `supabase/migrations` holds `0001`–`0025` (0024 usernames, 0025 training
+  records, pain reports, adjustments); `supabase/seed_*.sql` are manual
   seed files. **Migrations are hand-run in order** by the maintainer in the
   Supabase SQL editor. Write new ones as numbered files and say exactly what to
   run — do not attempt to apply them yourself.
@@ -69,18 +85,20 @@ subdirectory — run all commands from there.
   staff get broad access via `is_staff()`. This is the security core.
 - **Public site:** EN/TR home funnel (plans + free 30-minute call booked inline,
   no account, visitor's time zone), `/fms`, the assessment request form, and the
-  `/demo` dashboard. Public copy: no em dashes, titles "<Page> | Train with
+  `/demo` dashboard (still the look of before V3). Public copy: no em dashes, titles "<Page> | Train with
   Alisan" (home: exactly "Train with Alisan"), Turkish uses "sen"
   (`tests/public-copy.test.cjs`).
-- **Client side:** dashboard (this-month programme + past/upcoming), programme
-  detail with embedded youtube-nocookie players and rich-text cues, progress
-  (weight/BMI chart + circumference measurements), profile (personal info,
-  complaints log), optional nutrition (per-client toggle, calories/macros),
-  appointments (book published slots or propose times, shown in the client's
-  time zone), a monthly-review flow, a notification bell, and a client-only
-  membership access gate.
-- **Staff side:** create/manage/delete clients (name, email, height, language,
-  membership tier + end-date, password reset), author programmes for ANY user
+- **Client side:** the program as a chat with Alişan (his note, his messages,
+  the days, earlier programs), workouts one exercise per screen (one video
+  player, sets, timers, "Hurts?"), Progress about showing up (never streaks,
+  scores or percentages) with body measurements in a sheet, optional nutrition
+  (per-client toggle), a monthly review in the month's last seven days. The
+  client side says "program" in English and "sen" in Turkish; sessions are
+  arranged on WhatsApp, not in the app.
+- **Staff side:** the shelf of the month, create/manage/delete clients (name,
+  username, email, height, language, password reset, a sign-in message to copy),
+  pain reports with an answer, skipping or changing one exercise of a running
+  program without touching the program itself, author programmes for ANY user
   (`programs.client_id` can be any profile — staff have "Personal Exercises" for
   themselves), a programme editor (Month → Day → Exercise, category-grouped
   exercise search, drag-and-drop ordering, copy-from-previous-month, month
@@ -88,10 +106,10 @@ subdirectory — run all commands from there.
   programme, update from a programme day), catalogue programmes (copied into a
   client's month), an exercise library with multi-category support, a food
   library, a per-client nutrition plan editor, PDF export, assessment-request
-  and FMS-booking management, scheduling (booking mode, published availability,
-  direct appointments, client proposals), and view-as-client.
-- **Membership tiers** (platinum/gold/silver/bronze + end date), **notifications**,
-  full **TR/EN i18n** (default EN, header toggle, `profiles.language`), and full
+  and FMS-booking management, and view-as-client. The programme editor is
+  exactly as Alişan wants it: don't redesign it.
+- The scheduling and availability tables are still in the database and unused.
+- **Notifications**, full **TR/EN i18n** (default EN, header toggle, `profiles.language`), and full
   **dark mode** (token-driven, system-preference default + header toggle).
 - **Theme:** "mono + khaki" — black / white / warm-grey base (bone canvas
   `#F4F3EF`, white cards; near-black in dark mode), solid ink buttons
@@ -116,6 +134,23 @@ subdirectory — run all commands from there.
 - **The session belongs to the server.** Signing in is a server action and only
   `proxy.ts` renews a session, so its cookies are httpOnly and last (Safari
   deletes a script's cookies after 7 days). No Supabase client in the browser.
+- **Ids change on save.** Saving a program deletes and rewrites its days and
+  exercises, so nothing that lasts may point at `program_days.id` or
+  `exercises.id`. Records, adjustments and pain reports use the program id, the
+  day's title and number, and the exercise's key (`lib/exercise-key.ts`) + name.
+- **Records are on the phone first.** A tick is saved in the phone's storage at
+  once and the storage is the truth (another tab may have changed it); only
+  `components/workout/workout-storage.ts` touches localStorage. A finished
+  workout waits in the outbox until the server has it and carries its own id, so
+  sending it twice is harmless. What was ticked is never thrown away, also not
+  when Alişan changed the day meanwhile (`lib/workout-keep.ts`).
+- **One player.** A workout has a single YouTube iframe that changes its video;
+  never one per exercise. Sounds and playing start from the client's tap.
+- **Pain reports are health data:** only the client and staff may read them, and
+  they never appear in a link preview, a PDF or a shared link.
+- **New code must survive an older database** (the maintainer runs migrations by
+  hand): a missing table or column means "not there yet" (`isMissing` in
+  `lib/records.ts`), never an error page.
 - **All new user-facing strings go through i18n** with BOTH English and natural
   (physio/fitness-appropriate) Turkish — add every key to `en` AND `tr`.
 - **Keep the mono + khaki theme and full dark-mode correctness** on every new
