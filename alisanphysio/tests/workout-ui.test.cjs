@@ -450,8 +450,8 @@ test("view-as-client keeps everything in memory: the dashboard passes the progra
 
 test("WhatsApp: no number is guessed; the link is wa.me with the encoded text, only for 8-15 digits", () => {
   const { COACH_WHATSAPP, coachWhatsAppUrl } = require("../src/lib/brand.ts");
-  assert.equal(COACH_WHATSAPP, "");
-  assert.equal(coachWhatsAppUrl("x"), null, "no number set: no button");
+  assert.match(COACH_WHATSAPP, /^\d{8,15}$/);
+  assert.equal(coachWhatsAppUrl("x"), `https://wa.me/${COACH_WHATSAPP}?text=x`);
   assert.equal(coachWhatsAppUrl("x", ""), null);
   const text = "Hi Alişan, Leg Curl hurts.";
   assert.equal(coachWhatsAppUrl(text, "905321234567"), "https://wa.me/905321234567?text=" + encodeURIComponent(text));

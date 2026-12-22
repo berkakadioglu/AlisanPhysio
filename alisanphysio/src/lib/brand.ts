@@ -26,12 +26,12 @@ export function pageTitle(page: string): string {
 }
 
 /**
- * Alişan's WhatsApp number for the client's "Tell Alişan" (after a workout)
- * and "Message Alişan" (Does it hurt?) buttons: digits only, international,
- * no "+" or spaces (e.g. "905xxxxxxxxx"). EMPTY until Alişan confirms the
- * number: while empty (or not 8-15 digits) those buttons are not rendered.
+ * Alişan's WhatsApp number (confirmed 22 Dec 2026) for the button in the
+ * client's home header and the one in "Forgot your password?": digits only,
+ * international, no "+" or spaces. If it is empty or not 8-15 digits, those
+ * buttons are not rendered.
  */
-export const COACH_WHATSAPP: string = "";
+export const COACH_WHATSAPP: string = "905365734369";
 
 /** https://wa.me/<digits>?text=<encoded> (no text: just the chat), or null when no valid number is set. */
 export function coachWhatsAppUrl(text: string, number: string = COACH_WHATSAPP): string | null {

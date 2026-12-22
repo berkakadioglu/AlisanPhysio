@@ -161,7 +161,7 @@ test("the home: Alişan, the month, his note and message, the question, the day,
   for (const text of ["Alişan", "1 December", "Train twice a week.", "Holiday hours", "Which day today?", "Upper body", "Earlier programs"]) assert.ok(out.includes(text), text);
   assert.match(out, /<a [^>]*href="\/dashboard\/progress"[^>]*data-twa-week-strip|data-twa-week-strip[^>]*href="\/dashboard\/progress"/);
   assert.match(out, /<button[^>]*data-twa-me/);
-  assert.doesNotMatch(out, /wa\.me/, "no number is set: no button");
+  assert.match(out, /<a href="https:\/\/wa\.me\/\d{8,15}"/, "the button to Alişan's chat");
   assert.doesNotMatch(out, /Not done yet/, "nothing is claimed before the phone was read");
 });
 
