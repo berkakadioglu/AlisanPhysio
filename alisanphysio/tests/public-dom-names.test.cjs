@@ -234,7 +234,7 @@ test("server HTML never hides content: reveal styles apply only once the runtime
   }
   assert.deepEqual(hiding, []);
   // The home page reveals nothing on scroll: the only words it hides are the
-  // two other sample answers, which hold the room of the longest.
+  // other sample answers and "More days" while the times load; both hold room.
   const home = path.join(SRC, "components/home");
   const hidden = [];
   for (const file of fs.readdirSync(home).filter((name) => name.endsWith(".css"))) {
@@ -243,7 +243,7 @@ test("server HTML never hides content: reveal styles apply only once the runtime
       if (/opacity:\s*0(?![.\d])|visibility:\s*hidden/.test(body)) hidden.push(selector.trim());
     }
   }
-  assert.deepEqual(hidden, [".answer p[aria-hidden]"]);
+  assert.deepEqual(hidden, [".book :global(.twa-book__skeleton) :global(.twa-book__more)", ".answer p[aria-hidden]"]);
 });
 
 /** The first element with this id, with everything up to its closing tag (same-tag depth counted). */

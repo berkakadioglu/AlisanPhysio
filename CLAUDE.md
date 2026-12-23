@@ -18,14 +18,17 @@ subdirectory — run all commands from there.
   demo at https://www.trainwithalisan.com/demo). The old
   https://alisanphysio.vercel.app still works as a secondary address. The
   canonical origin lives in one constant, `SITE_URL` in `lib/brand.ts`.
-- Rendered class names, ids and data attributes on the public site use the
-  `twa-` prefix, never `marketing-` (ad-block cosmetic filters hide
-  `.marketing-container` and similar); also avoid ad/ads/banner/promo/
-  sponsor/popup/advert. `tests/public-dom-names.test.cjs` enforces this.
+- Rendered class names, ids and data attributes on the public site never
+  contain `marketing` (ad-block cosmetic filters hide `.marketing-container`
+  and similar) nor ad/ads/banner/promo/sponsor/popup/advert. Classes in
+  `globals.css` use the `twa-` prefix; the home page, header and footer use CSS
+  modules (`components/home/*.module.css`, whose file name ends up in the class).
+  `tests/public-dom-names.test.cjs` enforces this for both.
 - Key dirs (under `alisanphysio/src`):
-  - `app/(marketing)` — public site: the home page funnel (hero, plans band
-    with the free-call booking inline at `#book`, how it works, coach, FAQ;
-    `/pricing` permanently redirects to `/#plans`), the standalone free-call
+  - `app/(marketing)` — public site: the home page (hero with a phone to try,
+    his name, "Your month with Alişan" `#month`, `#coach`, `#plans` with the
+    free-call booking inline at `#book`, `#faq`, closing; `/pricing` permanently
+    redirects to `/#plans`), the standalone free-call
     page `/fms` (same `components/free-call-booking.tsx`), the assessment
     request form, and `/demo` (static sample data from `lib/demo-data.ts`,
     no database access).
@@ -46,7 +49,8 @@ subdirectory — run all commands from there.
     exercise library, food library, `requests/` and `fms/` (one header entry,
     two tabs), and PDF export route handlers (`export/`). `admin/templates/*`
     only redirects: Day Templates became the Saved days tab of Programmes.
-  - `components` — `client-home/` (chat, tabs, account sheet), `programme-view/`
+  - `components` — `home/` (the public home page and the styles of the public
+    header and footer), `client-home/` (chat, tabs, account sheet), `programme-view/`
     (days; `use-programme.ts` is shared by the home and `/p`), `deck/` (the
     workout), `workout/` (the phone's storage, outbox), `pain/`, `progress/`,
     `training/` (month and week rows, both sides), `sheet.tsx` (every sheet).
@@ -56,7 +60,9 @@ subdirectory — run all commands from there.
     `requireAdmin`), `rich-text.ts` (Markdown-subset coaching text),
     `scheduling.ts` (IANA time-zone maths), `pdf/` (react-pdf export),
     `saved-days.ts`, `templates.ts`, `catalog-programs.ts`, `nutrition*.ts`,
-    `types.ts`; and, pure and tested without a browser: `workout.ts` +
+    `types.ts`; and, pure and tested without a browser: `figure.ts` (the drawn
+    exercises of the home page), `home-phone.ts` (its demo phone, unrelated to
+    the real workout), `home-month.ts` (its WhatsApp card), `workout.ts` +
     `workout-keep.ts` (a running workout, and what happens to it when the
     program changes), `records.ts`, `adjustments.ts`, `pain*.ts`, `shelf.ts`,
     `program-home.ts`, `progress.ts`, `sign-in.ts`, `client-address.ts`. The
@@ -83,11 +89,16 @@ subdirectory — run all commands from there.
   re-surface it.
 - **RLS everywhere**, isolating client data: a client reads only their own rows;
   staff get broad access via `is_staff()`. This is the security core.
-- **Public site:** EN/TR home funnel (plans + free 30-minute call booked inline,
-  no account, visitor's time zone), `/fms`, the assessment request form, and the
-  `/demo` dashboard (still the look of before V3). Public copy: no em dashes, titles "<Page> | Train with
-  Alisan" (home: exactly "Train with Alisan"), Turkish uses "sen"
-  (`tests/public-copy.test.cjs`).
+- **Public site:** EN/TR home page (free 30-minute call booked inline, no
+  account, visitor's time zone), `/fms`, the assessment request form, and the
+  `/demo` dashboard (still the look of before V3). All words live in
+  `lib/marketing-content.ts`, the price once in `MARKETING.pricing`. The
+  exercises are drawn on purpose: no YouTube stills there. Content Alişan has
+  not delivered (intro video `hero.videoId`, portrait, his approach) is empty and
+  does not render; the mark stands in. One palette for all public pages: the
+  `--twa-*` tokens in `globals.css`. Public copy: no em dashes, titles "<Page> |
+  Train with Alisan" (home: exactly "Train with Alisan"), Turkish uses "sen" and
+  "görüşme", never "registered" or "licensed" (`tests/public-copy.test.cjs`).
 - **Client side:** the program as a chat with Alişan (his note, his messages,
   the days, earlier programs), workouts one exercise per screen (one video
   player, sets, timers, "Hurts?"), Progress about showing up (never streaks,

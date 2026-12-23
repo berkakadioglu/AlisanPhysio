@@ -254,10 +254,7 @@ function LinkMessage({ lang }: { lang: Lang }) {
   return (
     <div className={`${styles.card} ${styles.chat}`}>
       <div className={styles.message}>
-        <div className={styles.cover}>
-          <span className={styles.number} aria-hidden>
-            {message.picture.number}
-          </span>
+        <div className={styles.cover} data-number={message.picture.number}>
           <p>
             <BrandMark size={26} />
             {MARKETING.brand.name}

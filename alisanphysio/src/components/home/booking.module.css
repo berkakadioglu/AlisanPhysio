@@ -35,7 +35,7 @@
   font-weight: inherit;
 }
 
-.book :global(.twa-book__zone) button {
+.book :global(.twa-book__link) {
   padding-inline: 0;
 }
 
@@ -70,9 +70,21 @@
 }
 
 .book :global(.twa-book__days) + :global(.twa-book__label--choose),
-.book :global(.twa-book__more) + :global(.twa-book__label--choose),
-.book :global(.twa-book__skeleton) :global(.twa-book__times) {
+.book :global(.twa-book__more) + :global(.twa-book__label--choose) {
   margin-top: 8px;
+}
+
+/* While the times load: the same rows, with the message in place of "Choose a day". */
+.book :global(.twa-book__skeleton) {
+  display: contents;
+}
+
+.book :global(.twa-book__skeleton) :global(.twa-book__status) {
+  font-size: 17px;
+}
+
+.book :global(.twa-book__skeleton) :global(.twa-book__more) {
+  visibility: hidden;
 }
 
 .book :global(.twa-book__day),

@@ -34,6 +34,9 @@ const LIKELY_ZONES: [string, string][] = [
 const zoneCity = (zone: string, lang: Lang) =>
   zone === COACH_ZONE ? fmsCopy(lang).istanbul : (zone.split("/").pop() ?? zone).replace(/_/g, " ");
 
+/** A dot that stays at the end of its line: the city may move to the next one, the dot never starts it. */
+const BEFORE_CITY = "\u00a0· ";
+
 interface DayGroup {
   date: string;
   weekday: string;
@@ -254,7 +257,7 @@ export default function FreeCallBooking({
             </Title>
             <p className="twa-book__done-when">
               {doneWhen}
-              <span> · {zoneCity(confirmation.visitor_timezone, lang)}</span>
+              <span>{BEFORE_CITY}{zoneCity(confirmation.visitor_timezone, lang)}</span>
             </p>
             <p className="twa-book__note">{c.whatNext}</p>
           </div>
@@ -300,7 +303,8 @@ export default function FreeCallBooking({
   const timesLabelId = `${uid}-times`;
   // The free call's length, before a time is picked (every slot has the same length).
   const callMinutes = slots[0]?.durationMin ?? 30;
-  // While the times load: two rows of each, about as much room as the real ones.
+  // While the times load: two rows of each, and on the home page exactly the
+  // room of the real ones, so nothing below moves when they arrive.
   const placeholders = [...Array(variant === "inline" ? 8 : 6).keys()];
 
   return (
@@ -357,6 +361,12 @@ export default function FreeCallBooking({
               <div aria-hidden className="twa-book__days">
                 {placeholders.map((n) => <span key={n} className="twa-book__day is-placeholder" />)}
               </div>
+              {variant === "inline" && (
+                <>
+                  <span aria-hidden className="twa-book__link twa-book__more">{c.moreDays}</span>
+                  <p aria-hidden className="twa-book__label twa-book__label--choose">{c.times}</p>
+                </>
+              )}
               <div aria-hidden className="twa-book__times">
                 {placeholders.map((n) => <span key={n} className="twa-book__time is-placeholder" />)}
               </div>
@@ -421,7 +431,7 @@ export default function FreeCallBooking({
                   <p className="twa-book__label">{c.selected}</p>
                   <p className="twa-book__picked-when">
                     {bookingWhen(selected.startsAt, zone, lang)}
-                    <span> · {zoneCity(zone, lang)}</span>
+                    <span>{BEFORE_CITY}{zoneCity(zone, lang)}</span>
                   </p>
                   <p className="twa-book__note">{c.length.replace("{min}", String(selected.durationMin))}</p>
                 </div>

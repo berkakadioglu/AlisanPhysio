@@ -266,11 +266,13 @@
   display: block;
 }
 
-.number {
+/* The month's number, large and faint behind the words, as in the real picture. */
+.cover::before {
   position: absolute;
   top: 2px;
   right: -8px;
   color: var(--picture-faint);
+  content: attr(data-number);
   font-size: 178px;
   letter-spacing: -0.06em;
 }
@@ -744,7 +746,7 @@
     height: 122px;
   }
 
-  .number {
+  .cover::before {
     font-size: 148px;
   }
 

@@ -121,8 +121,8 @@ export const MARKETING = {
     primaryCta: { en: "Book a free 30-min call", tr: "Ücretsiz 30 dk görüşme al" },
     // Under the hero, after his name.
     strip: {
-      en: "BSc Physiotherapy & Rehabilitation, personal trainer, 50+ clients coached",
-      tr: "Fizyoterapi ve Rehabilitasyon Lisansı, kişisel antrenör, 50+ danışan",
+      en: "BSc Physiotherapy & Rehabilitation, personal trainer, 50+\u00a0clients coached",
+      tr: "Fizyoterapi ve Rehabilitasyon Lisansı, kişisel antrenör, 50+\u00a0danışan",
     },
   },
   // The phone in the hero (components/home/phone.tsx, steps in lib/home-phone.ts).

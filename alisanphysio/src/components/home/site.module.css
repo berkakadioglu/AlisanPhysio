@@ -238,17 +238,27 @@
   margin-right: auto;
 }
 
-.footer > div:last-child {
-  gap: 4px 26px;
-}
-
-.footer nav a,
-.footer li a {
+.footer a {
   display: inline-flex;
+  min-width: 44px;
   min-height: 44px;
   align-items: center;
 }
 
 .footer a:hover {
   color: var(--twa-text);
+}
+
+/* The four links stay on one line, also in Turkish. */
+@media (max-width: 640px) {
+  .footer nav {
+    gap: 0 18px;
+  }
+}
+
+@media (max-width: 345px) {
+  .footer nav {
+    gap: 0 8px;
+    font-size: 14px;
+  }
 }
