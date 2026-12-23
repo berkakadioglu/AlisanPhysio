@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyAdjustments, type Adjustment } from "@/lib/adjustments";
 import { formatMonth, type Lang } from "@/lib/i18n";
+import { programOfMonth, programsBefore, replacedOn, reviewProgram } from "@/lib/month-programs";
 import { isReviewDue, localToday, programTimeZone, thisMonthISO } from "@/lib/month";
 import { trainingDays, type ExerciseWithVideo } from "@/lib/program-detail";
 import {
@@ -21,8 +22,8 @@ const EXERCISE_COLUMNS =
   "id, program_id, name, sets, reps, instructions, media_url, order_index, library_id, day_id, exercise_library(youtube_url)";
 
 export interface ProgramPage {
-  /** The open program; null = nothing was written for this client yet. */
-  program: { id: string; monthStart: string; days: ViewDay[] } | null;
+  /** The open program; null = nothing was written for this client yet. `until`: the day a newer one of its month took over. */
+  program: { id: string; monthStart: string; until: string | null; days: ViewDay[] } | null;
   /** The month under Alişan's name. */
   monthStart: string;
   items: ChatItem[];
@@ -31,8 +32,8 @@ export interface ProgramPage {
   asksForToday: boolean;
   /** Today where the client lives, until the phone's own clock is read. */
   today: string;
-  /** On the home only: the months before this one. */
-  earlier: { id: string; monthStart: string; days: string[]; picture: string | null }[];
+  /** On the home only: the programs before this one, also an older one of the same month. */
+  earlier: { id: string; monthStart: string; until: string | null; days: string[]; picture: string | null }[];
   /** The month "Back to ..." names, on every other month's page. */
   homeMonth: string | null;
   /** All of the client's programs: the week counts the workouts of each. */
@@ -98,6 +99,7 @@ export async function loadProgramPage(
       .eq("kind", "client")
       .eq("client_id", clientId)
       .order("month_start_date", { ascending: false })
+      .order("created_at", { ascending: false })
       .returns<ProgramRow[]>(),
     supabase
       .from("program_reviews")
@@ -159,9 +161,12 @@ export async function loadProgramPage(
     );
   }
 
-  const reviewed = program !== null && (reviews.data ?? []).some((r) => r.program_id === program.id);
-  const due = program !== null && days.length > 0 && isReviewDue(program.monthStart, now, timeZone);
-  const review: ReviewState = reviewed ? "sent" : due ? "due" : null;
+  // One review per month: the month's program asks for it, and knows when an older one was reviewed already.
+  const reviewedIds = new Set((reviews.data ?? []).map((r) => r.program_id));
+  const isMonths = program !== null && programOfMonth(summaries, program.monthStart)?.id === program.id;
+  const about = program && (isMonths && !reviewedIds.has(program.id) ? reviewProgram(summaries, program.monthStart, reviewedIds) : program);
+  const due = isMonths && days.length > 0 && isReviewDue(program!.monthStart, now, timeZone);
+  const review: ReviewState = about && reviewedIds.has(about.id) ? "sent" : due ? "due" : null;
 
   const coachMessages: CoachMessage[] = (messages.data ?? []).map((m) => ({
     id: m.id,
@@ -174,12 +179,28 @@ export async function loadProgramPage(
   const fullName = profile.data?.full_name?.trim() || null;
   const name = fullName ?? fallbackName;
   const firstName = fullName?.split(/\s+/)[0] ?? null;
+  const until = (p: ProgramSummary) => replacedOn(summaries, p, timeZone);
   // Some programs are older than the account they were written for.
   const since = [profile.data?.created_at?.slice(0, 7), summaries.at(-1)?.monthStart.slice(0, 7)].filter((m): m is string => !!m).sort()[0];
   return {
-    program: program && { id: program.id, monthStart: program.monthStart, days },
+    program: program && { id: program.id, monthStart: program.monthStart, until: until(program), days },
     monthStart: program?.monthStart ?? thisMonth,
-    items: buildChat({ lang, base, program, pick, messages: coachMessages, pain, adjustments, firstName, review, readOnly, now, timeZone }),
+    items: buildChat({
+      lang,
+      base,
+      program,
+      pick,
+      before: program ? programsBefore(summaries, program) : [],
+      messages: coachMessages,
+      pain,
+      adjustments,
+      firstName,
+      review,
+      reviewed: about?.id,
+      readOnly,
+      now,
+      timeZone,
+    }),
     isHome,
     asksForToday: isHome && program !== null && program.monthStart <= thisMonth,
     today: localToday(now, timeZone),
@@ -187,6 +208,7 @@ export async function loadProgramPage(
       ? pick.earlier.map((p) => ({
           id: p.id,
           monthStart: p.monthStart,
+          until: until(p),
           days: p.days.map((d) => d.title),
           picture: p.days.find((d) => d.picture)?.picture ?? null,
         }))

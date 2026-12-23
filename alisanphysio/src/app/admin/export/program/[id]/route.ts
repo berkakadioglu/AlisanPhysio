@@ -7,6 +7,8 @@ import { isLang, type Lang } from "@/lib/i18n";
 import type { Program } from "@/lib/types";
 import type { ProgramDoc } from "@/lib/pdf/program-pdf";
 import { exportProgramPdf, groupIntoDays, pdfFileName, pdfVariantOf, type RawExercise } from "@/lib/pdf/build";
+import { replacedOn } from "@/lib/month-programs";
+import { loadMonthPrograms } from "@/lib/month-programs-data";
 import { loadAdjustments } from "@/lib/records-data";
 import { enabledShareUrl, loadShareState } from "@/lib/share-state";
 import { deliverPdf, deliveryFailure, pdfDelivery } from "@/lib/pdf/delivery";
@@ -28,7 +30,8 @@ type ExRow = RawExercise & {
  * navigates here with `download=1&token=…` — see src/lib/pdf/delivery.ts.
  * `variant=phone` is the phone PDF. The A4 cover carries a QR code and the
  * phone cover a link line: to the client's own address for a client's month,
- * else to the private link while that is switched on.
+ * else (also for an older programme of a month, which that address no longer
+ * opens) to the private link while that is switched on.
  */
 export async function GET(
   req: NextRequest,
@@ -49,7 +52,7 @@ export async function GET(
     .maybeSingle<Program>();
   if (!program) return deliveryFailure(delivery, 404, "Not found");
 
-  const [{ data: exRows }, { data: dayRows }, { data: profile }, share, username, adjustments] =
+  const [{ data: exRows }, { data: dayRows }, { data: profile }, share, username, adjustments, month] =
     await Promise.all([
       supabase
         .from("exercises")
@@ -73,7 +76,10 @@ export async function GET(
       loadShareState(supabase, id),
       program.kind === "client" ? loadUsername(supabase, program.client_id) : null,
       program.kind === "client" ? loadAdjustments(supabase, id) : [],
+      program.kind === "client" ? loadMonthPrograms(supabase, program.client_id, program.month_start_date).catch(() => []) : [],
     ]);
+  const own = month.find((p) => p.id === id);
+  const replaced = own !== undefined && replacedOn(month, own, null) !== null;
 
   const exercises: RawExercise[] = (exRows ?? []).map((e) => ({
     ...e,
@@ -88,7 +94,7 @@ export async function GET(
     // The month as the client sees it now: without what is skipped, with what was changed.
     days: groupIntoDays(dayRows ?? [], adjustRows(exercises, adjustments)),
     // A client's month carries their own address, in the language of the PDF.
-    shareUrl: username
+    shareUrl: username && !replaced
       ? clientAddressUrl(username, program.month_start_date, lang, url.origin)
       : enabledShareUrl(share, url.origin),
   };

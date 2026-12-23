@@ -10,7 +10,9 @@ import type { ViewDay, ViewExercise } from "@/lib/programme-view";
 import { isMissing, isUuid } from "@/lib/records";
 import { loadAdjustments } from "@/lib/records-data";
 import { programDays } from "@/lib/shelf-data";
-import { thisMonthISO } from "@/lib/month";
+import { localToday } from "@/lib/month";
+import { programInUse, replacedOn } from "@/lib/month-programs";
+import { loadMonthPrograms } from "@/lib/month-programs-data";
 import type { ProgramDay } from "@/lib/types";
 import { effectiveVideo } from "@/lib/youtube";
 
@@ -146,7 +148,7 @@ export async function findInProgram(
 /**
  * Where Alişan can skip or change the reported exercise: the program the client
  * trains with now, or the one of the report when only that one has it and it is
- * not over.
+ * not over: its month is, or a newer program of the same month took over.
  */
 export async function placeOf(
   supabase: SupabaseClient,
@@ -154,18 +156,10 @@ export async function placeOf(
   lang: Lang,
   timeZone: string | null,
 ): Promise<ProgramPlace | null> {
-  const { data } = await supabase
-    .from("programs")
-    .select("id, month_start_date, exercises(count)")
-    .eq("kind", "client")
-    .eq("client_id", report.clientId)
-    .order("month_start_date", { ascending: false })
-    .returns<{ id: string; month_start_date: string; exercises: { count: number }[] }[]>();
-  const programs = (data ?? []).filter((p) => (p.exercises?.[0]?.count ?? 0) > 0);
-  const month = thisMonthISO(new Date(), timeZone);
-  // As lib/program-home picks the client's home: this month, else the newest one before it.
-  const home = programs.find((p) => p.month_start_date <= month);
-  const own = programs.find((p) => p.id === report.program && p.month_start_date >= month);
+  const programs = await loadMonthPrograms(supabase, report.clientId).catch(() => []);
+  const today = localToday(new Date(), timeZone);
+  const home = programInUse(programs, today);
+  const own = programs.find((p) => p.id === report.program && p.monthStart.slice(0, 7) >= today.slice(0, 7) && !replacedOn(programs, p, timeZone));
   for (const id of new Set([home?.id, own?.id])) {
     const place = id ? await findInProgram(supabase, id, reportedExercise(report), lang) : null;
     if (place) return place;

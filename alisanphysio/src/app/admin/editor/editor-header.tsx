@@ -20,6 +20,8 @@ export interface MonthControl {
   value: string;
   options: { value: string; label: string }[];
   onChange: (month: string) => void;
+  /** A quiet line under the field. */
+  note?: string | null;
 }
 
 /**
@@ -66,7 +68,7 @@ export default function EditorHeader({
   /** The saved record (null: never saved); with no unsaved edits the PDF comes from it. */
   savedId: string | null;
   dirty: boolean;
-  /** The Save button's save, for "Save and open PDF" (iPad / iPhone). */
+  /** The Save button's save, for "Save and open PDF" (iPad / iPhone): see ProgramExportButton. */
   saveForPdf: () => Promise<string | null>;
   /** While a save or its refresh runs: a PDF started now would show the old
    *  record, and on WebKit its navigation would cancel the refresh (Next then
@@ -84,6 +86,7 @@ export default function EditorHeader({
   const { t } = useI18n();
   const titleId = useId();
   const monthId = useId();
+  const monthNoteId = useId();
   const warningId = useId();
 
   const statusView =
@@ -136,38 +139,46 @@ export default function EditorHeader({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+            {month && (
+              <div className="flex min-w-0 items-center gap-2">
+                <label htmlFor={monthId} className="text-sm font-medium text-muted-foreground">
+                  {t("editor.month")}
+                </label>
+                <select
+                  id={monthId}
+                  value={month.value}
+                  onChange={(e) => month.onChange(e.target.value)}
+                  disabled={locked}
+                  aria-describedby={month.note ? monthNoteId : undefined}
+                  className="min-h-11 min-w-0 max-w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground shadow-sm dark:[color-scheme:dark] outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0 sm:py-1.5"
+                >
+                  {month.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <p
+              role="status"
+              aria-live="polite"
+              className={`inline-flex items-center gap-1.5 text-sm font-medium ${statusView.tone}`}
+            >
+              <statusView.Icon
+                className={`h-4 w-4 flex-none ${statusView.spin ? "animate-spin" : ""}`}
+                aria-hidden
+              />
+              {statusView.text}
+            </p>
+          </div>
           {month && (
-            <div className="flex min-w-0 items-center gap-2">
-              <label htmlFor={monthId} className="text-sm font-medium text-muted-foreground">
-                {t("editor.month")}
-              </label>
-              <select
-                id={monthId}
-                value={month.value}
-                onChange={(e) => month.onChange(e.target.value)}
-                disabled={locked}
-                className="min-h-11 min-w-0 max-w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0 sm:py-1.5"
-              >
-                {month.options.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <p id={monthNoteId} aria-live="polite" className="mt-1.5 text-sm text-muted-foreground empty:hidden" data-twa-month-note>
+              {month.note}
+            </p>
           )}
-          <p
-            role="status"
-            aria-live="polite"
-            className={`inline-flex items-center gap-1.5 text-sm font-medium ${statusView.tone}`}
-          >
-            <statusView.Icon
-              className={`h-4 w-4 flex-none ${statusView.spin ? "animate-spin" : ""}`}
-              aria-hidden
-            />
-            {statusView.text}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

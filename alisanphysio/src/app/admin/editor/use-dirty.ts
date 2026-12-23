@@ -4,6 +4,10 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import type { Lang } from "@/lib/i18n";
 import { createLeaveGuard, isPlainLeftClick, type LeaveGuard } from "./leave-guard";
 
+/** Whether the editor on the page has unsaved edits, for an Undo that outlives the editor it came from. */
+let unsaved = false;
+export const hasUnsavedEdits = (): boolean => unsaved;
+
 /**
  * Guard against losing unsaved edits while `dirty`: closing / reloading the
  * tab (`beforeunload`), clicking any same-origin link to another page (the
@@ -32,6 +36,12 @@ export function useLeaveGuard(
     dirtyRef.current = dirty;
     messageRef.current = message;
   });
+  useEffect(() => {
+    unsaved = dirty;
+    return () => {
+      unsaved = false;
+    };
+  }, [dirty]);
 
   // Declared first so it runs before the arm effect below on mount.
   useEffect(() => {
@@ -102,6 +112,10 @@ export function useLeaveGuard(
 
   return useCallback(async () => {
     await guardRef.current?.release();
+    // Next hears the same popstate. On a page that was loaded whole (a refresh)
+    // it hears it after us, and going back to the entry it finds would cancel
+    // the navigation that follows here: let it finish first.
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
     setArmEpoch((n) => n + 1);
   }, []);
 }

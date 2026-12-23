@@ -111,6 +111,36 @@ test("a month that is not this client's is not found; an earlier one leads back"
   assert.deepEqual(page.earlier, []);
 });
 
+test("two programs in December: the newer one is the home, the older one says until when, one review for both", async () => {
+  const DEC2 = "9a8b7c6d-dddd-4bbb-8ccc-ddddeeeeffff";
+  const second = program(DEC2, "2026-12-01", { created_at: "2026-12-23T21:30:00Z", notes: "A lighter one." });
+  const tables = (over = {}) => ({ ...TABLES, programs: [TABLES.programs[0], second, TABLES.programs[1]], ...over });
+  const now = new Date("2026-12-27T09:00:00Z");
+  const { page } = await loadWith(tables(), { now });
+  assert.equal(page.program.id, DEC2);
+  assert.equal(page.program.until, null);
+  assert.deepEqual(page.earlier.map((p) => [p.id, p.until]), [[DEC, "2026-12-24"], [NOV, null]], "the day in Istanbul");
+  assert.equal(page.items.find((i) => i.key === "review").action.href, `/dashboard/review?program=${DEC2}`);
+  assert.deepEqual(page.items.map((i) => i.key), ["day-0", "message-n1", "day-2", "note", "day-4", "review"], "the note stands on the day it was written");
+
+  const old = await loadWith(tables(), { now, programId: DEC });
+  assert.equal(old.page.isHome, false);
+  assert.equal(old.page.homeMonth, "2026-12-01");
+  assert.equal(old.page.items.some((i) => i.key === "review"), false, "asked for the newest only");
+  const out = html(old.page);
+  assert.match(out, /<h1[^>]*>December, until 24 Dec<\/h1>/);
+  assert.ok(out.includes("This was your December program until 24 Dec."));
+  assert.ok(html(old.page, { lang: "tr" }).includes("Bu, 24 Aralık&#x27;a kadar Aralık programındı."));
+
+  // The older one was reviewed already: thanks for it, and nothing is asked again.
+  const reviewed = await loadWith(tables({ program_reviews: [{ program_id: DEC }] }), { now });
+  const line = reviewed.page.items.find((i) => i.key === "review");
+  assert.equal(line.text, "Thanks for your December review.");
+  assert.equal(line.action.href, `/dashboard/review?program=${DEC}`);
+  // Deleted: the older one is December again.
+  assert.equal((await loadWith(TABLES, { now })).page.program.until, null);
+});
+
 test("the staff preview never asks for the client's messages", async () => {
   const { page, calls } = await loadWith(TABLES, { readOnly: true, base: `/admin/clients/${CLIENT}/view` });
   assert.equal(calls.some((c) => c.table === "notifications"), false);

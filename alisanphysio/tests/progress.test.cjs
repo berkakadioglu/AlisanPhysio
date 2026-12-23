@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 require("./load-ts.cjs");
 const P = require("../src/lib/progress.ts");
 const M = require("../src/lib/measurements.ts");
-const { programInUse } = require("../src/lib/client-page-data.ts");
+const { programInUse } = require("../src/lib/month-programs.ts");
 
 const TODAY = "2026-12-24"; // a Thursday
 const at = (day, hour = 10) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).getTime();

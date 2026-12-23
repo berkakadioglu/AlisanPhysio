@@ -65,14 +65,15 @@ subdirectory — run all commands from there.
     the real workout), `home-month.ts` (its WhatsApp card), `workout.ts` +
     `workout-keep.ts` (a running workout, and what happens to it when the
     program changes), `records.ts`, `adjustments.ts`, `pain*.ts`, `shelf.ts`,
-    `program-home.ts`, `progress.ts`, `sign-in.ts`, `client-address.ts`. The
+    `program-home.ts`, `progress.ts`, `sign-in.ts`, `client-address.ts`,
+    `month-programs.ts` (which program is a month's). The
     matching `*-data.ts` files do the queries.
   - `proxy.ts` — the route guard / middleware. **Lives at `src/proxy.ts`** (not
     the repo root) — Next 16 silently ignores it elsewhere. Two gates: signing
     in, and staff only for `/admin`.
   - `app/globals.css` — design tokens (CSS variables) that are the single source
     of truth for all colors and drive both light and dark modes.
-- `supabase/migrations` holds `0001`–`0025` (0024 usernames, 0025 training
+- `supabase/migrations` holds `0001`–`0026` (0024 usernames, 0025 training
   records, pain reports, adjustments); `supabase/seed_*.sql` are manual
   seed files. **Migrations are hand-run in order** by the maintainer in the
   Supabase SQL editor. Write new ones as numbered files and say exactly what to
@@ -145,6 +146,13 @@ subdirectory — run all commands from there.
 - **The session belongs to the server.** Signing in is a server action and only
   `proxy.ts` renews a session, so its cookies are httpOnly and last (Safari
   deletes a script's cookies after 7 days). No Supabase client in the browser.
+- **A month can have more than one program** (0026). The newest one written
+  (`created_at`) that has exercises is that month's program, everywhere; the one
+  before it keeps its records and says until when it ran. Only
+  `lib/month-programs.ts` decides that: never pick a program by its month
+  elsewhere. No index stops a second one any more, so `saveProgram` refuses a
+  taken month unless the call says "second" or "replace" and names the program
+  it was told about.
 - **Ids change on save.** Saving a program deletes and rewrites its days and
   exercises, so nothing that lasts may point at `program_days.id` or
   `exercises.id`. Records, adjustments and pain reports use the program id, the

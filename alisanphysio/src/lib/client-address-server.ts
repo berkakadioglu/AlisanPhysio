@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ClientAddress } from "@/lib/client-address";
 import { clientViewBase, DASHBOARD_BASE } from "@/lib/client-view";
 import { thisMonthISO } from "@/lib/month";
+import { programOfMonth } from "@/lib/month-programs";
+import { loadMonthPrograms } from "@/lib/month-programs-data";
 import type { Viewer } from "@/lib/viewer";
 
 export type AddressTarget =
@@ -17,14 +19,8 @@ type Profile = { id: string; full_name: string | null; timezone: string | null }
 /** The page of one month under a root, or the root itself (this month, or no such month). */
 async function monthPath(supabase: SupabaseClient, client: Profile, base: string, monthStart: string | null, now: Date) {
   if (!monthStart || monthStart === thisMonthISO(now, client.timezone)) return base;
-  const { data } = await supabase
-    .from("programs")
-    .select("id")
-    .eq("kind", "client")
-    .eq("client_id", client.id)
-    .eq("month_start_date", monthStart)
-    .maybeSingle<{ id: string }>();
-  return data ? `${base}/${data.id}` : base;
+  const program = programOfMonth(await loadMonthPrograms(supabase, client.id, monthStart).catch(() => []), monthStart);
+  return program ? `${base}/${program.id}` : base;
 }
 
 /**

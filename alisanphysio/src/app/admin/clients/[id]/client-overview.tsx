@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { DESK_HEADING, DESK_SMALL } from "@/app/admin/desk-styles";
+import { DESK_HEADING, DESK_SMALL, DESK_SMALL_MAIN } from "@/app/admin/desk-styles";
 import { putBackExercise, skipExercise, type DeskResult } from "@/app/admin/pain-reports/actions";
 import ShareButton from "@/app/admin/share-dialog";
 import { useToast } from "@/app/toast";
@@ -19,6 +19,7 @@ import MonthGrid from "@/components/training/month-grid";
 import type { LeftOutRow, ProgramOnPage } from "@/lib/client-page-data";
 import { perDay, totals } from "@/lib/client-training";
 import { exercisesCount, monthShort, t, workoutsCount, type Lang } from "@/lib/i18n";
+import { programName, untilText } from "@/lib/month-programs";
 import type { PainLevel } from "@/lib/pain";
 import type { TrainingRecords } from "@/lib/records-data";
 import type { ShareState } from "@/lib/share-state";
@@ -30,6 +31,8 @@ const TAP = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visibl
 const ROW = "flex min-h-[66px] items-center gap-3.5 border-t border-border py-2.5 first:border-t-0";
 
 export interface OverviewProgram extends ProgramOnPage {
+  /** The day a newer program of the same month took over; null = it is still that month's. */
+  until: string | null;
   share: ShareState;
 }
 export interface OverviewReport {
@@ -113,9 +116,16 @@ export default function ClientOverview({
                     <Still videoId={p.picture} />
                   </span>
                   <span aria-hidden className="twa-card-shade absolute inset-0 -z-10" />
-                  <span className="absolute bottom-2 left-2.5 font-display text-base font-extrabold text-video-tile-fg">
-                    <span aria-hidden>{monthShort(lang, p.monthStart)}</span>
-                    <span className="sr-only">{`${monthName(lang, p.monthStart)} ${p.monthStart.slice(0, 4)}`}</span>
+                  <span className="absolute inset-x-2.5 bottom-2 font-display text-base font-extrabold leading-tight text-video-tile-fg">
+                    <span aria-hidden className="block">
+                      {monthShort(lang, p.monthStart)}
+                    </span>
+                    {p.until && (
+                      <span aria-hidden className="block font-sans text-[12px] font-semibold leading-[1.15]" data-twa-until>
+                        {untilText(lang, p.until)}
+                      </span>
+                    )}
+                    <span className="sr-only">{programName(lang, p.monthStart, p.until, "")}</span>
                   </span>
                 </button>
               </li>
@@ -134,10 +144,12 @@ export default function ClientOverview({
           </ul>
           {program && copyTo && (
             <div key={program.id} className="mt-3" data-twa-program-actions={program.monthStart}>
-              <p className="mb-2 text-[15px] text-muted-foreground [overflow-wrap:anywhere]">{program.title}</p>
+              <p className="mb-2 text-[15px] text-muted-foreground [overflow-wrap:anywhere]">
+                {program.until ? `${program.title}, ${untilText(lang, program.until)}` : program.title}
+              </p>
               <div className="flex flex-wrap gap-2">
-                <Link href={`/admin/clients/${client.id}/programs/${program.id}/edit`} className={DESK_SMALL}>
-                  <LinkPulse>{t(lang, "client.edit")}</LinkPulse>
+                <Link href={`/admin/clients/${client.id}/programs/${program.id}/edit`} className={DESK_SMALL_MAIN} data-twa-edit>
+                  <LinkPulse>{t(lang, "client.edit", { month: monthName(lang, program.monthStart) })}</LinkPulse>
                 </Link>
                 <Link href={newProgramHref(client.id, copyTo, { copyFrom: program.id })} className={DESK_SMALL}>
                   <LinkPulse>{t(lang, "client.copyTo", { month: monthName(lang, copyTo) })}</LinkPulse>

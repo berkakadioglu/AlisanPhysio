@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getLang } from "@/lib/i18n-server";
 import { t } from "@/lib/i18n";
 import { isReviewDue, daysInMonth } from "@/lib/month";
+import { loadMonthPrograms } from "@/lib/month-programs-data";
 import type { ReviewExerciseRef, ReviewProgramRef, ClientProgram } from "@/lib/types";
 export async function submitReview(input: {
   programId: string; daysAttended: string; programsDone: ReviewProgramRef[];
@@ -15,15 +16,19 @@ export async function submitReview(input: {
   if (!user) redirect("/login");
   const fail = (key: string) => ({ ok: false as const, error: t(lang, key) });
   if (!/^[0-9a-f-]{36}$/i.test(input.programId)) return fail("err.reviewNoPrograms");
-  const [programResult, profile, existing] = await Promise.all([
+  const [programResult, profile] = await Promise.all([
     supabase.from("programs").select("*").eq("kind", "client").eq("client_id", user.id).eq("id", input.programId).maybeSingle<ClientProgram>(),
     supabase.from("profiles").select("timezone").eq("id", user.id).maybeSingle(),
-    supabase.from("program_reviews").select("id").eq("client_id", user.id).eq("program_id", input.programId).maybeSingle(),
   ]);
-  if (programResult.error || profile.error || existing.error) return fail("err.reviewSave");
+  if (programResult.error || profile.error) return fail("err.reviewSave");
   const program = programResult.data;
   if (!program) return fail("err.reviewNoPrograms");
-  if (existing.data) return fail("err.reviewAlreadySubmitted");
+  // One review per month, also when the month has a second program.
+  const month = await loadMonthPrograms(supabase, user.id, program.month_start_date).catch(() => null);
+  if (!month) return fail("err.reviewSave");
+  const existing = await supabase.from("program_reviews").select("id").eq("client_id", user.id).in("program_id", month.map((p) => p.id)).limit(1);
+  if (existing.error) return fail("err.reviewSave");
+  if (existing.data.length > 0) return fail("err.reviewAlreadySubmitted");
   if (!isReviewDue(program.month_start_date, new Date(), profile.data?.timezone)) return fail("review.notDue");
   const days = input.daysAttended.trim() === "" ? null : Number(input.daysAttended);
   if (days !== null && (!Number.isInteger(days) || days < 0 || days > daysInMonth(program.month_start_date))) return fail("err.reviewDays");

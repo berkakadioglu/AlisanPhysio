@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ChevronDown, RotateCw } from "lucide-react";
 import { useI18n } from "@/app/i18n-provider";
 import { daysCount } from "@/lib/i18n";
+import { dayAndMonth } from "@/lib/week";
 import { picksToParam, type DayPick } from "@/lib/saved-day-picks";
 import { catalogueHref, newProgramHref } from "@/lib/shelf";
 import type { TemplateWithExercises } from "@/lib/types";
@@ -15,6 +16,9 @@ import SavedDayPicker from "@/app/admin/editor/saved-day-picker";
 export interface ProgrammeChoice {
   id: string;
   title: string;
+  /** "2026-11-01", and where it stands from the client's today. */
+  month: string;
+  when: "past" | "now" | "later";
   /** "November": the programme's month. */
   from: string;
   /** "December": the month a copy is for. */
@@ -26,9 +30,15 @@ export interface ProgrammeChoice {
 const primary =
   "inline-flex min-h-12 items-center justify-center rounded-xl bg-brand-solid px-5 text-[15px] font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
 
+const WAY =
+  "flex min-h-[76px] flex-col justify-center rounded-xl px-4 py-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
+const WAY_MAIN = `${WAY} bg-brand-solid text-brand-solid-fg shadow-soft hover:bg-brand-solid-hover`;
+const WAY_QUIET = `${WAY} border border-border bg-surface text-foreground hover:border-brand/40`;
+
 /**
  * The "+ New programme" page: continue from the latest month (a copy, like
- * ?copyFrom), build it from saved days (multi-select, pick order = day
+ * ?copyFrom; a second programme for that same month; or the one they have),
+ * build it from saved days (multi-select, pick order = day
  * order, blank days allowed), or a full catalogue programme. Every path only
  * opens the editor with ids in the URL; nothing is written until Save there.
  */
@@ -57,6 +67,7 @@ export default function NewProgrammeChooser({
   const [picks, setPicks] = useState<DayPick[]>([]);
   const [latest, ...older] = programmes;
   const count = picks.length;
+  const firstName = clientName.split(/\s+/)[0];
 
   function openEditor() {
     if (count === 0) return;
@@ -78,18 +89,33 @@ export default function NewProgrammeChooser({
 
       {latest && (
         <section className="rounded-2xl border border-border bg-surface p-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center">
-            <div className="min-w-0 flex-1 space-y-1">
-              <h2 className="text-[17px] font-bold text-foreground">{t("np.continueFrom", { month: latest.from })}</h2>
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{latest.summary}</p>
-              <p className="text-[13px] leading-relaxed text-subtle-foreground">
-                {t("np.continueBody", { from: latest.from, to: latest.to })}
-              </p>
-            </div>
-            <Link href={newProgramHref(clientId, month, { copyFrom: latest.id })} className={`${primary} flex-none`}>
-              {t("np.copy", { month: latest.from })}
-            </Link>
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-[17px] font-bold text-foreground">{t("np.continueFrom", { month: latest.from })}</h2>
+            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{latest.summary}</p>
           </div>
+          <div className={`mt-4 grid gap-2.5 ${latest.when === "past" ? "md:max-w-[340px]" : "md:grid-cols-3"}`} data-twa-ways>
+            <Link href={newProgramHref(clientId, month, { copyFrom: latest.id })} className={WAY_MAIN}>
+              <span className="text-[15px] font-semibold">{t("client.copyTo", { month: latest.to })}</span>
+              <span className="mt-0.5 text-[13px] leading-snug opacity-85">{t("np.copyBody", { from: latest.from })}</span>
+            </Link>
+            {latest.when !== "past" && (
+              <>
+                <Link href={newProgramHref(clientId, latest.month, { copyFrom: latest.id, second: true })} className={WAY_QUIET}>
+                  <span className="text-[15px] font-semibold">{t("np.second", { month: latest.from })}</span>
+                  <span className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+                    {latest.when === "now"
+                      ? t("np.secondToday", { name: firstName })
+                      : t("np.secondFrom", { name: firstName, day: dayAndMonth(lang, latest.month) })}
+                  </span>
+                </Link>
+                <Link href={`/admin/clients/${clientId}/programs/${latest.id}/edit`} className={WAY_QUIET}>
+                  <span className="text-[15px] font-semibold">{t("client.edit", { month: latest.from })}</span>
+                  <span className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{t("np.editBody")}</span>
+                </Link>
+              </>
+            )}
+          </div>
+          <p className="mt-3 text-[13px] leading-relaxed text-subtle-foreground">{t("np.continueBody")}</p>
           {older.length > 0 && (
             <details className="group mt-4 border-t border-border pt-2">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">

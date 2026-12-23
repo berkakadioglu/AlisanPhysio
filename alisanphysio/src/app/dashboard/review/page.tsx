@@ -6,6 +6,8 @@ import { pageTitle } from "@/lib/brand";
 import { formatMonth, t } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { thisMonthISO, isReviewDue, daysInMonth } from "@/lib/month";
+import { reviewProgram } from "@/lib/month-programs";
+import { loadMonthPrograms } from "@/lib/month-programs-data";
 import { reviewContext } from "@/lib/reviews";
 import DashboardSectionIntro from "@/components/dashboard-section-intro";
 import ReviewForm, { type ReviewProgram } from "./review-form";
@@ -45,11 +47,16 @@ export default async function ProgramReviewPage({
 
   const { program: requestedId } = await searchParams;
   const context = await reviewContext();
-  let query = supabase.from("programs")
+  // One review per month: whichever program of the month was asked for, it is about the one that was
+  // reviewed already, else about the month's newest.
+  const all = await loadMonthPrograms(supabase, user.id);
+  const asked = requestedId ? all.find((p) => p.id === requestedId) : undefined;
+  const target = requestedId && !asked ? null : asked && context.reviewedPrograms.has(asked.id)
+    ? asked
+    : reviewProgram(all, asked?.monthStart ?? thisMonthISO(context.now, context.timeZone), context.reviewedPrograms);
+  const { data: rows, error } = target ? await supabase.from("programs")
     .select("id, title, month_start_date, program_days(id, title, order_index), exercises(id, name, order_index, day_id)")
-    .eq("kind", "client").eq("client_id", user.id);
-  query = requestedId ? query.eq("id", requestedId) : query.eq("month_start_date", thisMonthISO(context.now, context.timeZone));
-  const { data: rows, error } = await query.returns<ProgramRow[]>();
+    .eq("kind", "client").eq("client_id", user.id).eq("id", target.id).returns<ProgramRow[]>() : { data: [], error: null };
   if (error) throw new Error("Could not load review programme");
   const selected = rows?.[0];
   const month = selected?.month_start_date ?? thisMonthISO(context.now, context.timeZone);

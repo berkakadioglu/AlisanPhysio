@@ -1,5 +1,6 @@
 "use server";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireStaff } from "@/lib/admin-auth";
 import { isProgramId } from "@/lib/catalog-programs";
@@ -8,10 +9,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isLang, t, type Lang } from "@/lib/i18n";
 import { membershipUpdateFields } from "@/lib/membership";
 import { isMonthStart } from "@/lib/month";
+import { inOrder, saveTarget, type MonthProgram, type SaveOver, type TakenMonth } from "@/lib/month-programs";
+import { loadMonthPrograms, loadTakenMonths } from "@/lib/month-programs-data";
+import { loadEditorDays } from "@/lib/program-editor-loader";
+import type { EditorDay } from "@/lib/program-editor-model";
 import { getLang } from "@/lib/i18n-server";
 import { readyPassword } from "@/lib/ready-password";
 import { emailKey } from "@/lib/sign-in-server";
 import type { Role } from "@/lib/types";
+import { monthName } from "@/lib/week";
 
 const ROLES: Role[] = ["admin", "manager", "client"];
 
@@ -43,7 +49,25 @@ interface SaveProgramInput {
   monthStartDate: string | null;
   notes: string;
   days: DayInput[];
+  /** The coach's answer when the month has a program already. Without it a taken month is never written into. */
+  over?: SaveOver;
 }
+
+/** What a replaced program was, for Undo. */
+export interface ProgramVersion {
+  title: string;
+  notes: string | null;
+  days: EditorDay[];
+}
+
+type SaveResult =
+  | { ok: true; programId: string; replaced?: ProgramVersion }
+  | {
+      ok: false;
+      error: string;
+      /** The month is not as the editor thought: the program it has now, or null when it has none any more. */
+      month?: TakenMonth | null;
+    };
 
 type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : T))
@@ -120,8 +144,33 @@ export async function newReadyPassword(): Promise<string> {
   return readyPassword();
 }
 
-/** One RPC transaction replaces the programme, including optional library inserts. */
-export async function saveProgram(input: SaveProgramInput): Promise<ActionResult<{ programId: string }>> {
+const DUPLICATE = "23505";
+
+/** A program as it stands in the database, to bring it back exactly; throws when it can't be read whole. */
+async function readVersion(supabase: SupabaseClient, programId: string, lang: Lang): Promise<ProgramVersion> {
+  const [{ data, error }, days] = await Promise.all([
+    supabase.from("programs").select("title, notes").eq("id", programId).maybeSingle<{ title: string; notes: string | null }>(),
+    loadEditorDays(supabase, programId, t(lang, "editor.ungrouped")),
+  ]);
+  if (error || !data) throw new Error("Could not read the program", { cause: error });
+  return { title: data.title, notes: data.notes, days };
+}
+
+function refreshProgramPages(clientId: string | null, programId: string) {
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/admin");
+  revalidatePath("/admin/programs");
+  if (clientId) revalidatePath(`/admin/clients/${clientId}`);
+  else revalidatePath(`/admin/programs/${programId}/edit`);
+}
+
+/**
+ * One RPC transaction replaces the programme, including optional library inserts.
+ * A client's month can have more than one program (lib/month-programs), so a
+ * month that has one is only written into with an answer about that very
+ * program: `over`. Everything else comes back as a question, never as a loss.
+ */
+export async function saveProgram(input: SaveProgramInput): Promise<SaveResult> {
   const { supabase } = await requireStaff();
   const lang = await getLang();
   if (!input.title.trim() || input.title.length > 300) return { ok: false, error: t(lang, "err.giveTitle") };
@@ -141,22 +190,90 @@ export async function saveProgram(input: SaveProgramInput): Promise<ActionResult
   })).filter((day) => day.title || day.exercises.length);
   if (days.some((day) => day.exercises.some((ex) => ex.sets !== null && (!Number.isInteger(ex.sets) || ex.sets < 0))))
     return { ok: false, error: t(lang, "err.programSets") };
+  let id = input.id ?? null;
+  let replaced: ProgramVersion | undefined;
+  const { clientId, monthStartDate: month } = input;
+  const isClients = input.kind === "client" && clientId !== null && month !== null;
+  let before: MonthProgram[] = [];
+  const taken = async (programs: MonthProgram[]): Promise<SaveResult> => ({
+    ok: false,
+    error: t(lang, "ed.over.taken", { month: monthName(lang, month!) }),
+    month: (await loadTakenMonths(supabase, programs))[0] ?? null,
+  });
+  if (isClients) {
+    try {
+      before = await loadMonthPrograms(supabase, clientId, month);
+    } catch {
+      return { ok: false, error: t(lang, "err.programSave") };
+    }
+    const target = saveTarget({ id, month, programs: before, over: input.over });
+    if ("ask" in target) return taken(before);
+    if ("gone" in target) return { ok: false, error: t(lang, "err.programGone", { month: monthName(lang, month) }), month: null };
+    if (input.over?.how === "replace" && target.id) {
+      // First what it was: without that there is no Undo, and nothing is overwritten.
+      try {
+        replaced = await readVersion(supabase, target.id, lang);
+      } catch {
+        return { ok: false, error: t(lang, "err.programOldUnread") };
+      }
+    }
+    id = target.id;
+  }
   const { data, error } = await supabase.rpc("save_program", {
-    p_id: input.id ?? null, p_kind: input.kind, p_client_id: input.clientId,
+    p_id: id, p_kind: input.kind, p_client_id: input.clientId,
     p_month_start_date: input.monthStartDate, p_title: input.title, p_notes: input.notes, p_days: days,
   });
   if (error) {
-    const key = error.code === "23505" ? "err.programMonthTaken"
+    // Before migration 0026 the database allows one program per month.
+    if (error.code === DUPLICATE && input.over?.how === "second") return { ok: false, error: t(lang, "err.secondProgramNotYet") };
+    if (error.code === DUPLICATE && isClients) {
+      const now = await loadMonthPrograms(supabase, clientId, month).catch(() => []);
+      if (now.length > 0) return taken(now);
+    }
+    const key = error.code === DUPLICATE ? "err.programMonthTaken"
       : error.message.includes("program_reviewed_month_locked") ? "err.programMonthLocked"
       : error.code === "23514" ? "err.programShape" : "err.programSave";
     return { ok: false, error: t(lang, key) };
   }
-  revalidatePath("/dashboard", "layout");
-  revalidatePath("/admin");
-  revalidatePath("/admin/programs");
-  if (input.clientId) revalidatePath(`/admin/clients/${input.clientId}`);
-  else revalidatePath(`/admin/programs/${data}/edit`);
-  return { ok: true, programId: data as string };
+  const programId = data as string;
+  if (isClients && id === null) {
+    // Two new ones at the very same moment: the first stays, the other was a second tap.
+    const now = await loadMonthPrograms(supabase, clientId, month).catch(() => []);
+    const mine = now.find((p) => p.id === programId);
+    const twin = mine && now.some((p) => inOrder(p, mine) < 0 && !before.some((b) => b.id === p.id));
+    if (twin) {
+      const { error: kept } = await supabase.from("programs").delete().eq("id", programId).eq("client_id", clientId);
+      if (!kept) return taken(now.filter((p) => p.id !== programId));
+    }
+  }
+  refreshProgramPages(input.clientId, programId);
+  return { ok: true, programId, ...(replaced && { replaced }) };
+}
+
+/** Undo of "Replace the old one": the program is again what it was, with its records, link and place untouched. */
+export async function restoreProgram(input: { programId: string; clientId: string; version: ProgramVersion }): Promise<ActionResult> {
+  const { supabase } = await requireStaff();
+  const lang = await getLang();
+  const failed = { ok: false as const, error: t(lang, "ed.over.undoFailed") };
+  if (!isProgramId(input.programId) || !isProgramId(input.clientId) || !Array.isArray(input.version?.days)) return failed;
+  // Only this client's program, in the month it is in now.
+  const { data: program } = await supabase.from("programs").select("month_start_date")
+    .eq("kind", "client").eq("client_id", input.clientId).eq("id", input.programId).maybeSingle<{ month_start_date: string }>();
+  if (!program) return failed;
+  const { title, notes, days } = input.version;
+  const { error } = await supabase.rpc("save_program", {
+    p_id: input.programId, p_kind: "client", p_client_id: input.clientId,
+    p_month_start_date: program.month_start_date, p_title: title, p_notes: notes,
+    p_days: days.map((day) => ({
+      title: day.title,
+      source_template_label: day.sourceTemplateLabel,
+      source_template_id: day.sourceTemplateId,
+      exercises: day.exercises,
+    })),
+  });
+  if (error) return failed;
+  refreshProgramPages(input.clientId, input.programId);
+  return { ok: true };
 }
 
 /** Delete a program (days + exercises cascade). */

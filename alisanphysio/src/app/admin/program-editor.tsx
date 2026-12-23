@@ -10,17 +10,20 @@ import type {
 } from "@/lib/types";
 import type { EditorDay, EditorInitial } from "@/lib/program-editor-model";
 import { listMonthStarts } from "@/lib/month";
+import type { SaveOver, TakenMonth } from "@/lib/month-programs";
+import { monthName } from "@/lib/week";
 import { exercisesCount, monthLabel, monthTitle, type Lang } from "@/lib/i18n";
 import { findSavedDayNameChangeConflict, savedDaySourceLabel } from "@/lib/saved-days";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import type { ExportDoc } from "@/components/program-export-button";
-import { saveProgram, deleteProgram } from "./actions";
+import { saveProgram, deleteProgram, restoreProgram, type ProgramVersion } from "./actions";
 import { deleteCatalogProgram } from "./programs/actions";
 import { deleteSavedDay, restoreSavedDay, saveTemplate } from "./template-actions";
 import SaveDayDialog from "./save-day-dialog";
 import InsertSavedDayDialog from "./insert-saved-day-dialog";
 import UpdateSavedDayDialog from "./update-saved-day-dialog";
+import MonthTakenDialog from "./month-taken-dialog";
 import ExerciseList from "./editor/exercise-list";
 import { fromDayDraft, toDayDraft, type DayDraft, type ExerciseDraft } from "./editor/drafts";
 import {
@@ -39,7 +42,7 @@ import {
   toSaveDays,
   toSaveExercises,
 } from "./editor/day-ops";
-import { formatSavedTime, useLeaveGuard, useSaveShortcut } from "./editor/use-dirty";
+import { formatSavedTime, hasUnsavedEdits, useLeaveGuard, useSaveShortcut } from "./editor/use-dirty";
 import EditorHeader, { type SaveStatus } from "./editor/editor-header";
 import ShareButton from "./share-dialog";
 import { SHARE_UNAVAILABLE, type ShareState } from "@/lib/share-state";
@@ -70,7 +73,10 @@ export type ProgramEditorProps = {
   savedDays?: TemplateWithExercises[];
   /** The saved days could not be loaded (the insert dialog says so instead of "none yet"). */
   savedDaysFailed?: boolean;
-  usedMonths?: string[];
+  /** The programme each of the client's months has already (the newest one of the month). */
+  takenMonths?: TakenMonth[];
+  /** "New program for December": saved beside the one that month has, without asking again. */
+  secondFor?: string | null;
   /**
    * 0-based day to show first (the edit pages pass `?day=N`, so the first
    * save of a new programme lands back on the day the coach was on).
@@ -83,6 +89,9 @@ export type ProgramEditorProps = {
 const SAVED_DAYS_HREF = "/admin/programs?tab=saved-days";
 const DAY_PANEL_ID = "program-editor-day";
 const DAY_TITLE_INPUT = "[data-day-title]";
+const NO_MONTHS: TakenMonth[] = [];
+/** The save asked something first: nothing was saved, and there is nothing to report. */
+const ASKED = "";
 
 /**
  * The ONE editor for client programmes, catalogue programmes and saved days.
@@ -105,7 +114,8 @@ export default function ProgramEditor({
   categories,
   savedDays = [],
   savedDaysFailed = false,
-  usedMonths = [],
+  takenMonths = NO_MONTHS,
+  secondFor = null,
   initialDayIndex = 0,
   share = SHARE_UNAVAILABLE,
 }: ProgramEditorProps) {
@@ -161,6 +171,25 @@ export default function ProgramEditor({
   const [saveDayKey, setSaveDayKey] = useState<string | null>(null);
   const [updateDayKey, setUpdateDayKey] = useState<string | null>(null);
   const [insertOpen, setInsertOpen] = useState(false);
+  // The month as it was last saved: there a save is an edit in place.
+  const [savedMonth, setSavedMonth] = useState(initial.monthStartDate);
+  const [second, setSecond] = useState(secondFor);
+  // What the server said about a month since the page was loaded.
+  const [heard, setHeard] = useState<{ month: string; program: TakenMonth | null; since: TakenMonth[] } | null>(null);
+  // The question of a save into a month that has a programme already.
+  const [asking, setAsking] = useState<TakenMonth | null>(null);
+  // Before React has drawn the disabled button: a second tap is the same save.
+  const savingNow = useRef(false);
+
+  /** Another programme that stands in the chosen month; null = the month is free, or this one's own. */
+  const taken =
+    mode !== "client" || (currentId && monthStartDate === savedMonth)
+      ? null
+      : heard && heard.month === monthStartDate && heard.since === takenMonths
+        ? heard.program
+        : (takenMonths.find((m) => m.month === monthStartDate && m.id !== currentId) ?? null);
+  /** He said so before he came: "New program for December". */
+  const asSecond = taken !== null && second === monthStartDate;
 
   const selectedIndex = Math.max(0, days.findIndex((d) => d.key === selectedKey));
   const selectedDay = days[selectedIndex];
@@ -208,7 +237,7 @@ export default function ProgramEditor({
   const releaseGuard = useLeaveGuard(dirty, t("ed.leaveConfirm"), firstSaveLock);
   // Not while a dialog is open (Ctrl+S there must not save the whole editor).
   useSaveShortcut(() => {
-    if (!saveDayKey && !insertOpen && !updateOpen) void onSave();
+    if (!saveDayKey && !insertOpen && !updateOpen && !asking) void onSave();
   });
 
   /** Guard for programmatic navigation (router.push) away from unsaved changes. */
@@ -234,7 +263,7 @@ export default function ProgramEditor({
     if (monthStartDate) set.add(monthStartDate);
     return [...set].sort();
   }, [monthStartDate, timeZone]);
-  const usedSet = useMemo(() => new Set(usedMonths), [usedMonths]);
+  const usedSet = useMemo(() => new Set(takenMonths.map((m) => m.month)), [takenMonths]);
 
   function selectMonth(month: string) {
     setMonthStartDate(month);
@@ -313,16 +342,20 @@ export default function ProgramEditor({
     editHref: string,
     message: string,
     refresh: boolean,
+    undo?: () => void,
   ): Promise<boolean> {
-    const wasNew = !currentId;
+    // A new one, or another one than the one that is open (a month that had a
+    // programme): the edits live there now.
+    const moves = id !== currentId;
     setCurrentId(id);
+    setSavedMonth(monthStartDate);
     setSavedSnapshot(sentSnapshot);
     setSavedAt(formatSavedTime(new Date(), lang));
-    toast(message);
+    toast(message, undo && { action: { label: t("ed.undo"), onClick: undo } });
     // Pop the leave guard's history entry first, so the refresh / replace
     // below applies to the editor's own entry (no stale duplicate behind it).
     await releaseGuard();
-    if (wasNew) {
+    if (moves) {
       // A new programme / saved day moves to its edit URL (a different route
       // segment → a fresh editor with the saved data). Stay on the same day
       // and scroll position; the editor stays locked until it has moved.
@@ -343,11 +376,13 @@ export default function ProgramEditor({
 
   /**
    * Save (the Save button, Ctrl+S, "Save and open PDF"). Resolves null once
-   * saved, else the error (shown in the editor's error box). `refresh`: false
-   * when the PDF opens right after (see afterSave).
+   * saved, else the error (shown in the editor's error box), or ASKED: the
+   * month has a programme already and nothing was written yet. `over` is the
+   * answer to that. `refresh`: false when the PDF opens right after (see
+   * afterSave).
    */
-  async function onSave({ refresh = true }: { refresh?: boolean } = {}): Promise<string | null> {
-    if (saving || firstSaveLock) return t("ed.error.stillSaving");
+  async function onSave({ refresh = true, over }: { refresh?: boolean; over?: SaveOver } = {}): Promise<string | null> {
+    if (saving || savingNow.current || firstSaveLock) return t("ed.error.stillSaving");
     // A row without a name would be dropped by the save (with its cues) while
     // the editor kept showing it — block the save and point at the row.
     const unnamed = firstUnnamedExercise(days);
@@ -363,8 +398,14 @@ export default function ProgramEditor({
       return message;
     }
     setError(null);
+    const answer: SaveOver | undefined = over ?? (asSecond ? { how: "second", programId: taken.id } : undefined);
+    if (taken && !answer) {
+      askAbout(taken, refresh);
+      return ASKED;
+    }
+    savingNow.current = true;
     setSaving(true);
-    if (!currentId) lock(true);
+    if (!currentId || answer) lock(true);
     let moving = false;
     const sentSnapshot = snapshot;
     try {
@@ -394,19 +435,30 @@ export default function ProgramEditor({
           monthStartDate: mode === "client" ? monthStartDate : null,
           notes,
           days: toSaveDays(days),
+          over: answer,
         });
         if (!res.ok) {
+          // The month changed since the page was loaded.
+          if (res.month !== undefined) setHeard({ month: monthStartDate, program: res.month, since: takenMonths });
+          if (res.month) {
+            askAbout(res.month, refresh);
+            return ASKED;
+          }
+          // No second one yet (0026): the next Save offers the other ways.
+          if (answer?.how === "second") setSecond(null);
           setError(res.error);
           return res.error;
         }
+        const old = res.replaced;
         moving = await afterSave(
           res.programId,
           sentSnapshot,
           mode === "client"
             ? `/admin/clients/${clientId}/programs/${res.programId}/edit`
             : `/admin/programs/${res.programId}/edit`,
-          t("ed.toast.programmeSaved"),
+          old ? t("ed.over.replaced", { month: monthName(lang, monthStartDate) }) : t("ed.toast.programmeSaved"),
           refresh,
+          old && (() => void undoReplace(res.programId, monthStartDate, old)),
         );
       }
     } catch {
@@ -414,6 +466,7 @@ export default function ProgramEditor({
       setError(t("ed.saveFailed"));
       return t("ed.saveFailed");
     } finally {
+      savingNow.current = false;
       setSaving(false);
       // Moving to the edit URL: stay locked until this instance is replaced.
       if (!moving) lock(false);
@@ -421,12 +474,60 @@ export default function ProgramEditor({
     return null;
   }
 
+  /** The question; from "Save and open PDF" it waits until the share dialog has made room. */
+  function askAbout(program: TakenMonth, now: boolean) {
+    if (now) setAsking(program);
+    else window.setTimeout(() => mounted.current && setAsking(program), 0);
+  }
+
+  /** Add or replace, about exactly the programme the dialog named. */
+  function answerTaken(how: SaveOver["how"]) {
+    if (!asking) return;
+    setAsking(null);
+    void onSave({ over: { how, programId: asking.id } });
+  }
+
+  async function openTaken() {
+    if (!asking || !confirmLeave()) return;
+    const href = `/admin/clients/${clientId}/programs/${asking.id}/edit`;
+    setAsking(null);
+    // Agreed: the edits are left behind, so nothing asks a second time.
+    setSavedSnapshot(snapshot);
+    await releaseGuard();
+    router.push(href);
+  }
+
+  /** Toast Undo of "Replace the old one". This editor is gone by then: only the router and the toasts are used. */
+  async function undoReplace(id: string, month: string, version: ProgramVersion) {
+    const again = { action: { label: t("ed.undo"), onClick: () => void undoReplace(id, month, version) } };
+    const editor = `/admin/clients/${clientId}/programs/${id}/edit`;
+    const isOpen = () => window.location.pathname === editor;
+    if (isOpen() && hasUnsavedEdits() && !confirm(t("ed.leaveConfirm"))) {
+      toast(t("ed.over.replaced", { month: monthName(lang, month) }), again);
+      return;
+    }
+    const res = await restoreProgram({ programId: id, clientId: clientId!, version }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t("ed.over.undoFailed"), again);
+      return;
+    }
+    toast(t("ed.over.undone", { month: monthName(lang, month) }));
+    // An open editor still shows what was undone: it starts again with the old version.
+    if (isOpen()) {
+      const query = new URLSearchParams(window.location.search);
+      query.set("back", Date.now().toString(36));
+      router.replace(`${editor}?${query}`, { scroll: false });
+    } else router.refresh();
+  }
+
   /**
    * "Save and open PDF" (iPad / iPhone, a saved record with unsaved edits): the
    * Save button's save, then wait until the saved state has committed, so the
    * PDF's navigation leaves a clean editor (no leave prompt, nothing to lose).
    * Null when the saved record is what the editor shows; edits made while it
-   * saved keep it unsaved (the status line says so) and nothing opens.
+   * saved keep it unsaved (the status line says so) and nothing opens. Into a
+   * month that has a programme it asks first, like Save; the PDF is then one
+   * tap away on the page of the programme that was written.
    */
   async function saveForPdf(): Promise<string | null> {
     if (!currentId) return t("export.saveFirst");
@@ -612,6 +713,7 @@ export default function ProgramEditor({
           ? {
               value: monthStartDate,
               onChange: selectMonth,
+              note: taken && !asSecond ? t("ed.over.taken", { month: monthName(lang, taken.month) }) : null,
               options: monthOptions.map((m) => ({
                 value: m,
                 label:
@@ -795,6 +897,18 @@ export default function ProgramEditor({
           savedDay={updateDayTarget}
           day={updateDayCopy}
           onClose={() => setUpdateDayKey(null)}
+        />
+      )}
+      {asking && (
+        <MonthTakenDialog
+          taken={asking}
+          clientName={clientName}
+          timeZone={timeZone}
+          from={currentId && savedMonth !== asking.month ? savedMonth : null}
+          onAdd={() => answerTaken("second")}
+          onReplace={() => answerTaken("replace")}
+          onOpen={() => void openTaken()}
+          onClose={() => setAsking(null)}
         />
       )}
       {insertOpen && (

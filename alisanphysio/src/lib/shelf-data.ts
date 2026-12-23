@@ -95,8 +95,10 @@ export async function loadShelf(
     allRows((from, to) =>
       supabase
         .from("programs")
-        .select("id, client_id, month_start_date, exercises(count), program_days(id, exercises(count))")
+        .select("id, client_id, month_start_date, created_at, exercises(count), program_days(id, exercises(count))")
         .eq("kind", "client")
+        .order("month_start_date")
+        .order("created_at")
         .order("id")
         .range(from, to)
         .returns<
@@ -104,6 +106,7 @@ export async function loadShelf(
             id: string;
             client_id: string;
             month_start_date: string;
+            created_at: string;
             exercises: { count: number }[];
             program_days: { id: string; exercises: { count: number }[] }[];
           }[]
@@ -141,6 +144,7 @@ export async function loadShelf(
     id: row.id,
     clientId: row.client_id,
     monthStart: row.month_start_date,
+    createdAt: row.created_at,
     days: countDays(row.program_days ?? [], row.exercises?.[0]?.count ?? 0),
   }));
 
@@ -155,7 +159,7 @@ export async function loadShelf(
     month,
     today,
     shelf: buildShelf({ people, programs, pictures: covers, month, today, lang }),
-    written: Object.fromEntries(shelfMonths(today).map((m) => [m, programs.filter((p) => p.monthStart === m).map((p) => p.clientId)])),
+    written: Object.fromEntries(shelfMonths(today).map((m) => [m, [...new Set(programs.filter((p) => p.monthStart === m).map((p) => p.clientId))]])),
     pain: (reports.data ?? []).map((r) => ({
       id: r.id,
       clientId: r.client_id,

@@ -61,7 +61,8 @@ type Props = {
       /** The editor's state as a document (the desktop snapshot export). */
       getDoc: () => ExportDoc;
       /** The editor's own save, for "Save and open PDF": null once saved and
-       *  clean, else the error (the editor shows it). */
+       *  clean, else the error (the editor shows it), or "" while the editor
+       *  asks something first. */
       save: () => Promise<string | null>;
     }
   | { mode: "program" | "template"; id: string }

@@ -158,7 +158,10 @@ test("the client page still leads to everything it could do", () => {
 test("the month travels from the shelf to the editor on every way", () => {
   assert.match(read("app/admin/shelf/shelf-view.tsx"), /newProgramHref\(\w+\.id, month\)/);
   const chooser = read("app/admin/clients/[id]/programs/new/new-programme-chooser.tsx");
-  assert.doesNotMatch(chooser.replaceAll("newProgramHref(clientId, month", "").replaceAll("catalogueHref(clientId, month", ""), /newProgramHref\(|catalogueHref\(|programs\/new\?/);
+  // Only a second program of the latest month names that month itself.
+  const second = "newProgramHref(clientId, latest.month, { copyFrom: latest.id, second: true })";
+  assert.equal(chooser.split(second).length, 2);
+  assert.doesNotMatch(chooser.replace(second, "").replaceAll("newProgramHref(clientId, month", "").replaceAll("catalogueHref(clientId, month", ""), /newProgramHref\(|catalogueHref\(|programs\/new\?/);
   assert.match(read("app/admin/programs/catalog-list.tsx"), /assignHref\(program\.id, clientId \?\? null, month\)/);
   assert.match(read("app/admin/programs/[id]/assign/page.tsx"), /initialMonth=\{month\}/);
 });

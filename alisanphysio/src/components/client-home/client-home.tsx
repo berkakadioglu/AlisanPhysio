@@ -18,6 +18,7 @@ import { record, recordWorkout, useOutbox } from "@/components/workout/outbox";
 import { usePhoneLogs } from "@/components/workout/use-phone-logs";
 import { BRAND, coachWhatsAppUrl, pageTitle } from "@/lib/brand";
 import { formatMonth, t, type Lang } from "@/lib/i18n";
+import { programName, untilText } from "@/lib/month-programs";
 import type { PainReport } from "@/lib/pain";
 import type { ProgramPage } from "@/lib/program-home-data";
 import { localDay, monthName, trainingWeek, weekCountText } from "@/lib/week";
@@ -146,7 +147,9 @@ export default function ClientHome({
           ? t(lang, "home.doneToday", { day: days[doneToday].title })
           : page.asksForToday
             ? t(lang, "home.whichDay")
-            : t(lang, "home.thisIs", { month: monthName(lang, page.monthStart) });
+            : program?.until
+              ? t(lang, "home.thisWas", { month: monthName(lang, page.monthStart), until: untilText(lang, program.until) })
+              : t(lang, "home.thisIs", { month: monthName(lang, page.monthStart) });
 
   const whatsApp = readOnly ? null : coachWhatsAppUrl("");
   // Reports made since the page was loaded stand after everything that was said before.
@@ -169,7 +172,7 @@ export default function ClientHome({
           <CoachAvatar photo={coachPhoto} />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-[16.5px] font-bold text-foreground">{COACH_NAME}</p>
-            <h1 className="truncate text-[13.5px] text-muted-foreground">{formatMonth(page.monthStart, lang)}</h1>
+            <h1 className="truncate text-[13.5px] text-muted-foreground">{program?.until ? programName(lang, page.monthStart, program.until) : formatMonth(page.monthStart, lang)}</h1>
           </div>
           {whatsApp && (
             <a href={whatsApp} target="_blank" rel="noopener noreferrer" aria-label={t(lang, "home.whatsapp")} className={`${ROUND} text-brand`}>

@@ -5,6 +5,7 @@
  */
 import { daysCount, monthShort, t, type Lang } from "@/lib/i18n";
 import { addMonths, defaultNewMonth, isMonthStart, nextMonthISO, thisMonthISO } from "@/lib/month";
+import { inOrder, programOfMonth } from "@/lib/month-programs";
 import { initialsOf } from "@/lib/program-home";
 import type { Role } from "@/lib/types";
 import { addDays, daysBetween, monthName } from "@/lib/week";
@@ -22,6 +23,7 @@ export interface ShelfProgram {
   id: string;
   clientId: string;
   monthStart: string;
+  createdAt: string;
   /** Days with at least one exercise. */
   days: number;
 }
@@ -140,8 +142,8 @@ export function buildShelf({
       shelf.others.push(person.id);
       continue;
     }
-    const written = own.find((p) => p.monthStart === month);
-    const before = own.filter((p) => p.monthStart < month).sort((a, b) => (a.monthStart < b.monthStart ? 1 : -1))[0];
+    const written = programOfMonth(own, month);
+    const before = newestOf(own.filter((p) => p.monthStart < month));
     (written ? shelf.ready : shelf.todo).push({
       id: person.id,
       name: person.name,
@@ -155,9 +157,15 @@ export function buildShelf({
   return shelf;
 }
 
+/** The program of the last month that has one. */
+function newestOf(own: readonly ShelfProgram[]): ShelfProgram | null {
+  const last = [...own].sort(inOrder).at(-1);
+  return last ? programOfMonth(own, last.monthStart) : null;
+}
+
 /** The program a client's picture comes from. */
 export function newestPrograms(programs: readonly ShelfProgram[]): ShelfProgram[] {
-  return [...byClient(programs).values()].map((own) => own.reduce((a, b) => (b.monthStart > a.monthStart ? b : a)));
+  return [...byClient(programs).values()].flatMap((own) => newestOf(own) ?? []);
 }
 
 /** The small line on a cover: "3 days", "3 days in Dec", "New". */
@@ -250,11 +258,17 @@ export function copyMonth(source: string, used: string[], now = new Date(), time
 }
 
 /** "New programme" for a client; `month` null = the page finds the first free one. */
-export function newProgramHref(clientId: string, month: string | null, from: { copyFrom?: string; days?: string } = {}): string {
+export function newProgramHref(
+  clientId: string,
+  month: string | null,
+  /** `second`: the month has a program, and this one is written beside it. */
+  from: { copyFrom?: string; days?: string; second?: boolean } = {},
+): string {
   const query = [
     from.copyFrom ? `copyFrom=${from.copyFrom}` : null,
     from.days ? `days=${from.days}` : null,
     month ? `month=${monthValue(month)}` : null,
+    from.second ? "second=1" : null,
   ].filter(Boolean);
   return `/admin/clients/${clientId}/programs/new${query.length ? `?${query.join("&")}` : ""}`;
 }

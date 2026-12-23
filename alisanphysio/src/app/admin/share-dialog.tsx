@@ -66,7 +66,8 @@ export default function ShareButton({
   /** The editor has unsaved changes (the link and PDFs show the saved programme). */
   dirty?: boolean;
   /** The editor's own save: on an iPad / iPhone an unsaved editor saves before
-   *  its PDF opens (null once saved, else the error). */
+   *  its PDF opens (null once saved, else the error; "" while the editor asks
+   *  something first, for which this dialog makes room). */
   saveForPdf?: () => Promise<string | null>;
   /** The look of the button on the client page; else the toolbar's. */
   className?: string;
@@ -348,7 +349,8 @@ function Panel({
     const error = await saveForPdf();
     setSavingPdf(null);
     // The editor's error box sits behind this dialog: say it here too.
-    if (error !== null) toast.error(error);
+    if (error === "") onClose();
+    else if (error !== null) toast.error(error);
     else startSaved("open-inline", id, variant);
   }
 

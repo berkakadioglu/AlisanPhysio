@@ -5,6 +5,7 @@
  */
 import { type Adjustment } from "@/lib/adjustments";
 import { t, type Lang } from "@/lib/i18n";
+import { inOrder, programOfMonth } from "@/lib/month-programs";
 import type { PainReport } from "@/lib/pain";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { zonedDateTimeParts } from "@/lib/scheduling";
@@ -29,7 +30,7 @@ export interface HomePick {
   missingMonth: string | null;
   /** The next month that is written already. */
   next: ProgramSummary | null;
-  /** Months before the home's, newest first. */
+  /** What came before the home's: earlier months, and the one it took over from in the same month. Newest first. */
   earlier: ProgramSummary[];
 }
 
@@ -37,16 +38,18 @@ export interface HomePick {
 const isWritten = (p: ProgramSummary) => p.days.length > 0 || !isRichTextEmpty(p.notes);
 
 export function pickHome(programs: readonly ProgramSummary[], thisMonth: string): HomePick {
-  const written = programs.filter(isWritten).sort((a, b) => (a.monthStart < b.monthStart ? -1 : 1));
-  const current = written.find((p) => p.monthStart === thisMonth);
-  const past = written.filter((p) => p.monthStart < thisMonth);
-  const upcoming = written.filter((p) => p.monthStart > thisMonth);
+  const written = programs.filter(isWritten).sort(inOrder);
+  const current = programOfMonth(written, thisMonth);
+  // One program for each month, however many were written for it.
+  const months = [...new Set(written.map((p) => p.monthStart))].map((month) => programOfMonth(written, month)!);
+  const past = months.filter((p) => p.monthStart < thisMonth);
+  const upcoming = months.filter((p) => p.monthStart > thisMonth);
   const home = current ?? past.at(-1) ?? upcoming[0] ?? null;
   return {
     home,
     missingMonth: !current && past.length > 0 ? thisMonth : null,
     next: upcoming.find((p) => p !== home) ?? null,
-    earlier: written.filter((p) => home !== null && p.monthStart < home.monthStart).reverse(),
+    earlier: written.filter((p) => home !== null && inOrder(p, home) < 0).reverse(),
   };
 }
 
@@ -77,6 +80,8 @@ export interface ChatInput {
   base: string;
   program: ProgramSummary | null;
   pick: HomePick;
+  /** The older programs of the open one's month: it took over from them. */
+  before?: readonly ProgramSummary[];
   messages: readonly CoachMessage[];
   pain?: readonly PainReport[];
   /** What is skipped or changed in this program now. */
@@ -84,6 +89,8 @@ export interface ChatInput {
   /** The client's first name, for the usual sentence. */
   firstName?: string | null;
   review: ReviewState;
+  /** The program the month's review is about: an older one of the same month keeps its own. */
+  reviewed?: string | null;
   /** The staff preview: the client's own pages (the review) are not linked. */
   readOnly: boolean;
   now: Date;
@@ -113,11 +120,13 @@ export function buildChat({
   base,
   program,
   pick,
+  before = [],
   messages,
   pain = [],
   adjustments = [],
   firstName = null,
   review,
+  reviewed = null,
   readOnly,
   now,
   timeZone,
@@ -133,21 +142,26 @@ export function buildChat({
     items.push({ kind: "day", key: `day-${items.length}`, label: dayLabel(lang, day, today) });
   };
 
-  if (program) {
-    const written = zonedDateTimeParts(program.createdAt, timeZone);
-    const title = titleIsMonth(program.title, program.monthStart) ? null : program.title.trim() || null;
-    if (title || !isRichTextEmpty(program.notes)) {
-      chip(written.date);
-      items.push({ kind: "note", key: "note", title, notes: program.notes, time: written.time });
-    }
-  }
-
   // Everything that has a moment, in the order it was said.
   const said: { ms: number; date: string; item: ChatItem }[] = [];
   const say = (when: string | number, item: (time: string) => ChatItem, shown: (date: string) => boolean = () => true) => {
     const at = zonedDateTimeParts(new Date(when), timeZone);
     if (shown(at.date)) said.push({ ms: new Date(when).getTime(), date: at.date, item: item(at.time) });
   };
+  if (program) {
+    const title = titleIsMonth(program.title, program.monthStart) ? null : program.title.trim() || null;
+    if (title || !isRichTextEmpty(program.notes)) {
+      const note = (time: string): ChatItem => ({ kind: "note", key: "note", title, notes: program.notes, time });
+      if (before.length > 0) {
+        // Written in the middle of a month: what was said before it stands above it.
+        say(program.createdAt, note);
+      } else {
+        const written = zonedDateTimeParts(program.createdAt, timeZone);
+        chip(written.date);
+        items.push(note(written.time));
+      }
+    }
+  }
   const inMonth = (date: string) => (isHome ? !program || date >= program.monthStart : date.slice(0, 7) === month);
 
   for (const m of messages) {
@@ -158,10 +172,13 @@ export function buildChat({
     );
   }
   for (const report of pain) {
-    if (!program || report.program !== program.id) continue;
-    say(report.at, (time) => ({ kind: "pain", key: `pain-${report.id}`, report, time }));
+    if (!program) continue;
+    const own = report.program === program.id;
+    if (own) say(report.at, (time) => ({ kind: "pain", key: `pain-${report.id}`, report, time }));
     const answer = report.answer;
-    if (answer && report.answeredAt !== null) {
+    // A report stays with its program. His answer is shown here too when it came after this program took over: nobody looks for it in the old one.
+    const late = isHome && report.answeredAt !== null && report.answeredAt >= Date.parse(program.createdAt) && before.some((p) => p.id === report.program);
+    if (answer && report.answeredAt !== null && (own || late)) {
       say(report.answeredAt, (time) => ({ kind: "about", key: `answer-${report.id}`, exercise: report.name, text: answer, time }));
     }
   }
@@ -188,7 +205,7 @@ export function buildChat({
     const name = monthName(lang, program.monthStart);
     line("review", t(lang, review === "due" ? "home.reviewDue" : "home.reviewSent", { month: name }), {
       label: t(lang, review === "due" ? "home.reviewWrite" : "home.reviewSee"),
-      href: `${base}/review?program=${program.id}`,
+      href: `${base}/review?program=${reviewed ?? program.id}`,
     });
   }
   return items;

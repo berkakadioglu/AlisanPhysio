@@ -1,8 +1,9 @@
 /** Everything the Progress page shows, for the signed-in client and for the staff preview. */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadClientPrograms, programInUse, type ProgramOnPage } from "@/lib/client-page-data";
+import { loadClientPrograms, type ProgramOnPage } from "@/lib/client-page-data";
 import type { Lang } from "@/lib/i18n";
 import { localToday } from "@/lib/month";
+import { programInUse } from "@/lib/month-programs";
 import { loadTraining, type TrainingRecords } from "@/lib/records-data";
 import type { Measurement, Role } from "@/lib/types";
 

@@ -21,22 +21,24 @@ export interface ProgramOnPage {
   title: string;
   /** "2026-12-01" */
   monthStart: string;
+  createdAt: string;
   picture: string | null;
   /** The days with exercises, as the client sees them. */
   days: { title: string; picture: string | null }[];
 }
 
-/** All programs of one person, oldest first. */
+/** All programs of one person, oldest first; two of one month in the order they were written. */
 export async function loadClientPrograms(supabase: SupabaseClient, clientId: string, lang: Lang): Promise<ProgramOnPage[]> {
   const { data, error } = await supabase
     .from("programs")
     .select(
-      "id, title, month_start_date, program_days(id, title, order_index), exercises(id, name, sets, reps, media_url, library_id, order_index, day_id, exercise_library(youtube_url))",
+      "id, title, month_start_date, created_at, program_days(id, title, order_index), exercises(id, name, sets, reps, media_url, library_id, order_index, day_id, exercise_library(youtube_url))",
     )
     .eq("kind", "client")
     .eq("client_id", clientId)
     .order("month_start_date", { ascending: true })
-    .returns<{ id: string; title: string; month_start_date: string; program_days: ProgramDay[]; exercises: ExerciseWithVideo[] }[]>();
+    .order("created_at", { ascending: true })
+    .returns<{ id: string; title: string; month_start_date: string; created_at: string; program_days: ProgramDay[]; exercises: ExerciseWithVideo[] }[]>();
   if (error) throw new Error("Could not load the programs");
   return data.map((row) => {
     const days = programDays(row.program_days ?? [], row.exercises ?? [], lang);
@@ -44,15 +46,12 @@ export async function loadClientPrograms(supabase: SupabaseClient, clientId: str
       id: row.id,
       title: row.title,
       monthStart: row.month_start_date,
+      createdAt: row.created_at,
       picture: firstPicture(days),
       days: days.map((day) => ({ title: day.title, picture: dayPicture(day) })),
     };
   });
 }
-
-/** The program the client trains with now: this month's, else the newest one before it. */
-export const programInUse = (programs: readonly ProgramOnPage[], today: string): ProgramOnPage | null =>
-  programs.findLast((p) => p.days.length > 0 && p.monthStart <= today) ?? null;
 
 export interface LeftOutRow {
   key: string;

@@ -2,7 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { loadLibrary } from "@/lib/categories";
 import { loadSavedDaysForEditor } from "@/lib/templates";
-import { nextMonthISO } from "@/lib/month";
+import { nextMonthISO, thisMonthISO } from "@/lib/month";
+import { inOrder, programOfMonth, replacedOn, untilText, type MonthProgram } from "@/lib/month-programs";
+import { loadMonthPrograms, loadTakenMonths } from "@/lib/month-programs-data";
 import { daysCount, exercisesCount, isLang, monthTitle, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { loadEditorDays } from "@/lib/program-editor-loader";
@@ -15,12 +17,13 @@ import ProgramEditor from "@/app/admin/program-editor";
 import { asEditorDays } from "@/app/admin/editor/day-ops";
 import NewProgrammeChooser, { type ProgrammeChoice } from "./new-programme-chooser";
 
-type Query = { copyFrom?: string; days?: string | string[]; start?: string; month?: string };
+type Query = { copyFrom?: string; days?: string | string[]; start?: string; month?: string; second?: string };
 
 type ProgramRow = {
   id: string;
   title: string;
   month_start_date: string;
+  created_at: string;
   exercises: { count: number }[];
   program_days: { title: string | null; order_index: number }[];
 };
@@ -44,7 +47,8 @@ function programmeSummary(p: ProgramRow, lang: Lang): string {
  * ?start=blank it is the editor, prefilled with copies; nothing is written
  * until Save. ?month=2027-01 (from the shelf) goes along on every path; without
  * it, or when that month is written already, a copy is for the month after its
- * source and anything else for the first month without a programme.
+ * source and anything else for the first month without a programme. With
+ * ?second=1 the month may have a programme: this one is written beside it.
  */
 export default async function NewProgramPage({
   params,
@@ -71,24 +75,37 @@ export default async function NewProgramPage({
       loadSavedDaysForEditor(supabase),
       supabase
         .from("programs")
-        .select("id, title, month_start_date, exercises(count), program_days(title, order_index)")
+        .select("id, title, month_start_date, created_at, exercises(count), program_days(title, order_index)")
         .eq("kind", "client")
         .eq("client_id", id)
         .order("month_start_date", { ascending: false })
+        .order("created_at", { ascending: false })
         .returns<ProgramRow[]>(),
     ]);
     if (programs.error) throw new Error("Could not load programmes");
-    const rows = programs.data ?? [];
-    const used = rows.map((p) => p.month_start_date);
+    const rows = (programs.data ?? [])
+      .map((row): MonthProgram & { row: ProgramRow } => ({
+        id: row.id, monthStart: row.month_start_date, createdAt: row.created_at, days: row.exercises?.[0]?.count ?? 0, row,
+      }))
+      .sort((a, b) => inOrder(b, a));
+    const used = rows.map((p) => p.monthStart);
     const free = asked && !used.includes(asked) ? asked : null;
     const month = newProgramMonth({ asked, used, copyOf: null, timeZone: client.timezone });
-    const choices: ProgrammeChoice[] = rows.map((p) => ({
-      id: p.id,
-      title: p.title,
-      from: monthName(p.month_start_date, lang),
-      to: monthName(free ?? nextMonthISO(p.month_start_date), lang),
-      summary: programmeSummary(p, lang),
-    }));
+    const thisMonth = thisMonthISO(new Date(), client.timezone);
+    // The last month's programme goes first: the newest one that was written for it.
+    const latest = rows.length > 0 ? programOfMonth(rows, rows[0].monthStart) : null;
+    const choices: ProgrammeChoice[] = [...(latest ? [latest] : []), ...rows.filter((p) => p !== latest)].map((p) => {
+      const until = replacedOn(rows, p, client.timezone);
+      return {
+        id: p.id,
+        title: until ? `${p.row.title}, ${untilText(lang, until)}` : p.row.title,
+        month: p.monthStart,
+        when: p.monthStart < thisMonth ? "past" : p.monthStart === thisMonth ? "now" : "later",
+        from: monthName(p.monthStart, lang),
+        to: monthName(free ?? nextMonthISO(p.monthStart), lang),
+        summary: programmeSummary(p.row, lang),
+      };
+    });
     return (
       <div className="min-h-screen">
         <AdminHeader />
@@ -111,11 +128,12 @@ export default async function NewProgramPage({
   const [{ exercises: library, categories }, { savedDays, savedDaysFailed }, used] = await Promise.all([
     loadLibrary(supabase),
     loadSavedDaysForEditor(supabase),
-    supabase.from("programs").select("month_start_date").eq("kind", "client").eq("client_id", id),
+    loadMonthPrograms(supabase, id),
   ]);
-  if (used.error) throw new Error("Could not load programme months");
-  const usedMonths = (used.data ?? []).map((p) => p.month_start_date as string);
-  let month = newProgramMonth({ asked, used: usedMonths, copyOf: null, timeZone: client.timezone });
+  const usedMonths = used.map((p) => p.monthStart);
+  // "New program for December": December is taken, and that is what he wants.
+  const second = query.second === "1" && asked !== null && usedMonths.includes(asked) ? asked : null;
+  let month = second ?? newProgramMonth({ asked, used: usedMonths, copyOf: null, timeZone: client.timezone });
   let notes = "";
   let days: EditorDay[] = [];
   let missing = 0;
@@ -126,7 +144,7 @@ export default async function NewProgramPage({
     const source = own ?? catalog;
     if (!source) notFound();
     if (source.kind === "catalog") redirect(assignHref(source.id, id, asked));
-    if (source.kind === "client") month = newProgramMonth({ asked, used: usedMonths, copyOf: source.month_start_date });
+    if (source.kind === "client" && !second) month = newProgramMonth({ asked, used: usedMonths, copyOf: source.month_start_date });
     days = asEditorDays(await loadEditorDays(supabase, source.id, t(lang, "editor.ungrouped")));
     notes = source.notes ?? "";
   } else if (tokens.length > 0) {
@@ -152,7 +170,8 @@ export default async function NewProgramPage({
           categories={categories}
           savedDays={savedDays}
           savedDaysFailed={savedDaysFailed}
-          usedMonths={usedMonths}
+          takenMonths={await loadTakenMonths(supabase, used)}
+          secondFor={second}
         />
       </main>
     </div>

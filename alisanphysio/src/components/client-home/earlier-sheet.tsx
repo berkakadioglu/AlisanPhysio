@@ -1,12 +1,12 @@
 "use client";
 
-/** "Earlier programs": the months before this one, each with a picture and its days. */
+/** "Earlier programs": the ones before this one, each with a picture and its days. */
 import Link from "next/link";
 import Still from "@/components/deck/still";
 import Sheet from "@/components/sheet";
 import { t, type Lang } from "@/lib/i18n";
+import { programName } from "@/lib/month-programs";
 import type { ProgramPage } from "@/lib/program-home-data";
-import { monthName } from "@/lib/week";
 import { youtubeListThumb } from "@/lib/youtube";
 import LinkPulse from "./link-pulse";
 
@@ -43,10 +43,7 @@ export default function EarlierSheet({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-base font-semibold text-foreground">
-                    {monthName(lang, program.monthStart)}
-                    {program.monthStart.slice(0, 4) !== year && ` ${program.monthStart.slice(0, 4)}`}
-                  </span>
+                  <span className="block text-base font-semibold text-foreground">{programName(lang, program.monthStart, program.until, year)}</span>
                   <span className="block text-[14.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                     {program.days.join(", ")}
                   </span>

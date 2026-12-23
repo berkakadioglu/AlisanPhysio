@@ -7,11 +7,12 @@ import { CopySignInButton } from "@/app/admin/sign-in-messages";
 import LinkPulse from "@/components/client-home/link-pulse";
 import { requireStaff } from "@/lib/admin-auth";
 import { pageTitle } from "@/lib/brand";
-import { loadClientPrograms, loadLeftOut, programInUse } from "@/lib/client-page-data";
+import { loadClientPrograms, loadLeftOut } from "@/lib/client-page-data";
 import { loadUsername } from "@/lib/client-username";
 import { formatMonth, isLang, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { localToday, programTimeZone } from "@/lib/month";
+import { programInUse, programOfMonth, replacedOn } from "@/lib/month-programs";
 import { whenText } from "@/lib/pain-desk";
 import { loadStills } from "@/lib/pain-desk-data";
 import { initialsOf } from "@/lib/program-home";
@@ -92,7 +93,15 @@ export default async function AdminClientDetailPage({
   const signInClient = { lang: clientLang, fullName: client.full_name, username, email };
   // What Alişan writes for now, like the shelf he came from.
   const writing = writingMonth(localToday(now, viewer.timezone));
-  const written = programs.find((p) => p.monthStart === writing);
+  const written = programOfMonth(programs, writing);
+  // From the 20th that is the next month: the one the client trains with now stays one tap away.
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const current = writing === thisMonth ? null : programOfMonth(programs, thisMonth);
+  const onPage = programs.map((p) => {
+    const until = replacedOn(programs, p, client.timezone);
+    // The client's own address leads to the newest program of the month, so an older one has none.
+    return { ...p, until, share: { ...(shares.get(p.id) ?? SHARE_UNAVAILABLE), username: until ? null : username } };
+  });
   const viewerZone = programTimeZone(viewer.timezone);
 
   return (
@@ -121,6 +130,11 @@ export default async function AdminClientDetailPage({
           </div>
           <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:px-3 max-sm:[&>*]:text-[15px]">
             {isClient && <CopySignInButton client={signInClient} />}
+            {current && (
+              <Link href={`/admin/clients/${id}/programs/${current.id}/edit`} className={DESK_QUIET} data-twa-edit-current>
+                <LinkPulse>{t(lang, "client.edit", { month: monthName(lang, thisMonth) })}</LinkPulse>
+              </Link>
+            )}
             <Link href={written ? `/admin/clients/${id}/programs/${written.id}/edit` : newProgramHref(id, writing)} className={DESK_MAIN} data-twa-write>
               <LinkPulse>{t(lang, written ? "client.openMonth" : "shelf.writeMonth", { month: monthName(lang, writing) })}</LinkPulse>
             </Link>
@@ -130,7 +144,7 @@ export default async function AdminClientDetailPage({
         <ClientOverview
           lang={lang}
           client={{ id, name: client.full_name ?? null, firstName: displayName.split(/\s+/)[0], lang: clientLang }}
-          programs={programs.map((p) => ({ ...p, share: { ...(shares.get(p.id) ?? SHARE_UNAVAILABLE), username } }))}
+          programs={onPage}
           home={home?.id ?? null}
           today={today}
           training={isClient ? training : null}
