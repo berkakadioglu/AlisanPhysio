@@ -1,0 +1,179 @@
+/* The free-call booking on the home page: the look only. The component
+   (components/free-call-booking.tsx) and its own styles (.twa-book* in
+   globals.css) also serve /fms. */
+.book {
+  scroll-margin-top: 78px;
+}
+
+.book :global(.twa-book) {
+  gap: 16px;
+  border-radius: 30px;
+  background: var(--twa-canvas);
+  padding: 30px;
+}
+
+.book :global(.twa-book__card) {
+  gap: 22px;
+}
+
+.book :global(.twa-book__head) {
+  gap: 6px;
+}
+
+.book :global(.twa-book__title) {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  word-spacing: 0.06em;
+}
+
+.book :global(.twa-book__zone) {
+  font-size: 16px;
+}
+
+.book :global(.twa-book__zone) strong {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.book :global(.twa-book__link) {
+  padding-inline: 0;
+}
+
+.book :global(.twa-book__body) {
+  gap: 12px;
+}
+
+.book :global(.twa-book__label--choose) {
+  margin: 0;
+  color: var(--twa-text);
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.book :global(.twa-book__days),
+.book :global(.twa-book__times) {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  overflow: visible;
+  padding: 0;
+}
+
+.book :global(.twa-book__days) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Four to a row, three where "10:00 AM" would not fit. */
+.book :global(.twa-book__times) {
+  grid-template-columns: repeat(auto-fill, minmax(max(70px, calc((100% - 27px) / 4)), 1fr));
+}
+
+.book :global(.twa-book__days) + :global(.twa-book__label--choose),
+.book :global(.twa-book__more) + :global(.twa-book__label--choose) {
+  margin-top: 8px;
+}
+
+/* While the times load: the same rows, with the message in place of "Choose a day". */
+.book :global(.twa-book__skeleton) {
+  display: contents;
+}
+
+.book :global(.twa-book__skeleton) :global(.twa-book__status) {
+  font-size: 17px;
+}
+
+.book :global(.twa-book__skeleton) :global(.twa-book__more) {
+  visibility: hidden;
+}
+
+.book :global(.twa-book__day),
+.book :global(.twa-book__time) {
+  min-width: 0;
+  border: 0;
+  border-radius: 15px;
+  background: var(--twa-surface-soft);
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.book :global(.twa-book__day) {
+  min-height: 58px;
+  align-content: center;
+  gap: 0;
+}
+
+.book :global(.twa-book__time) {
+  min-height: 50px;
+}
+
+.book :global(.twa-book__day) span {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.book :global(.twa-book__day) strong {
+  font-size: inherit;
+}
+
+.book :global(.twa-book__day):hover,
+.book :global(.twa-book__time):hover {
+  box-shadow: inset 0 0 0 1.5px var(--twa-text);
+}
+
+.book :global(.twa-book__day)[aria-pressed="true"] {
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
+}
+
+.book :global(.twa-book__more) {
+  justify-self: start;
+  margin-block: -8px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.book :global(.twa-book__field) input,
+.book :global(.twa-book__field) select {
+  min-height: 50px;
+  border-radius: 15px;
+  background-color: var(--twa-surface-soft);
+}
+
+.book :global(.twa-book__picked) {
+  border-radius: 18px;
+}
+
+.book :global(.twa-book__submit) {
+  min-height: 54px;
+  border-radius: 18px;
+  background: var(--twa-accent-text);
+  color: var(--twa-canvas);
+  font-size: 16px;
+}
+
+.after {
+  color: var(--twa-muted);
+  font-size: 15px;
+}
+
+@media (max-width: 640px) {
+  .book {
+    scroll-margin-top: 72px;
+    margin-inline: -8px;
+  }
+
+  .book :global(.twa-book) {
+    border-radius: 26px;
+    padding: 22px 16px;
+  }
+
+  .book :global(.twa-book__day),
+  .book :global(.twa-book__time) {
+    font-size: 15px;
+  }
+}

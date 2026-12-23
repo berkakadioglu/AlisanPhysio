@@ -1,0 +1,833 @@
+/* The public home page, as in the approved mockup. Two steps: 980 px (one
+   column) and 640 px (phones). Colours are the --twa-* tokens of globals.css. */
+.home {
+  overflow: clip;
+  line-height: 1.5;
+}
+
+.home h1,
+.home h2,
+.home h3,
+.buy dt,
+.price {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  word-spacing: 0.06em;
+}
+
+.home h1 {
+  font-size: clamp(38px, 5.1vw, 74px);
+  line-height: 1.02;
+}
+
+.home h1 span {
+  display: block;
+}
+
+.home h2 {
+  font-size: clamp(31px, 3.7vw, 52px);
+  line-height: 1.05;
+}
+
+.home h3 {
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.in {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+.band {
+  padding-block: clamp(60px, 8vw, 116px);
+}
+
+/* A heading reached by a link stays clear of the header. */
+.home section[id] {
+  scroll-margin-top: 72px;
+}
+
+:where(.home) p {
+  text-wrap: pretty;
+}
+
+.quiet {
+  max-width: 62ch;
+  color: var(--twa-muted);
+}
+
+.cta {
+  display: inline-flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 27px;
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
+  padding: 0 26px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cta:hover {
+  background: var(--brand-solid-hover);
+}
+
+.home a:focus-visible,
+.home summary:focus-visible,
+.levels button:focus-visible {
+  outline: 3px solid var(--twa-accent);
+  outline-offset: 2px;
+}
+
+.home summary:focus-visible {
+  border-radius: 6px;
+}
+
+/* ---- Hero ---- */
+.hero {
+  overflow: clip;
+}
+
+.hero .in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 40px;
+  padding-top: 26px;
+  padding-bottom: 70px;
+}
+
+.lead {
+  max-width: 34ch;
+  margin: 24px 0 32px;
+  color: var(--twa-muted);
+  font-size: 20px;
+  text-wrap: balance;
+}
+
+/* The price above the button: two facts, side by side. */
+.buy {
+  display: grid;
+  justify-content: start;
+  gap: 24px;
+}
+
+.buy dl {
+  display: flex;
+  gap: 26px;
+}
+
+.buy dl div + div {
+  border-left: 2px solid var(--twa-border);
+  padding-left: 26px;
+}
+
+.buy dt {
+  color: var(--twa-accent-text);
+  font-size: 38px;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.buy dl div + div dt {
+  color: var(--twa-text);
+}
+
+.buy dd {
+  margin-top: 4px;
+  color: var(--twa-muted);
+  font-size: 15px;
+}
+
+.buy .cta {
+  justify-self: start;
+}
+
+/* ---- His name ---- */
+.strip {
+  border-block: 1px solid var(--twa-border);
+}
+
+.strip p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+  padding-block: 20px;
+}
+
+.strip b {
+  font-family: var(--font-display), sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.strip span {
+  color: var(--twa-muted);
+}
+
+/* ---- Your month with Alişan ---- */
+.month h2 {
+  margin-bottom: 38px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+}
+
+.cards h3 {
+  margin: 20px 0 6px;
+}
+
+/* No line of one short word, also in Turkish. */
+.home .cards .quiet,
+.home .answer p {
+  text-wrap: balance;
+}
+
+.card {
+  display: flex;
+  height: 372px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--twa-surface-soft);
+  padding: 22px;
+}
+
+/* A chat: the same colours in both themes, like the phone. */
+.chat {
+  background: var(--twa-chat);
+  color: var(--twa-phone-text);
+}
+
+.message {
+  border-radius: 4px 18px 18px 18px;
+  background: var(--twa-chat-bubble);
+  padding: 7px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.message > p:not(.preview) {
+  padding: 9px 6px 0;
+}
+
+.message u {
+  display: block;
+  color: var(--twa-chat-link);
+  overflow-wrap: anywhere;
+  padding: 8px 6px 3px;
+}
+
+/* The picture of the real link preview (src/app/preview). */
+.cover {
+  position: relative;
+  display: flex;
+  height: 148px;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border-radius: 13px 13px 0 0;
+  background: var(--picture);
+  color: var(--picture-fg);
+  padding: 14px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.cover p {
+  position: relative;
+}
+
+.cover p:first-of-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.cover p:last-of-type span {
+  display: block;
+}
+
+/* The month's number, large and faint behind the words, as in the real picture. */
+.cover::before {
+  position: absolute;
+  top: 2px;
+  right: -8px;
+  color: var(--picture-faint);
+  content: attr(data-number);
+  font-size: 178px;
+  letter-spacing: -0.06em;
+}
+
+.preview {
+  border-radius: 0 0 13px 13px;
+  background: var(--twa-chat-preview);
+  padding: 9px 12px;
+  font-size: 14px;
+}
+
+.preview b,
+.preview span {
+  display: block;
+}
+
+.days li {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--twa-canvas);
+  padding-left: 18px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.days li > span {
+  padding-block: 8px;
+}
+
+.days small {
+  display: block;
+  margin-top: 4px;
+  color: var(--twa-muted);
+  font-family: var(--font-inter), sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.days li > div {
+  height: 100px;
+  align-self: end;
+}
+
+.pain {
+  justify-content: flex-start;
+  padding-top: 24px;
+}
+
+.question {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.levels button {
+  min-height: 50px;
+  border: 1.5px solid var(--twa-border);
+  border-radius: 15px;
+  padding: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.levels button:hover {
+  border-color: var(--twa-accent-text);
+}
+
+.levels button[aria-pressed="true"] {
+  border-color: var(--twa-accent-text);
+  background: var(--twa-accent-text);
+  color: var(--twa-canvas);
+}
+
+.bubble {
+  width: 88%;
+  border-radius: 5px 18px 18px 18px;
+  background: var(--twa-canvas);
+  padding: 12px 15px;
+  font-size: 15px;
+}
+
+.bubble em {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--twa-muted);
+  font-size: 13px;
+  font-style: normal;
+}
+
+/* All three answers in one place, one of them to be seen. */
+.answer {
+  display: grid;
+}
+
+.answer p {
+  grid-area: 1 / 1;
+}
+
+.answer p[aria-hidden] {
+  visibility: hidden;
+}
+
+.swap {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.swap div {
+  height: 72px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--twa-canvas);
+}
+
+.swap small {
+  display: block;
+  color: var(--twa-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---- Coach ---- */
+.coach .in {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 64px;
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-height: 560px;
+  aspect-ratio: 4 / 5;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 30px;
+  background: var(--picture);
+}
+
+.panel svg {
+  width: 62%;
+  height: auto;
+}
+
+/* His face stays in the picture where the panel is wider than the photo. */
+.photo img {
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+
+.role {
+  margin: 10px 0 18px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.approach {
+  max-width: 62ch;
+  margin-top: 14px;
+}
+
+.cv {
+  margin-top: 22px;
+}
+
+.cv summary,
+.faq summary {
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+
+.cv summary::-webkit-details-marker,
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.cv summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.cv summary::after,
+.faq summary::after {
+  color: var(--twa-accent-text);
+  content: "+";
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.cv[open] summary::after,
+.faq details[open] summary::after {
+  content: "\2013";
+}
+
+/* A wide screen shows the CV before cv.tsx has opened it. */
+@media (min-width: 641px) {
+  .cv:not([data-ready])::details-content {
+    block-size: auto;
+    content-visibility: visible;
+  }
+
+  .cv:not([data-ready]) summary::after {
+    content: "\2013";
+  }
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 34px;
+  margin-top: 10px;
+}
+
+.home .lists h3 {
+  margin-bottom: 9px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+
+.lists li {
+  padding-block: 5px;
+  font-size: 15px;
+}
+
+.lists li span {
+  display: block;
+  color: var(--twa-muted);
+  font-size: 14px;
+}
+
+/* ---- Plan ---- */
+.plan {
+  background: var(--twa-surface-soft);
+}
+
+.plan .in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: 64px;
+}
+
+.price {
+  margin: 22px 0 2px;
+  color: var(--twa-accent-text);
+  font-size: clamp(46px, 5vw, 72px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.included {
+  margin-top: 26px;
+}
+
+.included li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 16px;
+  border-top: 1px solid var(--twa-border);
+  padding-block: 13px;
+}
+
+.included b {
+  font-weight: 700;
+}
+
+.included span {
+  color: var(--twa-muted);
+  text-wrap: balance;
+}
+
+.sample {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--twa-accent-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- Questions ---- */
+.faq .in {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 64px;
+}
+
+.faq details {
+  border-top: 1px solid var(--twa-border);
+}
+
+.faq details:last-child {
+  border-bottom: 1px solid var(--twa-border);
+}
+
+.faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 19px;
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.faq summary::after {
+  font-size: 24px;
+}
+
+.faq details p {
+  max-width: 62ch;
+  color: var(--twa-muted);
+  padding-bottom: 22px;
+}
+
+/* ---- Closing: khaki in both themes ---- */
+.closing {
+  --figure-near: var(--picture-fg);
+  --figure-far: var(--twa-closing-far);
+  --figure-arm: var(--twa-closing-arm);
+  --figure-accent: var(--twa-closing-light);
+  --figure-floor: var(--twa-closing-line);
+  background: var(--picture);
+  color: var(--picture-fg);
+}
+
+.closing .in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  align-items: end;
+  gap: 20px;
+}
+
+.closing .in > div:first-child {
+  padding-block: 84px;
+}
+
+.closing h2 {
+  margin-bottom: 26px;
+}
+
+.closing .cta {
+  background: var(--picture-fg);
+  color: var(--twa-closing-light);
+}
+
+.closing .cta:focus-visible {
+  outline-color: var(--picture-fg);
+}
+
+.closingFigure {
+  height: 330px;
+}
+
+@media (max-width: 980px) {
+  .hero .in,
+  .coach .in,
+  .plan .in,
+  .faq .in {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 38px;
+  }
+
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    aspect-ratio: 16 / 11;
+  }
+
+  .faq .in {
+    gap: 22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .home h2 {
+    font-size: 30px;
+  }
+
+  .home section[id] {
+    scroll-margin-top: 64px;
+  }
+
+  .band {
+    padding-block: 46px;
+  }
+
+  .hero .in {
+    gap: 20px;
+    padding-top: 14px;
+    padding-bottom: 44px;
+  }
+
+  .lead {
+    margin: 14px 0 20px;
+    font-size: 18px;
+  }
+
+  .buy {
+    justify-content: stretch;
+    gap: 18px;
+  }
+
+  .buy dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .buy dl div + div {
+    padding-left: 20px;
+  }
+
+  .buy dt {
+    font-size: 29px;
+  }
+
+  .buy dd {
+    line-height: 1.3;
+  }
+
+  .buy .cta {
+    justify-self: stretch;
+  }
+
+  .month h2 {
+    margin-bottom: 20px;
+  }
+
+  .cards {
+    gap: 34px;
+  }
+
+  .cards h3 {
+    margin-top: 14px;
+  }
+
+  .card {
+    height: auto;
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .cover {
+    height: 122px;
+  }
+
+  .cover::before {
+    font-size: 148px;
+  }
+
+  .days li {
+    min-height: 72px;
+    flex: none;
+  }
+
+  .days li > div {
+    height: 70px;
+  }
+
+  .swap {
+    margin-top: 4px;
+  }
+
+  .coach .in,
+  .plan .in {
+    gap: 28px;
+  }
+
+  .panel {
+    height: 170px;
+    aspect-ratio: auto;
+  }
+
+  .panel svg {
+    width: auto;
+    height: 112px;
+  }
+
+  .photo {
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .price {
+    margin-top: 12px;
+  }
+
+  .included {
+    margin-top: 16px;
+  }
+
+  .included li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+    padding-block: 9px;
+  }
+
+  .faq summary {
+    padding-block: 15px;
+    font-size: 17px;
+  }
+
+  .closing .in {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .closing .in > div:first-child {
+    padding-block: 54px 0;
+  }
+
+  .closingFigure {
+    height: 290px;
+  }
+}
+
+@media (max-width: 345px) {
+  .home h1 {
+    font-size: 34px;
+  }
+
+  .buy dt {
+    font-size: 26px;
+  }
+}

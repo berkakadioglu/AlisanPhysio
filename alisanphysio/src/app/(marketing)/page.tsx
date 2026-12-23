@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLang } from "@/lib/i18n-server";
-import MarketingHome from "@/components/marketing-home";
+import HomePage from "@/components/home/home-page";
 import MarketingSiteFrame from "@/components/marketing-site-frame";
 
 // Set per page, not in the (marketing) layout: metadata merges shallowly, so a
@@ -13,7 +13,7 @@ export default async function MarketingHomePage() {
   const lang = await getLang();
   return (
     <MarketingSiteFrame>
-      <MarketingHome lang={lang} />
+      <HomePage lang={lang} />
     </MarketingSiteFrame>
   );
 }

@@ -116,7 +116,8 @@ test("the bell leads to the report", () => {
 
 // ---- The pages themselves ------------------------------------------------------
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../src", file), "utf8");
+// Git may check the files out with Windows line endings.
+const read = (file) => fs.readFileSync(path.join(__dirname, "../src", file), "utf8").replace(/\r\n/g, "\n");
 
 test("every pain desk action asks who it is first, and checks the ids it gets", () => {
   const source = read("app/admin/pain-reports/actions.ts");

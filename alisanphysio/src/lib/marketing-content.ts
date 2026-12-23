@@ -29,7 +29,7 @@ export function priceLabel(price: { amount: number; currency: string }): string 
 }
 
 /**
- * The plan band's "See a sample program" link: the public sample's private
+ * The plan section's "See a sample program" link: the public sample's private
  * link (/p/<token>), or null while no sample is chosen (no link renders).
  */
 export function sampleProgramHref(token: string): string | null {
@@ -80,16 +80,14 @@ export const MARKETING = {
     languageLabel: { en: "Choose language", tr: "Dil seç" },
     menuLabel: { en: "Open navigation menu", tr: "Navigasyon menüsünü aç" },
     closeMenuLabel: { en: "Close navigation menu", tr: "Navigasyon menüsünü kapat" },
+    // In the phone's menu, where the header has only an icon.
+    themeText: { en: "Light / dark", tr: "Açık / koyu" },
     links: [
       { href: "/#coach", label: { en: "Your coach", tr: "Koçun" } },
       { href: "/#plans", label: { en: "Plan", tr: "Plan" } },
       { href: "/#faq", label: { en: "Questions", tr: "Sorular" } },
     ],
-    book: {
-      href: "/#book",
-      label: { en: "Book a free call", tr: "Ücretsiz görüşme" },
-      short: { en: "Book a call", tr: "Görüşme al" },
-    },
+    book: { href: "/#book", label: { en: "Book a call", tr: "Görüşme al" } },
     portal: {
       anonymous: { en: "Log in", tr: "Giriş" },
       client: { en: "Dashboard", tr: "Panel" },
@@ -97,168 +95,150 @@ export const MARKETING = {
     },
   },
   hero: {
-    // YouTube id (unlisted) of the full intro video: the card plays it inline, with sound.
+    // YouTube id (unlisted) of the full intro video: it takes the panel next to
+    // Alişan's name (#coach) and plays there, with sound. Without it: his portrait
+    // (coach.portrait), and without that the mark.
     videoId: "",
-    // Optional 6–8 s muted loop in /public/media (mp4/webm, ≤ 2 MB), e.g. "/media/intro-loop.mp4".
+    // Optional 6–8 s muted loop before the tap, in /public/media (mp4/webm, ≤ 2 MB), e.g. "/media/intro-loop.mp4".
     previewLoop: "",
     poster: "/media/introduction-film-poster.svg",
-    posterAlt: {
-      en: "Intro video artwork in black, bone and khaki",
-      tr: "Siyah, kemik beyazı ve haki tonlarında tanıtım videosu görseli",
-    },
     caption: { en: "Meet Alişan", tr: "Alişan'la tanış" },
     playLabel: { en: "Play the intro video, with sound", tr: "Tanıtım videosunu sesli oynat" },
     videoTitle: { en: "Meet Alişan: the intro video", tr: "Alişan'la tanış: tanıtım videosu" },
-    eyebrow: { en: "Online coaching · Toronto & Istanbul", tr: "Online koçluk · Toronto ve İstanbul" },
+    // Two sentences, each on its own line.
     headline: {
       en: ["Get stronger.", "Coached by a physiotherapist."],
       tr: ["Daha güçlü ol.", "Fizyoterapist koçluğunda."],
     },
-    subhead: {
-      en: "A personal plan in your pocket, updated every month. Start with a free 30-minute call.",
-      tr: "Cebinde sana özel bir plan, her ay yenilenir. Ücretsiz 30 dakikalık görüşmeyle başla.",
+    lead: {
+      en: "Alişan writes your program every month. You open it on your phone and train.",
+      tr: "Alişan her ay senin programını yazıyor. Sen telefonundan açıp çalışıyorsun.",
     },
+    // Two facts side by side; the amount of the second is the pricing config's ("CAD 120").
+    free: { en: "Free", tr: "Ücretsiz" },
+    freeNote: { en: "your first call", tr: "ilk görüşmen" },
+    priceNote: { en: "a month, if you continue", tr: "aylık, devam edersen" },
     primaryCta: { en: "Book a free 30-min call", tr: "Ücretsiz 30 dk görüşme al" },
-    // A plain line under the button; {price} is read from the pricing config ("CAD 120").
-    priceLine: { en: "{price} / month · one plan", tr: "Aylık {price} · tek plan" },
-    // The small coach chip under the call to action (links to #coach).
-    coachChip: {
-      role: { en: "Physiotherapist · Personal trainer", tr: "Fizyoterapist · Kişisel antrenör" },
-      // Added after the role from tablet width up.
-      languages: { en: "EN / TR", tr: "TR / EN" },
-      label: { en: "Meet your coach, Alişan Alpdoğan", tr: "Koçun Alişan Alpdoğan ile tanış" },
+    // Under the hero, after his name.
+    strip: {
+      en: "BSc Physiotherapy & Rehabilitation, personal trainer, 50+\u00a0clients coached",
+      tr: "Fizyoterapi ve Rehabilitasyon Lisansı, kişisel antrenör, 50+\u00a0danışan",
     },
-    scrollLabel: { en: "Scroll", tr: "Kaydır" },
-    credibilityLabel: {
-      en: "Credentials and experience",
-      tr: "Eğitim, uzmanlık ve deneyim",
-    },
-    credibilityItems: [
-      { en: "İSTİNYE UNIVERSITY", tr: "İSTİNYE ÜNİVERSİTESİ" },
-      { en: "SENECA", tr: "SENECA" },
-      { en: "CORRECTIVE EXERCISE SPECIALIST", tr: "DÜZELTİCİ EGZERSİZ UZMANI" },
-      { en: "MEDICAL EXERCISE TRAINER", tr: "MEDİKAL EGZERSİZ EĞİTMENİ" },
-      { en: "PILATES INSTRUCTOR", tr: "PİLATES EĞİTMENİ" },
-      { en: "50+ CLIENTS", tr: "50+ DANIŞAN" },
-    ],
   },
-  plans: {
-    eyebrow: { en: "Plan & free call", tr: "Plan ve ücretsiz görüşme" },
-    // One line per entry (the second wraps onto its own line).
-    title: {
-      en: ["One plan.", "Your first call is free."],
-      tr: ["Tek plan.", "İlk görüşmen ücretsiz."],
+  // The phone in the hero (components/home/phone.tsx, steps in lib/home-phone.ts).
+  phone: {
+    label: { en: "Try the app: a sample workout", tr: "Uygulamayı dene: örnek bir antrenman" },
+    hint: { en: "This is the app. Do a set.", tr: "Uygulama bu. Bir set yap." },
+    // Replaces the hint once an exercise is finished.
+    yours: {
+      en: "Yours is written for you. It starts with a free call.",
+      tr: "Seninki sana özel yazılır. Ücretsiz bir görüşmeyle başlar.",
     },
-    // Under the big price; the price itself is read from the pricing config ("CAD 120").
-    priceNote: {
-      en: "per month · everything below included",
-      tr: "aylık · aşağıdakilerin hepsi dahil",
+    day: { en: "Lower body", tr: "Alt vücut" },
+    set: { en: "Set {n}", tr: "Set {n}" },
+    sets: { en: "sets", tr: "set" },
+    reps: { en: "reps", tr: "tekrar" },
+    next: { en: "Next exercise", tr: "Sıradaki hareket" },
+    again: { en: "That was a workout. Again?", tr: "Bir antrenman bitti. Tekrar?" },
+    // Read out with the small picture of a finished exercise.
+    finished: { en: "done", tr: "bitti" },
+    exercises: {
+      squat: {
+        name: { en: "Back squat", tr: "Back squat" },
+        reps: 8,
+        cue: { en: "Keep your heels down and your chest up.", tr: "Topuklar yerde, göğüs yukarıda kalsın." },
+      },
+      hinge: {
+        name: { en: "Romanian deadlift", tr: "Romanian deadlift" },
+        reps: 10,
+        cue: { en: "Push your hips back, keep the bar close.", tr: "Kalçanı geriye it, barı yakın tut." },
+      },
+      lunge: {
+        name: { en: "Split squat", tr: "Split squat" },
+        reps: 10,
+        cue: { en: "Go straight down, front heel on the floor.", tr: "Dümdüz aşağı in, ön topuk yerde." },
+      },
+      press: {
+        name: { en: "Overhead press", tr: "Overhead press" },
+        reps: 8,
+        cue: { en: "Ribs down, bar over the middle of your foot.", tr: "Kaburgalar aşağıda, bar ayak ortasının üstünde." },
+      },
     },
-    // The five things the plan includes: tappable tiles with a detail strip
-    // (tablet and up) or an accordion (phones). title · short line · detail.
-    includedLabel: { en: "What's included", tr: "Neler dahil" },
-    included: [
-      {
-        id: "program",
-        title: { en: "Personalized program", tr: "Sana özel program" },
-        short: { en: "Built for you, updated every month.", tr: "Sana göre hazırlanır, her ay yenilenir." },
-        detail: {
-          en: "Built from your free call: your goal, your history and how you move. A new plan every month, in the app.",
-          tr: "Ücretsiz görüşmeden çıkar: hedefin, geçmişin ve nasıl hareket ettiğin. Her ay yeni bir plan, uygulamada.",
+  },
+  // "Your month with Alişan": three cards.
+  month: {
+    title: { en: "Your month with Alişan", tr: "Alişan'la bir ayın" },
+    // The picture, its title and the month are the real link preview's (lib/home-month.ts).
+    link: {
+      title: { en: "A link on WhatsApp", tr: "WhatsApp'tan bir link" },
+      text: {
+        en: "Sign in once. After that your program opens with one tap.",
+        tr: "Bir kez giriş yaparsın, sonra programın tek dokunuşla açılır.",
+      },
+      message: { en: "Hi, here is your new link:", tr: "Selam, yeni linkin burada:" },
+      exampleName: { en: "your-name", tr: "adin-soyadin" },
+    },
+    days: {
+      title: { en: "Pick the day and train", tr: "Günü seç, çalış" },
+      text: {
+        en: "Every exercise has its video, sets, reps and Alişan's notes.",
+        tr: "Her harekette video, set, tekrar ve Alişan'ın notu var.",
+      },
+      count: { en: "{n} exercises", tr: "{n} hareket" },
+      // `move` and `at` pick the drawing (lib/figure.ts).
+      list: [
+        { name: { en: "Lower body", tr: "Alt vücut" }, exercises: 4, move: "hinge", at: 0.75 },
+        { name: { en: "Upper body", tr: "Üst vücut" }, exercises: 4, move: "press", at: 0.35 },
+        { name: { en: "Daily physiotherapy", tr: "Günlük fizyoterapi" }, exercises: 3, move: "march", at: 1 },
+      ],
+    },
+    // The three levels are the app's own words (pain.little, pain.lot, pain.stopped in lib/i18n.ts).
+    pain: {
+      title: { en: "Something hurts? Tell him", tr: "Ağrı mı var? Söyle" },
+      text: {
+        en: "Tap how much. Alişan sees it and can change the exercise.",
+        tr: "Ne kadar ağrıdığını seç. Alişan görür, hareketi değiştirebilir.",
+      },
+      question: { en: "Does the back squat hurt?", tr: "Back squat'ta ağrı var mı?" },
+      from: { en: "Alişan", tr: "Alişan" },
+      answers: {
+        little: {
+          text: { en: "Go lighter today and stop at a comfortable depth.", tr: "Bugün hafif git, rahat ettiğin yerde dur." },
+          move: "squat",
+          name: { en: "Back squat", tr: "Back squat" },
+          note: { en: "Back squat, lighter", tr: "Back squat, daha hafif" },
+        },
+        lot: {
+          text: { en: "I changed the squat. Do this one instead.", tr: "Squat'ı değiştirdim. Yerine bunu yap." },
+          move: "sit",
+          name: { en: "Sit to stand", tr: "Otur kalk" },
+          note: { en: "Instead of back squat", tr: "Back squat yerine" },
+        },
+        stopped: {
+          text: { en: "Leave it for today. I changed it for next time.", tr: "Bugün bırak. Bir dahakine değiştirdim." },
+          move: "sit",
+          name: { en: "Sit to stand", tr: "Otur kalk" },
+          note: { en: "Instead of back squat", tr: "Back squat yerine" },
         },
       },
-      {
-        id: "videos",
-        title: { en: "A video for every exercise", tr: "Her harekete video" },
-        short: { en: "Watch it in the app while you train.", tr: "Antrenman sırasında uygulamada izle." },
-        detail: {
-          en: "Every exercise has a short demo video that plays right inside your plan, so you never guess the form.",
-          tr: "Her hareketin kısa bir videosu var, planının içinde oynuyor. Formu tahmin etmek zorunda kalmıyorsun.",
-        },
-      },
-      {
-        id: "nutrition",
-        title: { en: "Nutrition guidance", tr: "Beslenme rehberi" },
-        short: { en: "Meals with amounts, if you want it.", tr: "İstersen, miktarlarıyla öğünler." },
-        detail: {
-          en: "If you want it, your plan includes meals with amounts and daily totals. You decide on the call.",
-          // "karar verirsiniz": you and Alişan together, not the formal "siz".
-          tr: "İstersen planına miktarları ve günlük toplamlarıyla öğünler eklenir. Görüşmede birlikte karar verirsiniz.",
-        },
-      },
-      {
-        id: "messages",
-        title: { en: "Weekday messages", tr: "Hafta içi mesaj" },
-        short: { en: "Replies within 24 hours.", tr: "24 saat içinde cevap." },
-        detail: {
-          en: "Write to Alişan on weekdays about pain, progress or a missed session. He replies within 24 hours.",
-          tr: "Ağrı, ilerleme ya da kaçan bir antrenman için hafta içi Alişan'a yaz. 24 saat içinde cevap verir.",
-        },
-      },
-      {
-        id: "review",
-        title: { en: "Monthly review", tr: "Aylık değerlendirme" },
-        short: { en: "What worked, what to change.", tr: "Ne işe yaradı, ne değişecek." },
-        detail: {
-          en: "Once a month you look back together: what worked, what to change, and what next month looks like.",
-          // "bakarsınız": you and Alişan together, not the formal "siz".
-          tr: "Ayda bir birlikte geriye bakarsınız: ne işe yaradı, ne değişecek, gelecek ay nasıl görünecek.",
-        },
-      },
-    ],
-    // Ends the detail strip only while PUBLIC_SAMPLE_TOKEN (brand.ts) is set (sampleProgramHref).
-    sampleLink: { en: "See a sample program", tr: "Örnek bir programa bak" },
-    // What happens after booking (the three steps that were "How it works").
-    afterLabel: { en: "After you book", tr: "Görüşmeyi aldıktan sonra" },
-    afterSteps: [
-      {
-        en: "A 30-minute call about your goal, your history and how you move.",
-        tr: "Hedefin, geçmişin ve nasıl hareket ettiğin üzerine 30 dakikalık bir görüşme.",
-      },
-      {
-        en: "Your plan in the app, with a video for every exercise.",
-        tr: "Planın uygulamada, her egzersiz için bir videoyla.",
-      },
-      {
-        en: "A check-in every month to adjust what didn't work.",
-        tr: "İşe yaramayanı değiştirmek için her ay bir kontrol.",
-      },
-    ],
+    },
   },
   coach: {
-    eyebrow: { en: "Your coach", tr: "Koçun" },
-    // A real photo, 4:5 (e.g. "/media/alisan-portrait.jpg"). While empty, no
-    // portrait renders anywhere: the copy takes the full width and the hero
-    // chip shows the initials.
+    // A real photo, 4:5 (e.g. "/media/alisan-portrait.jpg").
     portrait: "",
     portraitAlt: {
       en: "Alişan Alpdoğan, physiotherapist and personal trainer",
       tr: "Fizyoterapist ve kişisel antrenör Alişan Alpdoğan",
     },
-    initials: "AA",
-    role: { en: "Physiotherapist · Personal trainer", tr: "Fizyoterapist · Kişisel antrenör" },
-    languages: { en: "Coaching in English and Turkish", tr: "İngilizce ve Türkçe koçluk" },
+    role: { en: "Physiotherapist and personal trainer", tr: "Fizyoterapist ve kişisel antrenör" },
+    bio: {
+      en: "Alişan studied physiotherapy in Istanbul and fitness in Toronto, and has coached clients in both countries, in Turkish and English. He writes every program for one person.",
+      tr: "Alişan İstanbul'da fizyoterapi, Toronto'da fitness okudu. İki ülkede de, Türkçe ve İngilizce danışanlarla çalıştı. Her programı tek bir kişi için yazıyor.",
+    },
     // One or two sentences in Alişan's own words. Renders only when set.
     approach: { en: "", tr: "" },
-    statsLabel: { en: "At a glance", tr: "Kısaca" },
-    // `count` animates the number (motion script) when the cell scrolls in.
-    stats: [
-      {
-        value: { en: "BSc", tr: "Lisans" },
-        label: { en: "Physiotherapy & Rehabilitation, 2021", tr: "Fizyoterapi ve Rehabilitasyon, 2021" },
-      },
-      {
-        count: 50,
-        suffix: "+",
-        value: { en: "50+", tr: "50+" },
-        label: { en: "clients coached", tr: "danışanla çalıştı" },
-      },
-      {
-        value: { en: "EN · TR", tr: "TR · EN" },
-        label: { en: "two languages, two countries", tr: "iki dil, iki ülke" },
-      },
-    ],
-    timelineLabel: { en: "Experience & education", tr: "Deneyim ve eğitim" },
+    moreLabel: { en: "Full CV", tr: "Tüm özgeçmiş" },
+    timelineLabel: { en: "Experience and education", tr: "Deneyim ve eğitim" },
     timeline: [
       {
         years: "2024–2026",
@@ -285,47 +265,62 @@ export const MARKETING = {
       },
     ],
     certificationsLabel: { en: "Certifications", tr: "Sertifikalar" },
-    // name (bold) · detail · issuer; empty parts are left out.
+    // The line under the name is left out when empty.
     certifications: [
       {
         name: { en: "Corrective Exercise Specialist", tr: "Düzeltici Egzersiz Uzmanı" },
-        detail: { en: "", tr: "" },
-        issuer: { en: "Fitness Movement Institute", tr: "Fitness Movement Institute" },
+        line: { en: "Fitness Movement Institute", tr: "Fitness Movement Institute" },
       },
       {
         name: { en: "Medical Exercise Trainer", tr: "Medikal Egzersiz Eğitmeni" },
-        detail: { en: "", tr: "" },
-        issuer: { en: "Fitness Movement Institute", tr: "Fitness Movement Institute" },
+        line: { en: "Fitness Movement Institute", tr: "Fitness Movement Institute" },
       },
       {
         name: { en: "Pilates Instructor", tr: "Pilates Eğitmeni" },
-        detail: { en: "Reformer, Cadillac, Mat, Chair", tr: "Reformer, Cadillac, Mat, Chair" },
-        issuer: { en: "Urban Health Pilates Academy", tr: "Urban Health Pilates Academy" },
+        // Issued by Urban Health Pilates Academy.
+        line: { en: "Reformer, Cadillac, Mat, Chair", tr: "Reformer, Cadillac, Mat, Chair" },
       },
       {
         name: { en: "Standard First Aid & CPR/AED", tr: "Standart İlk Yardım ve CPR/AED" },
-        detail: { en: "", tr: "" },
-        issuer: { en: "", tr: "" },
-      },
-    ],
-    moreLabel: { en: "Full CV", tr: "Tüm özgeçmiş" },
-    background: [
-      {
-        en: "Alişan Alpdoğan is a physiotherapist and personal trainer who works with clients in Türkiye and Canada, in Turkish and English. He brings his physiotherapy background and personal training experience together in an individual approach.",
-        tr: "Alişan Alpdoğan, Türkiye ve Kanada'daki danışanlarla Türkçe ve İngilizce çalışan bir fizyoterapist ve kişisel antrenördür. Fizyoterapi altyapısını kişisel antrenman deneyimiyle kişiye özel bir yaklaşımda bir araya getirir.",
-      },
-      {
-        en: "He earned a BSc in Physiotherapy & Rehabilitation from İstinye University in Istanbul (2017–2021), then completed the Fitness & Health Promotion program at Seneca in Toronto (2024–2025).",
-        tr: "İstanbul'daki İstinye Üniversitesi'nde Fizyoterapi ve Rehabilitasyon lisans eğitimini tamamladı (2017–2021). Ardından Toronto'daki Seneca'da Fitness & Health Promotion programını tamamladı (2024–2025).",
-      },
-      {
-        en: "From 2022 to 2023, he founded Alenex Therapy in Türkiye and worked with more than 50 clients. From 2024 to 2026, he worked as a Personal Trainer and Assistant to Physiotherapy at Vive Fitness in Toronto and as a Personal Trainer at Pure Fitness.",
-        tr: "2022–2023 yıllarında Türkiye'de Alenex Therapy'yi kurdu ve 50'den fazla danışanla çalıştı. 2024–2026 arasında Toronto'daki Vive Fitness'ta Kişisel Antrenör ve Fizyoterapi Asistanı, Pure Fitness'ta ise Kişisel Antrenör olarak görev yaptı.",
+        line: { en: "", tr: "" },
       },
     ],
   },
+  plans: {
+    title: { en: "One plan. Your first call is free.", tr: "Tek plan. İlk görüşmen ücretsiz." },
+    // Under the big price; the price itself is read from the pricing config ("CAD 120").
+    priceNote: { en: "per month, everything below included", tr: "aylık, aşağıdakilerin hepsi dahil" },
+    included: [
+      {
+        title: { en: "Personalized program", tr: "Sana özel program" },
+        line: { en: "Built for you, updated every month.", tr: "Sana göre hazırlanır, her ay yenilenir." },
+      },
+      {
+        title: { en: "A video for every exercise", tr: "Her harekete video" },
+        line: { en: "Watch it in the app while you train.", tr: "Antrenman sırasında uygulamada izle." },
+      },
+      {
+        title: { en: "Nutrition guidance", tr: "Beslenme rehberi" },
+        line: { en: "Meals with amounts, if you want it.", tr: "İstersen, miktarlarıyla öğünler." },
+      },
+      {
+        title: { en: "Weekday messages", tr: "Hafta içi mesaj" },
+        line: { en: "Replies within 24 hours.", tr: "24 saat içinde cevap." },
+      },
+      {
+        title: { en: "Monthly review", tr: "Aylık değerlendirme" },
+        line: { en: "What worked, what to change.", tr: "Ne işe yaradı, ne değişecek." },
+      },
+    ],
+    // Under the rows, only while PUBLIC_SAMPLE_TOKEN (brand.ts) is set (sampleProgramHref).
+    sampleLink: { en: "See a sample program", tr: "Örnek bir programa bak" },
+    // The last line of the booking card.
+    afterNote: {
+      en: "If it feels right, Alişan sets up your account and your first month's plan.",
+      tr: "Uygun görürsen Alişan hesabını ve ilk ayın planını hazırlar.",
+    },
+  },
   faq: {
-    eyebrow: { en: "Questions", tr: "Sorular" },
     title: { en: "Straight answers.", tr: "Net cevaplar." },
     // `pending`: the answer still has to come from Alişan; pending items (and
     // any item without answers in both languages) do not render.
@@ -376,11 +371,6 @@ export const MARKETING = {
   },
   closing: {
     title: { en: "Your first call is free.", tr: "İlk görüşmen ücretsiz." },
-  },
-  stickyBar: {
-    label: { en: "Book a free call", tr: "Ücretsiz görüşme al" },
-    text: { en: "Free 30-min call", tr: "Ücretsiz 30 dk görüşme" },
-    cta: { en: "Book", tr: "Görüşme al" },
   },
   demo: {
     metadata: {
@@ -793,17 +783,7 @@ export const MARKETING = {
       action: { en: "Book a free call", tr: "Ücretsiz görüşme al" },
     },
   },
-  motion: {
-    railLabel: { en: "Page sections", tr: "Sayfa bölümleri" },
-    sectionLinks: [
-      { id: "hero", label: { en: "Intro", tr: "Giriş" } },
-      { id: "coach", label: { en: "Your coach", tr: "Koçun" } },
-      { id: "plans", label: { en: "Plan & free call", tr: "Plan ve ücretsiz görüşme" } },
-      { id: "faq", label: { en: "Questions", tr: "Sorular" } },
-    ],
-  },
-  // Pricing config: the home page (hero price line, plan band) and the assessment form read it.
-  // What the plan includes is plans.included.
+  // Pricing config: the home page (hero, plan) and the assessment form read it.
   pricing: {
     plans: [
       {

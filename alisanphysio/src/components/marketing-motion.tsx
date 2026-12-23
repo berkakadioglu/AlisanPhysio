@@ -1,55 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
 import type { Lang } from "@/lib/i18n";
-import { MARKETING, marketingText } from "@/lib/marketing-content";
 
-const completedCounterKeys = new Set<string>();
 const REVEAL_SETTLE_MS = 1800;
-
-function counterKey(element: HTMLElement) {
-  return `${element.dataset.twaCount ?? "0"}:${element.dataset.twaCountSuffix ?? ""}`;
-}
-
-function counterIsComplete(element: HTMLElement) {
-  return (
-    element.dataset.twaCountComplete === "true" ||
-    completedCounterKeys.has(counterKey(element))
-  );
-}
-
-function finishCounter(element: HTMLElement) {
-  const target = Number(element.dataset.twaCount ?? 0);
-  const suffix = element.dataset.twaCountSuffix ?? "";
-  element.textContent = `${target}${suffix}`;
-  element.dataset.twaCountComplete = "true";
-  completedCounterKeys.add(counterKey(element));
-}
-
-function animateCounter(element: HTMLElement) {
-  const target = Number(element.dataset.twaCount ?? 0);
-  const suffix = element.dataset.twaCountSuffix ?? "";
-  const startedAt = performance.now();
-  const duration = 1000;
-  element.dataset.twaCountStarted = "true";
-
-  let frame = 0;
-  const tick = (now: number) => {
-    const progress = Math.min((now - startedAt) / duration, 1);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    if (progress < 1) {
-      element.textContent = `${Math.round(target * eased)}${suffix}`;
-      frame = requestAnimationFrame(tick);
-    } else {
-      finishCounter(element);
-    }
-  };
-
-  element.textContent = `0${suffix}`;
-  frame = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(frame);
-}
 
 function isWithinViewport(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
@@ -61,9 +16,9 @@ function isWithinViewport(element: HTMLElement) {
   );
 }
 
+/** Reveals the [data-twa-reveal] parts of /assessment as they scroll into view. */
 export default function MarketingMotion({ lang }: { lang: Lang }) {
   const pathname = usePathname();
-  const [activeSection, setActiveSection] = useState("hero");
 
   useLayoutEffect(() => {
     const root = document.querySelector<HTMLElement>(".twa");
@@ -72,8 +27,6 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const reduceMotion = motionQuery.matches;
     const revealItems = new Set<HTMLElement>();
-    const counters = new Set<HTMLElement>();
-    const counterCleanups = new Set<() => void>();
     const revealFrames = new Set<number>();
     const revealTimeouts = new Set<number>();
     let readyFrame = 0;
@@ -81,7 +34,6 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
     let failedOpen = false;
     let motionDisabled = false;
     let revealObserver: IntersectionObserver | null = null;
-    let countObserver: IntersectionObserver | null = null;
     let mutationObserver: MutationObserver | null = null;
     let handleMotionPreference: ((event: MediaQueryListEvent) => void) | null =
       null;
@@ -98,22 +50,16 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       revealFrames.clear();
       revealTimeouts.forEach((timeout) => window.clearTimeout(timeout));
       revealTimeouts.clear();
-      counterCleanups.forEach((cleanup) => cleanup());
-      counterCleanups.clear();
       root
         .querySelectorAll<HTMLElement>("[data-twa-reveal]")
         .forEach((item) => {
           item.classList.remove("twa-reveal-armed");
           item.classList.add("is-visible");
         });
-      root
-        .querySelectorAll<HTMLElement>("[data-twa-count]")
-        .forEach(finishCounter);
     };
 
     const stopObservers = () => {
       revealObserver?.disconnect();
-      countObserver?.disconnect();
       mutationObserver?.disconnect();
     };
 
@@ -189,27 +135,11 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       }
     };
 
-    const registerCounter = (counter: HTMLElement) => {
-      if (counters.has(counter)) return;
-      counters.add(counter);
-      if (counterIsComplete(counter)) {
-        finishCounter(counter);
-      } else if (isWithinViewport(counter)) {
-        counterCleanups.add(animateCounter(counter));
-      } else {
-        countObserver?.observe(counter);
-      }
-    };
-
     const registerTree = (tree: HTMLElement) => {
       if (tree.matches("[data-twa-reveal]")) registerReveal(tree);
       tree
         .querySelectorAll<HTMLElement>("[data-twa-reveal]")
         .forEach(registerReveal);
-      if (tree.matches("[data-twa-count]")) registerCounter(tree);
-      tree
-        .querySelectorAll<HTMLElement>("[data-twa-count]")
-        .forEach(registerCounter);
     };
 
     try {
@@ -220,22 +150,6 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
               if (!entry.isIntersecting) return;
               revealObserver?.unobserve(entry.target);
               reveal(entry.target as HTMLElement);
-            });
-          } catch {
-            failOpen();
-          }
-        },
-        { rootMargin: "0px 0px 14%", threshold: 0 },
-      );
-      countObserver = new IntersectionObserver(
-        (entries) => {
-          try {
-            entries.forEach((entry) => {
-              if (!entry.isIntersecting) return;
-              countObserver?.unobserve(entry.target);
-              counterCleanups.add(
-                animateCounter(entry.target as HTMLElement),
-              );
             });
           } catch {
             failOpen();
@@ -292,12 +206,6 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
       if (handleMotionPreference) {
         motionQuery.removeEventListener("change", handleMotionPreference);
       }
-      counterCleanups.forEach((cleanup) => cleanup());
-      Array.from(counters)
-        .filter(
-          (counter) => counter.dataset.twaCountStarted === "true",
-        )
-        .forEach(finishCounter);
       revealItems.forEach((item) =>
         item.classList.remove("twa-reveal-armed"),
       );
@@ -307,46 +215,5 @@ export default function MarketingMotion({ lang }: { lang: Lang }) {
     };
   }, [lang, pathname]);
 
-  useEffect(() => {
-    if (pathname !== "/" || !("IntersectionObserver" in window)) return;
-
-    const sections = MARKETING.motion.sectionLinks
-      .map((item) => document.getElementById(item.id))
-      .filter((section): section is HTMLElement => Boolean(section));
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const current = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (current?.target.id) setActiveSection(current.target.id);
-      },
-      { rootMargin: "-34% 0px -55%", threshold: [0, 0.1, 0.25, 0.5] },
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, [pathname]);
-
-  return (
-    <>
-      {pathname === "/" && (
-        <nav
-          className="twa-section-rail"
-          aria-label={marketingText(lang, MARKETING.motion.railLabel)}
-        >
-          {MARKETING.motion.sectionLinks.map((item, index) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              className={activeSection === item.id ? "is-active" : undefined}
-              aria-label={marketingText(lang, item.label)}
-              aria-current={activeSection === item.id ? "location" : undefined}
-            >
-              {String(index + 1).padStart(2, "0")}
-            </a>
-          ))}
-        </nav>
-      )}
-    </>
-  );
+  return null;
 }

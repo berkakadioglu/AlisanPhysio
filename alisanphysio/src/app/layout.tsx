@@ -11,7 +11,7 @@ import { I18nProvider } from "./i18n-provider";
 import { ToastProvider } from "./toast";
 
 const MARKETING_INIT_SCRIPT = `(() => {
-  if (location.pathname !== "/" && location.pathname !== "/assessment") return;
+  if (location.pathname !== "/assessment") return;
   const root = document.documentElement;
   const releaseMotion = () => {
     delete root.dataset.twaMotionReady;

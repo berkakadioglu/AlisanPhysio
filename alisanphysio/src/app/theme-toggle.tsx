@@ -4,6 +4,14 @@ import { Moon, Sun } from "lucide-react";
 import { setThemeCookie, type Theme } from "@/lib/theme";
 import { useI18n } from "./i18n-provider";
 
+export function toggleTheme() {
+  const next: Theme = document.documentElement.classList.contains("dark")
+    ? "light"
+    : "dark";
+  document.documentElement.classList.toggle("dark", next === "dark");
+  setThemeCookie(next);
+}
+
 /**
  * Light/dark toggle that sits next to the language toggle. The theme itself is
  * applied pre-paint by the inline script in the root layout (cookie → OS
@@ -17,21 +25,12 @@ import { useI18n } from "./i18n-provider";
  */
 export default function ThemeToggle() {
   const { t } = useI18n();
-
-  function toggle() {
-    const next: Theme = document.documentElement.classList.contains("dark")
-      ? "light"
-      : "dark";
-    document.documentElement.classList.toggle("dark", next === "dark");
-    setThemeCookie(next);
-  }
-
   const label = t("theme.toggle");
 
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={toggleTheme}
       aria-label={label}
       title={label}
       className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground transition hover:text-foreground"

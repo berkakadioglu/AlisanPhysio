@@ -317,26 +317,62 @@ body {
 }
 
 /* ==========================================================================
-   Public marketing layer. These variables and overrides are scoped to the
-   marketing route group, leaving every authenticated app token untouched.
-   Mono + khaki: --twa-brand is INK (fills, strong rules, focus rings);
-   --twa-accent is khaki for decoration only (lines, sweeps, glows); any
-   accent used as TEXT goes through --twa-accent-text (≥4.5:1 on the canvas).
+   Public pages (.twa): home, /fms, /assessment, /privacy, /demo. One palette
+   for all of them, scoped to this route group: bone canvas and white cards,
+   near-black with a lifted step in the dark. --twa-brand is INK (fills, strong
+   rules); --twa-accent is khaki for decoration and focus rings; khaki used as
+   TEXT is --twa-accent-text (≥4.5:1 on the canvas and on a card). The home
+   page, header and footer have their own styles in src/components/home/.
    ========================================================================== */
 .twa {
-  /* Pure white canvas; bone (#f4f3ef) is only a secondary surface. */
-  --twa-canvas: #ffffff;
-  --twa-surface: #e3e1da;
-  --twa-surface-soft: #f4f3ef;
-  --twa-text: #111111;
-  --twa-muted: #57564f;
-  --twa-border: rgb(17 17 17 / 0.16);
-  --twa-brand: #111111;
+  /* What the browser draws itself (list of a select, checkbox, scrollbar). */
+  color-scheme: light;
+
+  --twa-canvas: #f4f3ef;
+  --twa-surface-soft: #ffffff;
+  --twa-text: #141412;
+  --twa-muted: #5d5c55;
+  --twa-border: #d9d7cd;
+  --twa-brand: #141412;
   --twa-accent: #8a8660;
   --twa-accent-text: #5c5a3b;
   --twa-scrim: rgb(17 17 17 / 0.38);
+  /* The booking card and what stands on it. */
+  --twa-band: #ffffff;
+  --twa-band-card: #f4f3ef;
+  --twa-band-line: #d9d7cd;
 
-  /* Existing shared controls inherit the marketing palette only in this tree. */
+  /* The drawn exercises: the far leg and the arm. */
+  --twa-figure-far: #a3a08f;
+  --twa-figure-arm: #3a3a35;
+  /* The phone in the hero: the app in the dark, in both themes. */
+  --twa-phone-case: #0b0b0a;
+  --twa-phone-edge: #45443c;
+  --twa-phone-shadow: rgb(0 0 0 / 0.4);
+  --twa-phone-screen: #111111;
+  --twa-phone-pill: #2a2a26;
+  --twa-phone-raised: #1f1f1c;
+  --twa-phone-picture: #24231b;
+  --twa-phone-line: #3a3a34;
+  --twa-phone-text: #f2f1ec;
+  --twa-phone-muted: #b3b2ab;
+  --twa-phone-cue: #cfcec6;
+  --twa-phone-far: #8d8a7d;
+  --twa-phone-arm: #d9d6c8;
+  /* The message on WhatsApp, in both themes. */
+  --twa-chat: #0f1b18;
+  --twa-chat-bubble: #22332e;
+  --twa-chat-preview: #182621;
+  --twa-chat-link: #8fc6f2;
+  /* The figure on the khaki closing band (--picture), in both themes. */
+  --twa-closing-light: #f4f3ef;
+  --twa-closing-far: #8c865f;
+  --twa-closing-arm: #34342c;
+  --twa-closing-line: #a59e76;
+  /* The arrow of a select, in --twa-text: a picture cannot read a variable. */
+  --twa-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23141412' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+
+  /* Shared controls take the public palette only in this tree. */
   --background: var(--twa-canvas);
   --surface: var(--twa-surface-soft);
   --brand: var(--twa-accent-text);
@@ -345,12 +381,12 @@ body {
   --brand-tint: #eceadf;
   --brand-solid: var(--twa-brand);
   --brand-solid-hover: #2b2b29;
-  --brand-solid-fg: #ffffff;
+  --brand-solid-fg: #f4f3ef;
   --text: var(--twa-text);
   --text-muted: var(--twa-muted);
   --text-subtle: #69675f;
   --border: var(--twa-border);
-  --pill: var(--twa-surface);
+  --pill: #e3e1da;
   --scrim: var(--twa-scrim);
 
   min-height: 100%;
@@ -360,256 +396,61 @@ body {
 }
 
 .dark .twa {
-  --twa-canvas: #0e0e0d;
-  --twa-surface: #dedcd3;
-  --twa-surface-soft: #181816;
+  color-scheme: dark;
+
+  --twa-canvas: #111111;
+  --twa-surface-soft: #1b1b19;
   --twa-text: #f2f1ec;
-  --twa-muted: #a3a39e;
-  --twa-border: rgb(242 241 236 / 0.14);
+  --twa-muted: #b3b2ab;
+  --twa-border: #33332e;
   --twa-brand: #f2f1ec;
   --twa-accent: #c2bb93;
   --twa-accent-text: #c2bb93;
   --twa-scrim: rgb(0 0 0 / 0.72);
+  --twa-band: #1b1b19;
+  --twa-band-card: #111111;
+  --twa-band-line: #33332e;
+  --twa-figure-far: #8d8a7d;
+  --twa-figure-arm: #d9d6c8;
+  --twa-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f2f1ec' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 
-  --brand: var(--twa-accent-text);
   --brand-hover: #d6d0ae;
-  --brand-bright: var(--twa-accent-text);
   --brand-tint: #24231b;
-  --brand-solid: var(--twa-brand);
   --brand-solid-hover: #dedcd3;
   --brand-solid-fg: #111111;
   --text-subtle: #8e8d86;
   --pill: #232320;
 }
 
-.twa-container {
-  width: min(100% - 2rem, 75rem);
-  margin-inline: auto;
+/* The page's own scrollbar belongs to <html>, not to .twa. */
+html.dark:has(.twa) {
+  color-scheme: dark;
 }
 
-.twa-navbar {
-  position: sticky;
-  z-index: 70;
-  top: 0;
-  height: 4.75rem;
-  margin-bottom: -4.75rem;
-  border-bottom: 1px solid transparent;
-  background: transparent;
-  transition: background-color 180ms ease, border-color 180ms ease;
+.twa *,
+.twa *::before,
+.twa *::after {
+  box-sizing: border-box;
 }
 
-.twa-navbar--scrolled {
-  border-color: var(--twa-border);
-  background: var(--twa-canvas);
+/* Our own look for a select. Left to itself, WebKit paints a white box over our
+   background and the light text of the dark theme disappears in it. The fields
+   set the colour with background-color, so the arrow stays. */
+.twa select:not([multiple]) {
+  appearance: none;
+  background-image: var(--twa-chevron);
+  background-position: right 0.85rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-right: 2.6rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
-.twa-navbar__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  height: 100%;
-  gap: 1.5rem;
-}
-
-.twa-wordmark {
-  width: fit-content;
-  color: var(--twa-text);
-  font-family: var(--font-display), sans-serif;
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  text-decoration: none;
-}
-
-.twa-navbar__links {
-  display: flex;
-  align-items: center;
-  gap: clamp(1rem, 2.5vw, 2rem);
-}
-
-.twa-navbar__links a,
-.twa-footer__links a {
-  color: var(--twa-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: color 150ms ease;
-}
-
-.twa-navbar__links a:hover,
-.twa-footer__links a:hover {
-  color: var(--twa-accent-text);
-}
-
-.twa-navbar__actions,
-.twa-navbar__desktop-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.twa-portal-link {
-  display: inline-flex;
-  min-height: 2.4rem;
-  align-items: center;
-  justify-content: center;
-  margin-left: 0.25rem;
-  border-radius: 999px;
-  background: var(--brand-solid);
-  color: var(--brand-solid-fg);
-  padding: 0.55rem 1rem;
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: background-color 150ms ease, transform 150ms ease;
-}
-
-.twa-portal-link:hover {
-  background: var(--brand-solid-hover);
-  transform: translateY(-1px);
-}
-
-.twa-main {
-  overflow: clip;
-}
-
-.twa-footer {
-  background: var(--twa-text);
-  color: var(--twa-canvas);
-  padding: clamp(4rem, 8vw, 7rem) 0 1.5rem;
-}
-
-.twa-footer .twa-wordmark {
-  color: var(--twa-canvas);
-}
-
-.twa-footer__grid {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  gap: clamp(2.5rem, 7vw, 7rem);
-}
-
-.twa-footer__blurb {
-  max-width: 28rem;
-  margin: 1rem 0 0;
-  color: color-mix(in srgb, var(--twa-canvas) 68%, transparent);
-  font-size: 0.95rem;
-  line-height: 1.7;
-}
-
-.twa-footer__links {
-  display: grid;
-  align-content: start;
-  gap: 0.8rem;
-}
-
-.twa-footer__links a {
-  color: color-mix(in srgb, var(--twa-canvas) 72%, transparent);
-}
-
-.twa-footer__social > p {
-  margin: 0 0 0.85rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.twa-footer__social > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.twa-footer__social span {
-  border: 1px solid color-mix(in srgb, var(--twa-canvas) 22%, transparent);
-  border-radius: 999px;
-  padding: 0.45rem 0.7rem;
-  color: color-mix(in srgb, var(--twa-canvas) 68%, transparent);
-  font-size: 0.72rem;
-}
-
-.twa-footer__bottom {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: clamp(3.5rem, 7vw, 6rem);
-  border-top: 1px solid color-mix(in srgb, var(--twa-canvas) 18%, transparent);
-  padding-top: 1.25rem;
-  color: color-mix(in srgb, var(--twa-canvas) 58%, transparent);
-  font-size: 0.7rem;
-}
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .twa-reveal {
-      animation: twa-section-reveal linear both;
-      animation-range: entry 8% cover 27%;
-      animation-timeline: view();
-    }
-  }
-}
-
-@keyframes twa-section-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(1.25rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Align with the shared MobileNav's Tailwind `md` breakpoint so there is no
-   width where both the desktop navigation and the hamburger are hidden. */
-@media (max-width: 767px) {
-  .twa-navbar__inner {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .twa-navbar__links,
-  .twa-navbar__desktop-controls {
-    display: none;
-  }
-
-  .twa-footer__grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .twa-footer__grid > :first-child {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 640px) {
-  .twa-container {
-    width: min(100% - 1.25rem, 75rem);
-  }
-
-  .twa-navbar {
-    height: 4.25rem;
-    margin-bottom: -4.25rem;
-  }
-
-  .twa-wordmark {
-    overflow: hidden;
-    max-width: calc(100vw - 5rem);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .twa-footer__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .twa-footer__grid > :first-child {
-    grid-column: auto;
-  }
-
-  .twa-footer__bottom {
-    flex-direction: column;
+@media (forced-colors: active) {
+  .twa select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
   }
 }
 
@@ -624,533 +465,16 @@ body {
   }
 }
 
-/* Motion reliability and launch-copy layout. */
-
-.twa-credibility-strip {
-  overflow: hidden;
-  margin-top: clamp(2.5rem, 5vw, 4rem);
-  border-block: 1px solid var(--twa-border);
-}
-
-.twa-credibility-strip__track {
-  display: flex;
-  min-width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0;
-  padding-block: 0.85rem;
-}
-
-.twa-credibility-strip__track span {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  color: var(--twa-muted);
-  font-size: 0.61rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-}
-
-.twa-credibility-strip__track span:not(:last-child)::after {
-  width: 0.2rem;
-  height: 0.2rem;
-  margin-inline: clamp(0.65rem, 1.5vw, 1.35rem);
-  border-radius: 50%;
-  background: var(--twa-accent);
-  content: "";
-  opacity: 0.72;
-}
-
-.twa [data-twa-reveal].twa-reveal-armed {
-  opacity: 0;
-  transform: translateY(1.15rem);
-  transition: opacity 620ms ease-out, transform 620ms ease-out;
-}
-
-.twa [data-twa-reveal].twa-reveal-armed.is-visible,
-html.twa-motion-fallback .twa [data-twa-reveal] {
-  opacity: 1;
-  transform: none;
-}
-
-.twa .twa-reveal-armed.twa-delay-1 {
-  transition-delay: 40ms;
-}
-
-.twa .twa-reveal-armed.twa-delay-2 {
-  transition-delay: 120ms;
-}
-
-.twa .twa-reveal-armed.twa-delay-3 {
-  transition-delay: 200ms;
-}
-
-.twa-hero h1 {
-  position: relative;
-}
-
-.twa-hero h1 span:nth-child(2),
-.twa-hero h1 span:nth-child(3) {
-  margin-left: 0;
-}
-
-.twa-hero h1 > .twa-hero__headline-line:nth-child(2) {
-  color: var(--twa-accent-text);
-}
-
-.twa-hero__headline-sweep {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    rgb(255 255 255 / 0.95) 49%,
-    transparent 68%
-  );
-  background-position: 145% 0;
-  background-size: 250% 100%;
-  background-clip: text;
-  color: transparent;
-  width: 100%;
-  max-width: 100%;
-  hyphens: none;
-  margin-left: 0 !important;
-  opacity: 0;
-  overflow-wrap: normal;
-  pointer-events: none;
-  text-wrap: wrap;
-  white-space: pre-line;
-  word-break: normal;
-  -webkit-background-clip: text;
-}
-
-.twa-hero__headline-line > span::after {
-  display: none;
-  animation: none;
-}
-
-.twa .twa-hero h1[data-twa-reveal].twa-reveal-armed {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-
-.twa .twa-hero h1.twa-reveal-armed .twa-hero__headline-line > span {
-  transform: translateY(112%);
-}
-
-.twa .twa-hero h1.twa-reveal-armed.is-visible .twa-hero__headline-line > span {
-  animation: twa-headline-line 600ms cubic-bezier(0.22, 1, 0.36, 1)
-    forwards;
-  animation-delay: calc(120ms + var(--headline-line-index) * 80ms);
-}
-
-.twa .twa-hero h1.twa-reveal-armed.is-visible .twa-hero__headline-sweep {
-  animation: twa-headline-sweep 720ms ease-out
-    calc(720ms + var(--headline-line-count) * 80ms) 1 both;
-}
-
-.twa .twa-hero__intro[data-twa-reveal].twa-reveal-armed {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-
-.twa .twa-hero__intro.twa-reveal-armed > p,
-.twa .twa-hero__intro.twa-reveal-armed .twa-button-row {
-  opacity: 0;
-  transform: translateY(0.85rem);
-  transition: opacity 500ms ease-out, transform 500ms ease-out;
-}
-
-.twa .twa-hero__intro.twa-reveal-armed.is-visible > p,
-.twa .twa-hero__intro.twa-reveal-armed.is-visible .twa-button-row {
-  opacity: 1;
-  transform: none;
-}
-
-.twa .twa-hero__intro.twa-reveal-armed.is-visible > p {
-  transition-delay: 430ms;
-}
-
-.twa .twa-hero__intro.twa-reveal-armed.is-visible .twa-button-row {
-  transition-delay: 540ms;
-}
-
-@media (max-width: 62.5rem) {
-  .twa-credibility-strip {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .twa-credibility-strip::-webkit-scrollbar {
-    display: none;
-  }
-
-  .twa-credibility-strip__track {
-    width: max-content;
-    min-width: max-content;
-    padding-inline: 0.75rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .twa-hero__headline-sweep {
-    display: none !important;
-    animation: none !important;
-  }
-
-  .twa [data-twa-reveal].twa-reveal-armed,
-.twa .twa-hero h1.twa-reveal-armed .twa-hero__headline-line > span,
-.twa .twa-hero__intro.twa-reveal-armed > p,
-.twa .twa-hero__intro.twa-reveal-armed .twa-button-row {
-    opacity: 1 !important;
-    transform: none !important;
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* ===========================================================================
-   Marketing motion layer — one signature gesture per section. All animated
-   states remain progressive enhancements: server-rendered content is final.
-   ========================================================================== */
-.twa-scroll-progress {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 2px;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.twa-scroll-progress > span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--twa-accent);
-  transform: scaleX(0);
-  transform-origin: left;
-  will-change: transform;
-}
-
-.twa-section-rail {
-  position: fixed;
-  z-index: 60;
-  top: 50%;
-  left: 0.65rem;
-  display: none;
-  flex-direction: column;
-  gap: 0.18rem;
-  border: 1px solid var(--twa-border);
-  background: color-mix(in srgb, var(--twa-canvas) 88%, transparent);
-  padding: 0.35rem;
-  transform: translateY(-50%);
-  backdrop-filter: blur(12px);
-}
-
-.twa-section-rail a {
-  display: grid;
-  width: 1.65rem;
-  height: 1.65rem;
-  place-items: center;
-  color: var(--twa-muted);
-  font-size: 0.55rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-decoration: none;
-  opacity: 0.42;
-  transition: color 220ms ease-out, opacity 220ms ease-out,
-    transform 220ms ease-out;
-}
-
-.twa-section-rail a:hover,
-.twa-section-rail a:focus-visible,
-.twa-section-rail a.is-active {
-  color: var(--twa-accent-text);
-  opacity: 1;
-}
-
-.twa-section-rail a.is-active {
-  transform: scale(1.14);
-}
-
-.twa-about__stats {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.twa-button {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-
-.twa-button::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--twa-accent);
-  content: "";
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 220ms ease-out;
-}
-
-.twa-button:hover::before,
-.twa-button:focus-visible::before {
-  transform: scaleX(1);
-}
-
-.twa-button:hover,
-.twa-button:focus-visible {
-  color: #111111;
-}
-
-.twa-button:hover svg,
-.twa-button:focus-visible svg {
-  transform: translateX(0.32rem);
-}
-
-.twa-hero__headline-line {
-  display: block;
-  overflow: clip;
-  overflow-clip-margin: 0.16em;
-}
-
-.twa-hero__headline-line > span {
-  position: relative;
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  hyphens: none;
-  overflow-wrap: normal;
-  text-wrap: wrap;
-  white-space: normal;
-  word-break: normal;
-}
-
-.twa-hero__headline-line > span::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    rgb(255 255 255 / 0.95) 49%,
-    transparent 68%
-  );
-  background-position: 145% 0;
-  background-size: 250% 100%;
-  background-clip: text;
-  color: transparent;
-  content: attr(data-line);
-  opacity: 0;
-  pointer-events: none;
-  -webkit-background-clip: text;
-}
-
-.twa .twa-hero h1[data-twa-reveal].twa-reveal-armed {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-
-.twa .twa-hero h1.twa-reveal-armed .twa-hero__headline-line > span {
-  transform: translateY(112%);
-}
-
-.twa .twa-hero h1.twa-reveal-armed.is-visible .twa-hero__headline-line > span {
-  animation: twa-headline-line 600ms cubic-bezier(0.22, 1, 0.36, 1)
-    forwards;
-}
-
-.twa .twa-hero h1.twa-reveal-armed.is-visible .twa-hero__headline-line:nth-child(1) > span {
-  animation-delay: 120ms;
-}
-
-.twa .twa-hero h1.twa-reveal-armed.is-visible .twa-hero__headline-line:nth-child(2) > span {
-  animation-delay: 200ms;
-}
-
-.twa .twa-hero h1.twa-reveal-armed.is-visible .twa-hero__headline-line:nth-child(3) > span {
-  animation-delay: 280ms;
-}
-
-.twa .twa-hero h1.twa-reveal-armed.is-visible .twa-hero__headline-line > span::after {
-  animation: twa-headline-sweep 720ms ease-out 880ms 1 both;
-}
-
-.twa .twa-hero .twa-eyebrow.twa-reveal-armed {
-  transition-delay: 30ms;
-}
-
-.twa .twa-hero__intro[data-twa-reveal].twa-reveal-armed {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-
-.twa .twa-hero__intro.twa-reveal-armed > p,
-.twa .twa-hero__intro.twa-reveal-armed .twa-button-row {
-  opacity: 0;
-  transform: translateY(1rem);
-  transition: opacity 520ms ease-out, transform 520ms ease-out;
-}
-
-.twa .twa-hero__intro.twa-reveal-armed.is-visible > p,
-.twa .twa-hero__intro.twa-reveal-armed.is-visible .twa-button-row {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.twa .twa-hero__intro.twa-reveal-armed.is-visible > p {
-  transition-delay: 430ms;
-}
-
-.twa .twa-hero__intro.twa-reveal-armed.is-visible .twa-button-row {
-  transition-delay: 540ms;
-}
-
-@keyframes twa-headline-line {
-  to { transform: translateY(0); }
-}
-
-@keyframes twa-headline-sweep {
-  0% { background-position: 145% 0; opacity: 0; }
-  18% { opacity: 0.78; }
-  100% { background-position: -65% 0; opacity: 0; }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   html:has(.twa) {
     scroll-behavior: smooth;
   }
 }
 
-@media (min-width: 1280px) {
-  .twa-section-rail {
-    display: flex;
-  }
-
-  .twa-main .twa-container {
-    width: min(calc(100% - 7rem), 82rem);
-  }
-}
-
-@media (max-width: 820px) {
-  .twa-about__stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 680px) {
-  .twa-about__stats {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:has(.twa) {
-    scroll-behavior: auto;
-  }
-
-  .twa .twa-hero h1.twa-reveal-armed .twa-hero__headline-line > span,
-.twa .twa-hero__intro.twa-reveal-armed > p,
-.twa .twa-hero__intro.twa-reveal-armed .twa-button-row {
-    opacity: 1 !important;
-    transform: none !important;
-    animation: none !important;
-    transition: none !important;
-  }
-
-  .twa-hero__headline-line > span::after {
-    display: none;
-    animation: none !important;
-  }
-
-  .twa-button::before {
-    transition: none !important;
-  }
-}
-
-/* ===========================================================================
-   Marketing editorial build. This later layer intentionally supersedes the
-   foundation selectors above while remaining fully scoped to `.twa`.
-   ========================================================================== */
-.twa {
-  --twa-canvas: #ffffff;
-  --twa-surface: #e3e1da;
-  --twa-surface-soft: #f4f3ef;
-  --twa-text: #111111;
-  --twa-muted: #57564f;
-  --twa-border: rgb(17 17 17 / 0.16);
-  --twa-brand: #111111;
-  --twa-accent: #8a8660;
-  --twa-accent-text: #5c5a3b;
-  --twa-inverse: #ffffff;
-  /* H1 second line: large display text, so 3:1 is the bar (3.65:1 on white). */
-  --twa-headline-accent: #8a8660;
-  /* Plans + booking band. */
-  --twa-band: #eceadf;
-  --twa-band-card: #f7f6f1;
-  --twa-band-line: #d6d2c2;
-  --twa-band-selected: #111111;
-  --twa-band-selected-fg: #ffffff;
-  --twa-band-invert: #111111;
-  --twa-band-invert-fg: #f2f1ec;
-  --twa-band-invert-muted: #c2bb93;
-  /* Closing band. */
-  --twa-closing: #f4f3ef;
-  --twa-dark-surface: #1b1b19;
-  --twa-glow: rgb(194 187 147 / 0.13);
-  /* Hairlines on the footer, which is near-black in BOTH themes. */
-  --twa-footer-line: rgb(242 241 236 / 0.3);
-  overflow-x: clip;
-  background:
-    radial-gradient(circle at 92% 4%, var(--twa-glow), transparent 25rem),
-    var(--twa-canvas);
-}
-
-.dark .twa {
-  --twa-canvas: #0e0e0d;
-  --twa-surface: #dedcd3;
-  --twa-surface-soft: #1b1b19;
-  --twa-text: #f2f1ec;
-  --twa-muted: #a3a39e;
-  --twa-border: rgb(242 241 236 / 0.15);
-  --twa-brand: #f2f1ec;
-  --twa-accent: #c2bb93;
-  --twa-accent-text: #c2bb93;
-  --twa-inverse: #0e0e0d;
-  --twa-dark-surface: #e3e1da;
-  --twa-glow: rgb(194 187 147 / 0.11);
-  --twa-headline-accent: #c2bb93;
-  --twa-band: #24231b;
-  --twa-band-card: #1d1c16;
-  --twa-band-line: #3a3826;
-  --twa-band-selected: #f2f1ec;
-  --twa-band-selected-fg: #111111;
-  --twa-band-invert: #f2f1ec;
-  --twa-band-invert-fg: #111111;
-  --twa-band-invert-muted: #5c5a3b;
-  --twa-closing: #1b1b19;
-}
-
-.twa *,
-.twa *::before,
-.twa *::after {
-  box-sizing: border-box;
-}
-
+/* The same measure as the header (site.module.css). */
 .twa-container {
-  width: min(calc(100% - clamp(2rem, 5vw, 6rem)), 82rem);
-}
-
-.twa-main {
-  overflow: clip;
+  width: min(100% - 40px, 1200px);
+  margin-inline: auto;
 }
 
 .twa-skip-link {
@@ -1173,64 +497,152 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   transform: translateY(0);
 }
 
+/* ---- /demo's own header (demo-navbar.tsx); it lies over the page ---------- */
 .twa-navbar {
+  position: sticky;
+  z-index: 70;
+  top: 0;
   height: 5rem;
   margin-bottom: -5rem;
-}
-
-.twa-navbar--scrolled {
+  border-bottom: 1px solid var(--twa-border);
   background: color-mix(in srgb, var(--twa-canvas) 92%, transparent);
-  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.05);
   backdrop-filter: blur(18px);
 }
 
 .twa-navbar__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  height: 100%;
   gap: 2rem;
 }
 
 .twa-wordmark {
+  display: inline-block;
+  width: fit-content;
+  color: var(--twa-text);
+  font-family: var(--font-display), sans-serif;
   font-size: clamp(0.98rem, 1.5vw, 1.2rem);
+  font-weight: 800;
   letter-spacing: -0.045em;
+  line-height: 2.75rem;
+  text-decoration: none;
+}
+
+.twa-navbar__links {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.5vw, 2rem);
 }
 
 .twa-navbar__links a {
   position: relative;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
   color: var(--twa-text);
   font-size: 0.76rem;
+  font-weight: 600;
   letter-spacing: 0.06em;
+  text-decoration: none;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.twa-navbar__links a::after {
-  position: absolute;
-  right: 0;
-  bottom: -0.5rem;
-  left: 0;
-  height: 1px;
-  background: var(--twa-accent);
-  content: "";
-  transform: scaleX(0);
-  transform-origin: right;
-  transition: transform 220ms ease-out;
+.twa-navbar__links a:hover {
+  color: var(--twa-accent-text);
 }
 
-.twa-navbar__links a:hover::after,
-.twa-navbar__links a:focus-visible::after {
-  transform: scaleX(1);
-  transform-origin: left;
+.twa-navbar__actions,
+.twa-navbar__desktop-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.twa-navbar__desktop-controls > div:first-child > button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.twa-navbar__desktop-controls > button {
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
 .twa-portal-link {
-  min-height: 2.55rem;
-  padding-inline: 1.1rem;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
-  transition: background-color 220ms ease-out, transform 220ms ease-out;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.25rem;
+  border-radius: 999px;
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
+  padding: 0.55rem 1.1rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 220ms ease-out;
 }
 
 .twa-portal-link:hover {
-  transform: translateY(-2px);
+  background: var(--brand-solid-hover);
 }
 
+/* Tablet portrait and small laptops: the same header in less room. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .twa-navbar__inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 1rem;
+  }
+
+  .twa-navbar__links {
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .twa-navbar__desktop-controls {
+    gap: 0.35rem;
+  }
+
+  .twa-navbar__desktop-controls > div:first-child > button {
+    min-width: 2.5rem;
+  }
+}
+
+/* Phones: the menu button (Tailwind's md breakpoint, as in demo-navbar.tsx). */
+@media (max-width: 767px) {
+  .twa-navbar {
+    background: var(--twa-canvas);
+    backdrop-filter: none;
+  }
+
+  .twa-navbar__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .twa-navbar__links,
+  .twa-navbar__desktop-controls {
+    display: none;
+  }
+
+  .twa-navbar__actions button[aria-haspopup] {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .twa-navbar {
+    height: 4.5rem;
+    margin-bottom: -4.5rem;
+  }
+}
+
+/* ---- Shared by the booking, /assessment and /privacy --------------------- */
 .twa-section-index {
   color: var(--twa-accent-text);
   font-size: 0.68rem;
@@ -1262,36 +674,15 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   text-transform: uppercase;
 }
 
-.twa-faq h2 {
-  margin: 0;
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(3rem, 7.2vw, 6.7rem);
-  font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.065em;
-  text-wrap: balance;
-}
-
-.twa-faq__heading > p {
-  max-width: 34rem;
-  margin: 1.5rem 0 0;
-  color: var(--twa-muted);
-  font-size: clamp(1rem, 1.5vw, 1.16rem);
-  line-height: 1.72;
-}
-
-.twa-button-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
 .twa-button {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   min-height: 3.35rem;
   align-items: center;
   justify-content: center;
   gap: 0.7rem;
+  overflow: hidden;
   border: 1px solid transparent;
   border-radius: 999px;
   padding: 0.85rem 1.25rem;
@@ -1303,28 +694,31 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
     color 240ms ease-out, transform 240ms ease-out;
 }
 
+.twa-button::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--twa-accent);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms ease-out;
+}
+
+.twa-button:hover::before,
+.twa-button:focus-visible::before {
+  transform: scaleX(1);
+}
+
 .twa-button svg {
   width: 1rem;
   height: 1rem;
   transition: transform 240ms ease-out;
 }
 
-.twa-button:hover,
-.twa-button:focus-visible {
-  transform: translateY(-2px);
-}
-
-.twa-button:hover svg {
-  transform: translate(2px, -2px);
-}
-
 .twa-button--primary {
   background: var(--brand-solid);
   color: var(--brand-solid-fg);
-}
-
-.twa-button--primary:hover {
-  background: var(--brand-solid-hover);
 }
 
 .twa-button--secondary {
@@ -1334,456 +728,45 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 .twa-button--secondary:hover {
   border-color: var(--twa-accent);
+}
+
+/* On the khaki that slides in. */
+.twa-button:hover,
+.twa-button:focus-visible {
   color: #111111;
+  transform: translateY(-2px);
 }
 
-.twa-hero {
-  position: relative;
-  min-height: 100svh;
-  padding: clamp(8.5rem, 14vw, 11rem) 0 clamp(5rem, 10vw, 8rem);
-  background:
-    linear-gradient(108deg, transparent 42%, var(--twa-glow)),
-    linear-gradient(180deg, transparent 76%, color-mix(in srgb, var(--twa-surface-soft) 45%, transparent));
+.twa-button:hover svg {
+  transform: translate(2px, -2px);
 }
 
-.twa-hero::before {
-  position: absolute;
-  top: 5rem;
-  right: max(1rem, calc((100vw - 82rem) / 2));
-  width: clamp(12rem, 28vw, 28rem);
-  aspect-ratio: 1;
-  border: 1px solid var(--twa-border);
-  border-radius: 50%;
-  content: "";
-  opacity: 0.55;
-  pointer-events: none;
+.twa-button:focus-visible svg {
+  transform: translateX(0.32rem);
 }
 
-.twa-hero__rail {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  gap: 1rem;
-  border-right: 1px solid var(--twa-border);
-  padding-right: 1.25rem;
-  color: var(--twa-muted);
-  writing-mode: vertical-rl;
+@media (prefers-reduced-motion: reduce) {
+  .twa-button:hover {
+    transform: none;
+  }
+
+  .twa-button::before {
+    transition: none !important;
+  }
 }
 
-.twa-hero__rail span:not(.twa-section-index) {
-  font-size: 0.63rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.twa-hero__rail svg {
-  width: 0.9rem;
-}
-
-.twa-hero__content {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-}
-
-.twa-hero h1 {
-  width: 100%;
-  max-width: none;
-  margin: 1rem 0 0;
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(2.75rem, calc(1.65rem + 5.2vw), 7.25rem);
-  font-weight: 800;
-  line-height: 0.88;
-  letter-spacing: -0.075em;
-  hyphens: none;
-  overflow-wrap: normal;
-  text-wrap: wrap;
-  word-break: normal;
-}
-
-.twa-hero h1 span {
-  display: block;
-}
-
-.twa-hero h1 span:nth-child(2) {
-  margin-left: 0;
-  color: var(--twa-accent-text);
-}
-
-.twa-hero h1 span:nth-child(3) {
-  margin-left: 0;
-}
-
-.twa-hero__intro {
-  display: grid;
-  grid-template-columns: minmax(15rem, 29rem) auto;
-  align-items: end;
-  justify-content: end;
-  gap: clamp(1.5rem, 4vw, 4rem);
-  margin-top: clamp(2.25rem, 5vw, 4rem);
-}
-
-.twa-hero__intro > p {
-  margin: 0;
-  color: var(--twa-muted);
-  font-size: clamp(1rem, 1.5vw, 1.16rem);
-  line-height: 1.72;
-}
-
-.twa-about__credentials {
-  margin-top: 2.5rem;
-  border-top: 1px solid var(--twa-border);
-  padding-top: 1.25rem;
-}
-
-.twa-about__credentials > p {
-  margin: 0 0 1rem;
-  color: var(--twa-muted);
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.twa-about__credentials ul {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.twa-about__credentials li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
-  font-size: 0.87rem;
-  line-height: 1.55;
-}
-
-.twa-about__credentials svg {
-  width: 1rem;
-  min-width: 1rem;
-  height: 1rem;
-  margin-top: 0.14rem;
-  color: var(--twa-accent-text);
-}
-
-.twa-about__stats {
-  display: grid;
-  grid-area: stats;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  margin-top: 0.5rem;
-  background: var(--twa-border);
-}
-
-.twa-about__stats > div {
-  display: grid;
-  min-height: 9rem;
-  align-content: space-between;
-  background: color-mix(in srgb, var(--twa-surface) 48%, var(--twa-canvas));
-  padding: 1.15rem;
-}
-
-.dark .twa-about__stats > div {
-  background: #161614;
-}
-
-.twa-about__stats strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(2rem, 4vw, 3.5rem);
-  font-weight: 800;
-  letter-spacing: -0.06em;
-}
-
-.twa-about__stats span {
-  color: var(--twa-muted);
-  font-size: 0.72rem;
-  line-height: 1.35;
-  text-transform: uppercase;
-}
-
-.twa-faq {
-  border-top: 1px solid var(--twa-border);
-  background: color-mix(in srgb, var(--twa-surface) 42%, var(--twa-canvas));
-}
-
-.dark .twa-faq {
-  background: #161614;
-}
-
-.twa-faq__grid {
-  display: grid;
-  grid-template-columns: minmax(16rem, 0.62fr) minmax(0, 1.38fr);
-  gap: clamp(3rem, 9vw, 9rem);
-}
-
-.twa-faq__heading {
-  position: sticky;
-  top: 8rem;
-  align-self: start;
-}
-
-.twa-faq h2 {
-  font-size: clamp(3rem, 6vw, 5.5rem);
-}
-
-.twa-faq-list {
-  border-top: 1px solid var(--twa-border);
-}
-
-.twa-faq-list details {
-  border-bottom: 1px solid var(--twa-border);
-}
-
-.twa-faq-list summary {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) 1.25rem;
-  align-items: center;
-  gap: 1rem;
-  padding-block: 1.45rem;
-  cursor: pointer;
-  list-style: none;
-}
-
-.twa-faq-list summary::-webkit-details-marker {
-  display: none;
-}
-
-.twa-faq-list summary > span {
-  color: var(--twa-accent-text);
-  font-size: 0.65rem;
-  letter-spacing: 0.12em;
-}
-
-.twa-faq-list summary strong {
-  font-size: clamp(0.95rem, 1.4vw, 1.12rem);
-  line-height: 1.4;
-}
-
-.twa-faq-list summary i {
-  position: relative;
-  width: 1rem;
-  height: 1rem;
-}
-
-.twa-faq-list summary i::before,
-.twa-faq-list summary i::after {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: currentColor;
-  content: "";
-  transition: transform 220ms ease-out;
-}
-
-.twa-faq-list summary i::after {
-  transform: rotate(90deg);
-}
-
-.twa-faq-list details[open] summary i::after {
-  transform: rotate(0);
-}
-
-.twa-faq-list details > p {
-  max-width: 42rem;
-  margin: -0.15rem 2rem 0 3rem;
-  padding: 0 0 1.6rem;
-  color: var(--twa-muted);
-  font-size: 0.91rem;
-  line-height: 1.72;
-}
-
-.twa-footer {
-  background: #0a0a09;
-  color: #f2f1ec;
-  padding-top: clamp(4.5rem, 9vw, 8rem);
-}
-
-.twa-footer .twa-wordmark {
-  color: #f2f1ec;
-  font-size: clamp(1.4rem, 3vw, 2.2rem);
-}
-
-.twa-footer__grid {
-  grid-template-columns: minmax(0, 1.5fr) minmax(9rem, 0.7fr) minmax(11rem, 0.8fr);
-  align-items: start;
-}
-
-.twa-footer__blurb {
-  max-width: 30rem;
-  color: rgb(242 241 236 / 0.66);
-  font-size: 0.94rem;
-}
-
-.twa-footer__links a {
-  width: fit-content;
-  color: rgb(242 241 236 / 0.68);
-}
-
-.twa-footer__links a.is-prominent {
-  margin-top: 0.35rem;
-  border-bottom: 1px solid #c2bb93;
-  color: #c2bb93;
-  padding-bottom: 0.3rem;
-}
-
-.twa-footer__social > p {
-  color: #f2f1ec;
-}
-
-.twa-footer__social span {
-  border-color: var(--twa-footer-line);
-  color: rgb(242 241 236 / 0.68);
-}
-
-.twa-footer__bottom {
-  color: rgb(242 241 236 / 0.6);
-}
-
-.twa-footer__bottom span:last-child {
-  max-width: 42rem;
-  text-align: right;
-}
-
+/* /assessment reveals its parts on scroll (marketing-motion.tsx): only a part
+   the script has armed is ever hidden. */
 .twa [data-twa-reveal].twa-reveal-armed {
   opacity: 0;
   transform: translateY(1.3rem);
   transition: opacity 680ms ease-out, transform 680ms ease-out;
 }
 
-.twa [data-twa-reveal].twa-reveal-armed.is-visible {
+.twa [data-twa-reveal].twa-reveal-armed.is-visible,
+html.twa-motion-fallback .twa [data-twa-reveal] {
   opacity: 1;
-  transform: translateY(0);
-}
-
-.twa .twa-reveal-armed.twa-delay-1 {
-  transition-delay: 80ms;
-}
-
-.twa .twa-reveal-armed.twa-delay-2 {
-  transition-delay: 180ms;
-}
-
-.twa .twa-reveal-armed.twa-delay-3 {
-  transition-delay: 300ms;
-}
-
-.twa .twa-about__stats > div.twa-reveal-armed:nth-child(2) {
-  transition-delay: 90ms;
-}
-
-.twa .twa-about__stats > div.twa-reveal-armed:nth-child(3) {
-  transition-delay: 180ms;
-}
-
-@media (max-width: 820px) {
-
-  .twa-faq__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .twa-faq__heading {
-    position: static;
-  }
-}
-
-/* Align with the shared MobileNav's Tailwind md breakpoint. */
-@media (max-width: 767px) {
-  .twa-navbar__inner {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .twa-navbar__links,
-  .twa-navbar__desktop-controls {
-    display: none;
-  }
-
-  .twa-navbar__actions {
-    display: flex;
-  }
-}
-
-@media (max-width: 680px) {
-  .twa-container {
-    width: min(calc(100% - 1.25rem), 82rem);
-  }
-
-  .twa-navbar {
-    height: 4.5rem;
-    margin-bottom: -4.5rem;
-  }
-
-  .twa-hero {
-    padding-top: 7.8rem;
-  }
-
-  .twa-hero::before {
-    right: -7rem;
-    width: 18rem;
-  }
-
-  .twa-hero__rail {
-    display: none;
-  }
-
-  .twa-hero h1 span:nth-child(2),
-  .twa-hero h1 span:nth-child(3) {
-    margin-left: 0;
-  }
-
-  .twa-hero__intro {
-    grid-template-columns: 1fr;
-    justify-content: start;
-  }
-
-  .twa-button-row,
-  .twa-button-row .twa-button {
-    width: 100%;
-  }
-
-  .twa-faq h2 {
-    font-size: clamp(2.8rem, 14vw, 4.4rem);
-  }
-
-  .twa-about__stats {
-    grid-template-columns: 1fr;
-  }
-
-  .twa-about__stats > div {
-    min-height: 7.5rem;
-  }
-
-  .twa-faq-list summary {
-    grid-template-columns: 1.5rem minmax(0, 1fr) 1rem;
-    gap: 0.65rem;
-  }
-
-  .twa-faq-list details > p {
-    margin-right: 0;
-    margin-left: 2.15rem;
-  }
-
-  .twa-footer__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .twa-footer__grid > :first-child {
-    grid-column: auto;
-  }
-
-  .twa-footer__bottom {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .twa-footer__bottom span:last-child {
-    text-align: left;
-  }
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1792,83 +775,6 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
-  }
-
-  .twa-button:hover,
-.twa-portal-link:hover {
-    transform: none;
-  }
-}
-
-/* Final cascade settlement for the compact marketing build. */
-.twa-section-rail {
-  gap: 0;
-  padding: 0.2rem;
-}
-
-.twa-section-rail a {
-  width: 1.4rem;
-  height: 1.3rem;
-}
-
-.twa-section-rail a.is-active {
-  transform: scale(1.08);
-}
-
-.twa-faq h2 {
-  font-size: clamp(2.1rem, 4.7vw, 4.4rem);
-}
-
-.twa-faq h2 {
-  font-size: clamp(2.1rem, 4vw, 3.6rem);
-}
-
-.twa-faq__grid {
-  gap: clamp(2rem, 4.5vw, 4.5rem);
-}
-
-.twa-about__credentials li,
-.twa-faq__heading > p,
-.twa-faq-list details > p {
-  max-width: 65ch;
-  font-size: 1rem;
-  line-height: 1.58;
-}
-
-.twa-about__stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.twa-about__stats > div {
-  min-height: 7rem;
-  padding: 1rem;
-}
-
-@media (max-width: 1000px) {
-  .twa-about__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 47.999rem) {
-  .twa-navbar--scrolled {
-    background: var(--twa-canvas);
-    backdrop-filter: none;
-  }
-}
-
-@media (max-width: 680px) {
-
-  .twa-faq h2 {
-    font-size: clamp(2.1rem, 9.5vw, 3.1rem);
-  }
-
-  .twa-about__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .twa-about__stats > div {
-    min-height: 6.5rem;
   }
 }
 
@@ -1884,7 +790,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 }
 
 .twa-assessment-hero {
-  padding: clamp(8rem, 12vw, 10rem) 0 clamp(3.5rem, 7vw, 6rem);
+  padding: clamp(3rem, 7vw, 5rem) 0 clamp(3.5rem, 7vw, 6rem);
   border-bottom: 1px solid var(--twa-border);
 }
 
@@ -1954,7 +860,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 .twa-assessment-form-shell,
 .twa-assessment-success {
-  --twa-assessment-surface: var(--twa-surface);
+  --twa-assessment-surface: var(--twa-surface-soft);
   min-width: 0;
   border: 1px solid var(--twa-border);
   border-radius: clamp(1.25rem, 2vw, 2rem);
@@ -1962,11 +868,6 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   color: var(--twa-text);
   box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.08);
   outline: none;
-}
-
-.dark .twa-assessment-form-shell,
-.dark .twa-assessment-success {
-  --twa-assessment-surface: var(--twa-surface-soft);
 }
 
 .twa-assessment-form-shell:focus-visible,
@@ -2191,7 +1092,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   border: 1px solid var(--twa-border);
   border-radius: 0.8rem;
   outline: 0;
-  background: var(--twa-canvas);
+  background-color: var(--twa-canvas);
   color: var(--twa-text);
   font: inherit;
   font-size: 1rem;
@@ -2486,7 +1387,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
    contact step is on screen without scrolling. Two classes, so it wins over the
    single-class rules and the phone media query below. */
 .twa-assessment-hero.twa-assessment-hero--prep {
-  padding: 6.25rem 0 1.25rem;
+  padding: 1.5rem 0 1.25rem;
 }
 
 .twa-assessment-hero.twa-assessment-hero--prep .twa-assessment-hero__inner {
@@ -2507,7 +1408,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
 
 @media (max-width: 540px) {
   .twa-assessment-hero {
-    padding-top: 7.5rem;
+    padding-top: 3rem;
   }
 
   .twa-assessment-hero h1 {
@@ -2579,284 +1480,8 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   flex: 1;
 }
 
-.twa-footer__bottom > .studio-credit {
-  flex: none;
-  max-width: 100%;
-}
-
-/* ==========================================================================
-   Home funnel: hero + intro video, plans band with the booking (#book), how
-   it works, the coach, questions, closing band, the phone sticky bar. Also
-   the standalone /fms page, which books with the same component. Last in the
-   file, so it settles the cascade over the older layers above.
-   ========================================================================== */
-
-/* ---- Header ------------------------------------------------------------- */
-.twa-portal-link {
-  min-height: 2.75rem;
-  white-space: nowrap;
-}
-
-.twa-navbar__links a {
-  white-space: nowrap;
-}
-
-.twa-navbar__login {
-  display: inline-flex;
-  white-space: nowrap;
-  min-height: 2.75rem;
-  align-items: center;
-  padding-inline: 0.55rem;
-  color: var(--twa-text);
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: color 150ms ease;
-}
-
-.twa-navbar__login:hover,
-.twa-navbar__login:focus-visible {
-  color: var(--twa-accent-text);
-}
-
-.twa-navbar__book-phone {
-  display: none;
-}
-
-/* ---- Hero ---------------------------------------------------------------- */
-/* Public header: every control is a 44px target (iPad landscape uses this
-   desktop header with touch). */
-.twa-navbar__inner > .twa-wordmark {
-  display: inline-block;
-  line-height: 2.75rem;
-}
-
-.twa-navbar__links a {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-}
-
-.twa-navbar__links a::after {
-  bottom: 0.45rem;
-}
-
-.twa-navbar__desktop-controls > div:first-child > button {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-}
-
-.twa-navbar__desktop-controls > button {
-  width: 2.75rem;
-  height: 2.75rem;
-}
-
-/* Tablet portrait and small laptops (768–1099px): the full header in less
-   room. The links sit in the free middle column, gaps shrink and the booking
-   button uses its short label, so nothing overlaps (iPad portrait is
-   820–834px wide; at 1024px the centred links would touch the controls). */
-@media (min-width: 768px) and (max-width: 1099px) {
-  .twa-navbar__inner {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 1rem;
-  }
-
-  .twa-navbar__links {
-    justify-content: center;
-    gap: 1rem;
-  }
-
-  .twa-navbar__desktop-controls {
-    gap: 0.35rem;
-  }
-
-  .twa-navbar__desktop-controls > div:first-child > button {
-    min-width: 2.5rem;
-  }
-
-  .twa-navbar__desktop-controls > .twa-portal-link {
-    display: none;
-  }
-
-  .twa-navbar__book-phone {
-    display: inline-flex;
-    margin-left: 0;
-  }
-}
-
-.twa-home .twa-hero {
-  min-height: 0;
-  padding: clamp(6rem, 9vw, 8rem) 0 0;
-}
-
-.twa-hero__layout {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 0.85fr) minmax(0, 1.15fr);
-  grid-template-areas:
-    "rail content content"
-    "rail intro video";
-  align-items: end;
-  column-gap: clamp(1.5rem, 3.5vw, 3.5rem);
-  row-gap: clamp(1.25rem, 2.5vw, 2rem);
-}
-
-/* No intro video yet: one column, headline then the intro. */
-.twa-hero__layout--solo {
-  grid-template-columns: 3rem minmax(0, 1fr);
-  grid-template-areas:
-    "rail content"
-    "rail intro";
-}
-
-.twa-hero__layout > .twa-hero__rail {
-  grid-area: rail;
-  align-self: stretch;
-}
-
-.twa-hero__layout > .twa-hero__content {
-  grid-area: content;
-}
-
-.twa-hero__layout > .twa-hero__intro {
-  grid-area: intro;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: start;
-  justify-items: start;
-  align-items: start;
-  align-self: start;
-  gap: 1.25rem;
-  margin: 0;
-}
-
-.twa-hero__layout--solo > .twa-hero__intro {
-  max-width: 40rem;
-}
-
-.twa-hero__layout > .twa-hero__video {
-  grid-area: video;
-  min-width: 0;
-}
-
-.twa-home .twa-hero h1 {
-  font-size: clamp(2.4rem, calc(0.9rem + 4.4vw), 5.4rem);
-}
-
-.twa-home .twa-hero h1 > .twa-hero__headline-line:nth-child(2),
-.twa-home .twa-hero h1 span:nth-child(2) {
-  color: var(--twa-headline-accent);
-}
-
-.twa-hero__intro > p {
-  max-width: 30rem;
-  color: var(--twa-muted);
-  font-size: clamp(1.02rem, 1.4vw, 1.15rem);
-  line-height: 1.6;
-}
-
-.twa-hero__cta {
-  align-items: center;
-  gap: 0.75rem 1.25rem;
-}
-
-/* The price as a plain line next to (phone: under) the call to action. */
-.twa-hero__price {
-  margin: 0;
-  color: var(--twa-muted);
-  font-size: 0.95rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The coach chip under the call to action: name and face in the first screen. */
-.twa-coach-chip {
-  display: inline-flex;
-  max-width: 100%;
-  min-height: 3.5rem;
-  align-items: center;
-  gap: 0.75rem;
-  border: 1px solid var(--twa-border);
-  border-radius: 1rem;
-  padding: 0.5rem 1rem 0.5rem 0.5rem;
-  color: var(--twa-text);
-  text-decoration: none;
-  transition: border-color 160ms ease-out;
-}
-
-.twa-coach-chip:hover {
-  border-color: var(--twa-accent);
-}
-
-.twa-coach-chip:focus-visible {
-  outline: 3px solid var(--twa-accent);
-  outline-offset: 2px;
-}
-
-/* Initials on a khaki disc until there is a real photo (never a silhouette). */
-.twa-coach-chip__avatar {
-  position: relative;
-  display: grid;
-  width: 3.25rem;
-  height: 3.25rem;
-  flex: none;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--twa-accent-text);
-  color: var(--twa-canvas);
-  font-family: var(--font-display), sans-serif;
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-}
-
-.twa-coach-chip__avatar img {
-  object-fit: cover;
-}
-
-.twa-coach-chip__text {
-  display: grid;
-  min-width: 0;
-  gap: 0.1rem;
-}
-
-.twa-coach-chip__text strong {
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.twa-coach-chip__text > span {
-  color: var(--twa-muted);
-  font-size: 0.875rem;
-  line-height: 1.35;
-}
-
-.twa-coach-chip__arrow {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
-  margin-left: 0.25rem;
-  color: var(--twa-accent-text);
-}
-
-/* The credentials strip: spread across the width when it fits (with side
-   padding, never flush with the edge), a swipeable line when it does not. */
-.twa-home .twa-credibility-strip {
-  margin-top: clamp(1.75rem, 4vw, 3rem);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.twa-home .twa-credibility-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.twa-home .twa-credibility-strip__track {
-  width: 100%;
-  min-width: max-content;
-  padding-inline: clamp(0.75rem, 3vw, 2.5rem);
-}
-
-/* The intro-video card: one 16:9 box on the dark video tile in every state. */
+/* The intro video on the home page (home-video-card.tsx): one 16:9 box on the
+   dark video tile in every state. */
 .twa-video-card {
   position: relative;
   display: block;
@@ -2872,10 +1497,8 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   text-align: left;
 }
 
-/* Dark mode: a hairline keeps the video and portrait frames off the near-black canvas. */
-.dark .twa-video-card,
-.dark .twa-coach__photo,
-.dark .twa-coach-chip__avatar--photo {
+/* Dark mode: a hairline keeps the frame off the near-black canvas. */
+.dark .twa-video-card {
   border: 1px solid var(--twa-border);
 }
 
@@ -2954,658 +1577,13 @@ button.twa-video-card:hover .twa-video-card__play {
   width: 100%;
   height: 100%;
   border: 0;
-}
-
-/* ---- Home section headings -------------------------------------------- */
-.twa-plans h2,
-.twa-coach h2,
-.twa-closing h2,
-.twa-home .twa-faq h2 {
-  margin: 0;
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(1.75rem, 4vw, 3.5rem);
-  font-weight: 800;
-  line-height: 0.96;
-  letter-spacing: -0.05em;
-  text-wrap: balance;
-}
-
-.twa-home .twa-section-kicker {
-  margin-bottom: clamp(0.9rem, 2vw, 1.25rem);
-}
-
-/* ---- Plan band (#plans; the booking card is #book) ----------------------- */
-/* Rows: heading + price, what's included (tiles + detail strip from 768px,
-   an accordion on phones: components/plan-band.tsx), the booking card. */
-.twa-plans {
-  scroll-margin-top: 5rem;
-  padding-block: clamp(2.5rem, 5vw, 4.5rem);
-  background: var(--twa-band);
-}
-
-.twa-plans__layout {
-  display: grid;
-  gap: clamp(1rem, 1.8vw, 1.375rem);
-}
-
-.twa-plans__top {
-  display: grid;
-  gap: 1rem;
-}
-
-.twa-plans__heading {
-  min-width: 0;
-}
-
-.twa-plans h2 span {
-  display: block;
-}
-
-/* "CAD 120" (pricing config) and what it covers. */
-.twa-plans__price {
-  display: grid;
-  gap: 0.3rem;
-  margin: 0;
-}
-
-.twa-plans__price strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(3.1rem, 15vw, 3.625rem);
-  font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.05em;
-  white-space: nowrap;
-}
-
-.twa-plans__price span {
-  color: var(--twa-accent-text);
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-/* -- Abstract drawings (tiles and accordion), sized in em: the wells set the
-      font size. Resting state = the finished drawing. */
-.twa-plan-art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1rem;
-}
-
-.twa-plan-art__rows {
-  display: grid;
-  width: 7.75em;
-  gap: 0.375em;
-}
-
-.twa-plan-art__row {
-  display: flex;
-  height: 0.8125em;
-  align-items: center;
-  gap: 0.3125em;
-  border: 1px solid var(--twa-band-line);
-  border-radius: 0.25em;
-  background: var(--twa-canvas);
-  padding-inline: 0.3125em;
-}
-
-.twa-plan-art__row > span:nth-child(1) {
-  width: 1em;
-  height: 0.5em;
-  flex: none;
-  border-radius: 0.125em;
-  background: var(--twa-text);
-}
-
-.twa-plan-art__row > span:nth-child(2) {
-  height: 0.1875em;
-  flex: 1;
-  border-radius: 0.125em;
-  background: var(--twa-band-line);
-}
-
-.twa-plan-art__row > span:nth-child(3) {
-  width: 1.125em;
-  height: 0.375em;
-  flex: none;
-  border-radius: 0.125em;
-  background: var(--twa-accent);
-}
-
-/* An "inverted" screen: ink in light mode, off-white in dark mode. */
-.twa-plan-art__screen {
-  display: flex;
-  width: 7.25em;
-  height: 3.875em;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.625em;
-  background: var(--twa-band-invert);
-}
-
-.twa-plan-art__badge {
-  display: flex;
-  width: 1.625em;
-  height: 1.625em;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: var(--twa-band-invert-muted);
-}
-
-.twa-plan-art__badge svg {
-  width: 0.625em;
-  height: 0.625em;
-  fill: var(--twa-band-invert);
-}
-
-.twa-plan-art__bars {
-  display: grid;
-  width: 7.25em;
-  gap: 0.5em;
-}
-
-.twa-plan-art__bar {
-  display: block;
-  height: 0.4375em;
-  border-radius: 999px;
-  background: var(--twa-band-line);
-}
-
-.twa-plan-art__bar > span {
-  display: block;
-  width: 72%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--twa-accent);
-}
-
-.twa-plan-art__bar:nth-child(2) > span {
-  width: 56%;
-}
-
-.twa-plan-art__bar:nth-child(3) > span {
-  width: 38%;
-}
-
-.twa-plan-art__chat {
-  display: flex;
-  width: 7.75em;
-  flex-direction: column;
-  gap: 0.375em;
-}
-
-.twa-plan-art__bubble {
-  display: block;
-  height: 1.0625em;
-}
-
-.twa-plan-art__bubble:first-child {
-  align-self: flex-end;
-  width: 4.625em;
-  border: 1px solid var(--twa-band-line);
-  border-radius: 0.5625em 0.5625em 0.1875em 0.5625em;
-  background: var(--twa-band);
-}
-
-.twa-plan-art__bubble:last-child {
-  align-self: flex-start;
-  width: 5.5em;
-  border-radius: 0.5625em 0.5625em 0.5625em 0.1875em;
-  background: var(--twa-text);
-}
-
-.twa-plan-art__trend {
-  width: 7.75em;
-  height: 3.5em;
-  overflow: visible;
-}
-
-.twa-plan-art__trend path {
-  stroke: var(--twa-accent);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-}
-
-.twa-plan-art__trend circle {
-  fill: var(--twa-text);
-}
-
-/* -- Tablet and up: five tiles (a tablist) and the detail strip (its tabpanel). */
-.twa-plans__tiles,
-.twa-plans__detail {
-  display: none;
-}
-
-.twa-plans__band {
-  display: grid;
-  min-width: 0;
-  gap: 0.75rem;
-}
-
-.twa-plans__tiles {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.twa-plans__tile {
-  display: flex;
-  min-width: 0;
-  min-height: 12.75rem;
-  flex-direction: column;
-  gap: 0.625rem;
-  border: 1px solid var(--twa-band-line);
-  border-radius: 1.125rem;
-  background: var(--twa-canvas);
-  color: var(--twa-text);
-  padding: 0.875rem;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
-}
-
-.twa-plans__tile[aria-selected="true"] {
-  border-color: var(--twa-text);
-  box-shadow: inset 0 0 0 0.5px var(--twa-text), 0 0.625rem 1.5rem rgb(0 0 0 / 0.08);
-}
-
-/* Decoration only: nothing depends on hover. */
-@media (hover: hover) {
-  .twa-plans__tile:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 0.625rem 1.5rem rgb(0 0 0 / 0.08);
-  }
-
-  .twa-plans__tile[aria-selected="true"]:hover {
-    box-shadow: inset 0 0 0 0.5px var(--twa-text), 0 0.625rem 1.5rem rgb(0 0 0 / 0.08);
-  }
-}
-
-.twa-plans__tile:focus-visible,
-.twa-plans__detail:focus-visible,
-.twa-plans__fold-button:focus-visible,
-.twa-plans__sample:focus-visible {
-  outline: 3px solid var(--twa-accent);
-  outline-offset: 2px;
-}
-
-.twa-plans__tile-art {
-  display: flex;
-  height: 5.25rem;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 0.75rem;
-  background: var(--twa-surface-soft);
-  container-type: inline-size;
-}
-
-/* The widest drawing is 7.75em: it shrinks to keep 0.75rem either side in narrow tiles. */
-.twa-plans__tile-art .twa-plan-art,
-.twa-plans__fold-art .twa-plan-art {
-  font-size: min(1rem, calc((100cqi - 1.5rem) / 7.75));
-}
-
-.twa-plans__tile-title {
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.twa-plans__tile-text {
-  color: var(--twa-muted);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
-.twa-plans__detail {
-  align-items: baseline;
-  gap: 0.35rem 1rem;
-  border: 1px solid var(--twa-band-line);
-  border-radius: 1rem;
-  background: var(--twa-canvas);
-  padding: 0.875rem 1.125rem;
-}
-
-/* All five kickers / sentences share one cell; only the current one shows. */
-.twa-plans__detail-stack {
-  display: grid;
-  flex: none;
-}
-
-.twa-plans__detail-stack > * {
-  grid-area: 1 / 1;
-}
-
-.twa-plans__detail-stack > :not([data-twa-current]) {
-  visibility: hidden;
-}
-
-.twa-plans__detail-texts {
-  min-width: 0;
-  flex: 1;
-}
-
-.twa-plans__detail-kicker {
-  margin: 0;
-  color: var(--twa-accent-text);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.twa-plans__detail-text {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-
-/* "See a sample program": only while PUBLIC_SAMPLE_TOKEN is set. */
-.twa-plans__sample {
-  display: inline-flex;
-  min-height: 2.75rem;
-  flex: none;
-  align-items: center;
-  align-self: center;
-  gap: 0.35rem;
-  margin-block: -0.6rem;
-  color: var(--twa-accent-text);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.twa-plans__sample svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-/* -- Phones: the five items as an accordion (one open; closed rows are 52px). */
-.twa-plans__accordion {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.twa-plans__accordion > .twa-plans__sample {
-  justify-self: start;
-  margin-block: 0;
-}
-
-.twa-plans__fold {
-  border: 1px solid var(--twa-band-line);
-  border-radius: 1rem;
-  background: var(--twa-canvas);
-}
-
-.twa-plans__fold[data-twa-open] {
-  border-color: var(--twa-text);
-  box-shadow: inset 0 0 0 0.5px var(--twa-text);
-}
-
-.twa-plans__fold-heading {
-  margin: 0;
-  font: inherit;
-}
-
-.twa-plans__fold-button {
-  display: flex;
-  width: 100%;
-  min-height: 3.125rem;
-  align-items: center;
-  gap: 0.75rem;
-  border: 0;
-  border-radius: 0.9375rem;
-  background: transparent;
-  color: var(--twa-text);
-  padding: 0 0.875rem;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.twa-plans__fold-icon {
-  display: grid;
-  width: 1.875rem;
-  height: 1.875rem;
-  flex: none;
-  place-items: center;
-  border-radius: 0.5625rem;
-  background: var(--twa-surface-soft);
-  color: var(--twa-accent-text);
-}
-
-.twa-plans__fold[data-twa-open] .twa-plans__fold-icon {
-  background: var(--twa-band-selected);
-  color: var(--twa-band-selected-fg);
-}
-
-.twa-plans__fold-icon svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.twa-plans__fold-title {
-  min-width: 0;
-  flex: 1;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.twa-plans__fold-chevron {
-  width: 1.125rem;
-  height: 1.125rem;
-  flex: none;
-  color: var(--twa-accent-text);
-  transition: transform 200ms ease;
-}
-
-.twa-plans__fold-button[aria-expanded="true"] .twa-plans__fold-chevron {
-  transform: rotate(180deg);
-}
-
-.twa-plans__fold-panel {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0 0.875rem 0.875rem;
-}
-
-.twa-plans__fold-panel[hidden] {
-  display: none;
-}
-
-.twa-plans__fold-art {
-  display: flex;
-  width: clamp(5.75rem, 30vw, 7.375rem);
-  height: 4.375rem;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 0.75rem;
-  background: var(--twa-surface-soft);
-  container-type: inline-size;
-}
-
-.twa-plans__fold-panel p {
-  min-width: 0;
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-@media (min-width: 768px) {
-  .twa-plans__top {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 2.5rem;
-  }
-
-  .twa-plans__price {
-    flex: none;
-    justify-items: end;
-    text-align: right;
-  }
-
-  .twa-plans__price strong {
-    font-size: clamp(3.4rem, 6vw, 4.75rem);
-  }
-
-  .twa-plans__price span {
-    font-size: 0.9375rem;
-  }
-
-  .twa-plans__tiles {
-    display: grid;
-  }
-
-  .twa-plans__detail {
-    display: flex;
-  }
-
-  .twa-plans__accordion {
-    display: none;
-  }
-}
-
-/* -- The drawings play once (selection, first view); never with reduced motion. */
-@media (prefers-reduced-motion: no-preference) {
-  .twa-plan-art[data-twa-play] .twa-plan-art__row {
-    animation: twa-plan-in 450ms ease-out both;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__row:nth-child(2) {
-    animation-delay: 120ms;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__row:nth-child(3) {
-    animation-delay: 240ms;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__badge {
-    animation: twa-plan-pulse 1.2s ease-out 2;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__bar > span {
-    animation: twa-plan-grow 700ms ease-out both;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__bar:nth-child(2) > span {
-    animation-delay: 120ms;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__bar:nth-child(3) > span {
-    animation-delay: 240ms;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__bubble {
-    animation: twa-plan-in 400ms ease-out both;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__bubble:last-child {
-    animation-delay: 350ms;
-  }
-
-  .twa-plan-art[data-twa-play] .twa-plan-art__trend path {
-    animation: twa-plan-draw 900ms ease-out both;
-  }
-
-  .twa-plans__detail-text[data-twa-play] {
-    animation: twa-plan-in 350ms ease-out both;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .twa-plans__tile,
-  .twa-plans__fold-chevron {
-    transition: none;
-  }
-
-  .twa-plans__tile:hover {
-    transform: none;
-  }
-}
-
-@keyframes twa-plan-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem);
-  }
-}
-
-@keyframes twa-plan-grow {
-  from {
-    width: 0;
-  }
-}
-
-@keyframes twa-plan-draw {
-  from {
-    stroke-dashoffset: 100;
-  }
-}
-
-@keyframes twa-plan-pulse {
-  from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--twa-band-invert-muted) 80%, transparent);
-  }
-
-  to {
-    box-shadow: 0 0 0 1em transparent;
-  }
-}
-
-/* -- "After you book": inside the booking card's left column from 768px, after
-      the card on phones (the card's `aside`). */
-.twa-plans__after h3 {
-  margin: 0 0 0.55rem;
-  color: var(--twa-muted);
-  font-size: 0.69rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.twa-plans__after ol {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.twa-plans__after li {
-  display: flex;
-  gap: 0.6rem;
-  font-size: 0.875rem;
-  line-height: 1.4;
-}
-
-.twa-plans__after li > span:first-child {
-  flex: none;
-  width: 1.35rem;
-  color: var(--twa-accent-text);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.twa-plans__book {
-  min-width: 0;
-  scroll-margin-top: 5.5rem;
+  /* The same scheme as YouTube's page, or the frame is a white box in the dark until it loads. */
+  color-scheme: light;
 }
 
 /* ---- Booking (home #book and /fms) -------------------------------------- */
-/* .twa-book > .twa-book__card (head + body) + .twa-book__aside (home only). */
+/* .twa-book > .twa-book__card (head + body) + .twa-book__aside (home only). The
+   home page's look on top of it: src/components/home/booking.module.css. */
 .twa-book,
 .twa-book__card,
 .twa-book__body {
@@ -3617,13 +1595,6 @@ button.twa-video-card:hover .twa-video-card__play {
 .twa-book__head {
   display: grid;
   gap: 0.25rem;
-}
-
-/* "30 min · online" under the title (home page). */
-.twa-book__meta {
-  margin: 0;
-  color: var(--twa-muted);
-  font-size: 0.92rem;
 }
 
 .twa-book__title {
@@ -3754,9 +1725,9 @@ button.twa-video-card:hover .twa-video-card__play {
 }
 
 .twa-book__day[aria-pressed="true"] {
-  border-color: var(--twa-band-selected);
-  background: var(--twa-band-selected);
-  color: var(--twa-band-selected-fg);
+  border-color: var(--brand-solid);
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
 }
 
 .twa-book__day[aria-pressed="true"] span {
@@ -3816,8 +1787,8 @@ button.twa-video-card:hover .twa-video-card__play {
   justify-content: space-between;
   gap: 1rem;
   border-radius: 1rem;
-  background: var(--twa-band-selected);
-  color: var(--twa-band-selected-fg);
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
   padding: 1rem 1.15rem;
 }
 
@@ -3862,7 +1833,7 @@ button.twa-video-card:hover .twa-video-card__play {
   min-height: 2.9rem;
   border: 1px solid var(--twa-band-line);
   border-radius: 0.75rem;
-  background: var(--twa-band-card);
+  background-color: var(--twa-band-card);
   color: var(--twa-text);
   padding: 0.65rem 0.85rem;
   font: inherit;
@@ -3944,7 +1915,7 @@ button.twa-video-card:hover .twa-video-card__play {
 
 /* The standalone /fms page. */
 .twa-book-page {
-  padding: clamp(7rem, 12vw, 9rem) 0 clamp(4rem, 8vw, 6rem);
+  padding: clamp(2rem, 7vw, 4rem) 0 clamp(4rem, 8vw, 6rem);
 }
 
 .twa-book-page__inner {
@@ -3957,559 +1928,9 @@ button.twa-video-card:hover .twa-video-card__play {
   padding: clamp(1.25rem, 4vw, 2.25rem);
 }
 
-/* The home page's booking card (#book in the plan band). Phones: the card,
-   then "After you book" under it; days scroll sideways (snap, no visible
-   scrollbar), times in three columns. */
-.twa-book--inline {
-  gap: 1.25rem;
-}
-
-.twa-book--inline .twa-book__card {
-  gap: 0.85rem;
-  border: 1px solid var(--twa-band-line);
-  border-radius: 1.25rem;
-  background: var(--twa-band-card);
-  padding: 1rem;
-}
-
-.twa-book--inline .twa-book__body {
-  gap: 0.75rem;
-}
-
-.twa-book--inline .twa-book__head {
-  gap: 0.2rem;
-}
-
-.twa-book--inline .twa-book__title {
-  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
-}
-
-.twa-book--inline .twa-book__meta,
-.twa-book--inline .twa-book__zone {
-  font-size: 0.875rem;
-}
-
-.twa-book--inline .twa-book__day,
-.twa-book--inline .twa-book__time,
-.twa-book--inline .twa-book__field input,
-.twa-book--inline .twa-book__field select {
-  background: var(--twa-canvas);
-}
-
-.twa-book--inline .twa-book__day[aria-pressed="true"] {
-  background: var(--twa-band-selected);
-}
-
-.twa-book--inline .twa-book__day {
-  min-width: 4.125rem;
-  min-height: 3.375rem;
-  border-radius: 0.75rem;
-}
-
-.twa-book--inline .twa-book__time {
-  min-height: 2.75rem;
-  border-radius: 0.625rem;
-  font-size: 0.875rem;
-}
-
-.twa-book--inline .twa-book__days,
-.twa-book--inline .twa-book__times {
-  gap: 0.375rem;
-}
-
-/* Visually hidden on phones (the chips speak for themselves); they still name the groups. */
-.twa-book--inline .twa-book__label--choose {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  margin: -1px;
-  white-space: nowrap;
-}
-
-.twa-book--inline .twa-book__days {
-  margin-inline: -1rem;
-  padding: 0.25rem 1rem;
-  scroll-padding-inline: 1rem;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.twa-book--inline .twa-book__days::-webkit-scrollbar {
-  display: none;
-}
-
-/* Tablet and up: one card. Left column: title, length, time zone and "After
-   you book"; right column: days and times, six to a row (or the form). */
-@media (min-width: 768px) {
-  .twa-book--inline {
-    grid-template-columns: minmax(13rem, 17.5rem) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "head body"
-      "aside body";
-    align-items: start;
-    gap: 1rem clamp(1.5rem, 3vw, 2rem);
-    border: 1px solid var(--twa-band-line);
-    border-radius: 1.375rem;
-    background: var(--twa-band-card);
-    padding: 1.375rem 1.5rem;
-  }
-
-  .twa-book--inline .twa-book__card {
-    display: contents;
-  }
-
-  .twa-book--inline .twa-book__head {
-    grid-area: head;
-  }
-
-  .twa-book--inline .twa-book__body {
-    grid-area: body;
-  }
-
-  .twa-book--inline .twa-book__aside {
-    grid-area: aside;
-    border-top: 1px solid var(--twa-band-line);
-    padding-top: 0.85rem;
-  }
-
-  .twa-book--inline .twa-book__label--choose {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    margin: 0 0 -0.35rem;
-    white-space: normal;
-  }
-
-  .twa-book--inline .twa-book__days {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .twa-book--inline .twa-book__day {
-    min-width: 0;
-  }
-
-  .twa-book--inline .twa-book__times {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .twa-book--inline .twa-plans__after li {
-    font-size: 0.84rem;
-  }
-}
-
-/* Tablet portrait (768–1023px): a 280px left column would squeeze six day
-   chips into about 70px each, so the title and "After you book" share the top
-   row and the days and times take the card's full width under a hairline. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .twa-book--inline {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    grid-template-rows: auto auto;
-    grid-template-areas:
-      "head aside"
-      "body body";
-    row-gap: 1.15rem;
-  }
-
-  .twa-book--inline .twa-book__aside {
-    border-top: 0;
-    padding-top: 0.2rem;
-  }
-
-  .twa-book--inline .twa-book__body {
-    border-top: 1px solid var(--twa-band-line);
-    padding-top: 1rem;
-  }
-}
-
-/* ---- Your coach (#coach) ------------------------------------------------- */
-.twa-coach,
-.dark .twa-coach {
-  scroll-margin-top: 5rem;
-  padding-block: clamp(2.5rem, 5vw, 4.5rem);
-  background: var(--twa-canvas);
-}
-
-/* Without a portrait: kicker, name block and the rest at full width. */
-.twa-coach__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "kicker"
-    "id"
-    "body";
-  align-items: start;
-  column-gap: clamp(1rem, 3vw, 1.5rem);
-}
-
-.twa-coach__kicker {
-  grid-area: kicker;
-}
-
-.twa-coach__id {
-  grid-area: id;
-  min-width: 0;
-}
-
-.twa-coach__body {
-  display: grid;
-  grid-area: body;
-  min-width: 0;
-  gap: clamp(1.25rem, 2.5vw, 1.6rem);
-  margin-top: clamp(1.25rem, 2.5vw, 1.6rem);
-}
-
-/* With a portrait, phones and tablets: the photo sits beside the name block. */
-.twa-coach__grid--photo {
-  grid-template-columns: clamp(7.5rem, 30vw, 12rem) minmax(0, 1fr);
-  grid-template-areas:
-    "kicker kicker"
-    "photo id"
-    "body body";
-}
-
-.twa-coach__grid--photo > .twa-coach__id {
-  align-self: center;
-}
-
-.twa-coach__photo {
-  position: relative;
-  grid-area: photo;
-  margin: 0;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  border-radius: 1.25rem;
-  background: var(--video-tile);
-}
-
-.twa-coach__photo img {
-  object-fit: cover;
-}
-
-.twa-coach__role {
-  display: grid;
-  gap: 0.15rem;
-  margin: 0.6rem 0 0;
-  font-size: 1.0625rem;
-  line-height: 1.4;
-}
-
-.twa-coach__role strong {
-  font-weight: 600;
-}
-
-.twa-coach__role span {
-  color: var(--twa-muted);
-  font-size: 0.95rem;
-}
-
-.twa-coach__approach {
-  max-width: 44rem;
-  margin: 0;
-  color: var(--twa-text);
-  font-size: clamp(1.05rem, 1.6vw, 1.2rem);
-  line-height: 1.55;
-}
-
-.twa-coach-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--twa-border);
-  border-radius: 0.9rem;
-  padding: 0;
-  list-style: none;
-}
-
-.twa-coach-stats li {
-  display: grid;
-  align-content: start;
-  gap: 0.2rem;
-  min-width: 0;
-  padding: clamp(0.65rem, 1.6vw, 0.95rem) clamp(0.7rem, 1.8vw, 1.15rem);
-}
-
-.twa-coach-stats li + li {
-  border-left: 1px solid var(--twa-border);
-}
-
-.twa-coach-stats strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(1.35rem, 3vw, 2.1rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-}
-
-.twa-coach-stats span {
-  color: var(--twa-muted);
-  font-size: 0.8rem;
-  line-height: 1.35;
-}
-
-.twa-coach__facts {
-  display: grid;
-  gap: 1.5rem;
-}
-
-.twa-coach__label {
-  margin: 0 0 0.7rem;
-  color: var(--twa-muted);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.twa-timeline {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.twa-timeline li {
-  display: flex;
-  gap: 0.85rem;
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
-
-.twa-timeline__years {
-  flex: none;
-  width: 5.25rem;
-  padding-top: 0.05rem;
-  color: var(--twa-accent-text);
-  font-size: 0.875rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.twa-timeline__place {
-  color: var(--twa-muted);
-}
-
-.twa-certs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.twa-certs li {
-  border-radius: 0.75rem;
-  background: var(--twa-band);
-  color: var(--twa-text);
-  padding: 0.45rem 0.75rem;
-  font-size: 0.85rem;
-  line-height: 1.35;
-}
-
-.twa-certs strong {
-  font-weight: 600;
-}
-
-.twa-coach__more {
-  border-block: 1px solid var(--twa-border);
-}
-
-.twa-coach__more summary {
-  display: flex;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-
-.twa-coach__more summary::-webkit-details-marker {
-  display: none;
-}
-
-.twa-coach__more summary:focus-visible,
-.twa-faq-list summary:focus-visible {
-  outline: 3px solid var(--twa-accent);
-  outline-offset: 2px;
-}
-
-.twa-coach__more summary svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  flex: none;
-  transition: transform 200ms ease-out;
-}
-
-.twa-coach__more[open] summary svg {
-  transform: rotate(180deg);
-}
-
-.twa-coach__background {
-  padding-bottom: 1.1rem;
-}
-
-.twa-coach__background > p {
-  max-width: 65ch;
-  margin: 0 0 0.85rem;
-  color: var(--twa-muted);
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
-/* ---- Questions (#faq) ------------------------------------------------------ */
-.twa-home .twa-faq,
-.dark .twa-home .twa-faq {
-  scroll-margin-top: 5rem;
-  border-top: 0;
-  padding-block: clamp(2.5rem, 5vw, 4.5rem);
-  background: var(--twa-canvas);
-}
-
-.twa-home .twa-faq__grid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: clamp(1rem, 4vw, 3rem);
-}
-
-.twa-home .twa-faq__heading {
-  top: 6.5rem;
-}
-
-.twa-home .twa-faq-list summary {
-  grid-template-columns: minmax(0, 1fr) 1.25rem;
-  min-height: 3.5rem;
-  gap: 0.75rem;
-  padding-block: 0.85rem;
-}
-
-.twa-home .twa-faq-list details > p {
-  margin: -0.15rem 2rem 0 0;
-  padding: 0 0 1.1rem;
-}
-
-/* ---- Closing band (tablet and desktop) ----------------------------------- */
-.twa-closing {
-  padding-block: clamp(2rem, 4vw, 3rem);
-  background: var(--twa-closing);
-}
-
-.twa-closing h2 {
-  font-size: clamp(1.75rem, 3.2vw, 2.6rem);
-}
-
-.twa-closing__inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.25rem;
-}
-
-/* ---- Phone sticky bar -------------------------------------------------- */
-.twa-sticky-cta {
-  display: none;
-}
-
-/* ---- Footer (every public page) ------------------------------------------ */
-.twa-footer {
-  padding: clamp(1.75rem, 3vw, 2.25rem) 0 clamp(1.25rem, 2.5vw, 1.75rem);
-}
-
-.twa-footer__grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 2rem;
-}
-
-.twa-footer .twa-wordmark {
-  display: inline-block;
-  font-size: clamp(1.2rem, 2vw, 1.4rem);
-  line-height: 2.75rem;
-}
-
-.twa-footer__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.25rem;
-}
-
-.twa-footer__links a {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  color: rgb(242 241 236 / 0.82);
-  font-size: 0.9rem;
-}
-
-.twa-footer__links a:hover,
-.twa-footer__social a:hover {
-  color: #c2bb93;
-}
-
-.twa-footer__links a:focus-visible,
-.twa-footer__social a:focus-visible,
-.twa-footer .twa-wordmark:focus-visible {
-  outline: 2px solid #c2bb93;
-  outline-offset: 2px;
-}
-
-.twa-footer__social {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.twa-footer__social a {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  border: 1px solid var(--twa-footer-line);
-  border-radius: 999px;
-  padding: 0 0.95rem;
-  color: #f2f1ec;
-  font-size: 0.85rem;
-  text-decoration: none;
-}
-
-.twa-footer__bottom {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 0.25rem 1.25rem;
-  margin-top: 1rem;
-  border-top: 1px solid var(--twa-footer-line);
-  padding-top: 1rem;
-  color: rgb(242 241 236 / 0.66);
-  font-size: 0.78rem;
-  line-height: 1.5;
-}
-
-.twa-footer__bottom span:last-child {
-  max-width: none;
-  text-align: left;
-}
-
 /* ---- /privacy ----------------------------------------------------------- */
 .twa-privacy {
-  padding: clamp(6.5rem, 10vw, 8.5rem) 0 clamp(3rem, 6vw, 4.5rem);
+  padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(3rem, 6vw, 4.5rem);
 }
 
 .twa-privacy__inner {
@@ -4560,186 +1981,7 @@ button.twa-video-card:hover .twa-video-card__play {
   text-underline-offset: 3px;
 }
 
-/* ---- Layout: desktop and iPad landscape (1024px and up) ------------------ */
-@media (min-width: 1024px) {
-  /* The portrait stays in the left 4 of 12 columns while the copy scrolls. */
-  .twa-coach__grid--photo {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-areas: none;
-    column-gap: clamp(1.25rem, 2vw, 1.5rem);
-  }
-
-  .twa-coach__grid--photo > .twa-coach__photo {
-    position: sticky;
-    top: 6.5rem;
-    grid-column: 1 / span 4;
-    grid-row: 1 / span 3;
-    align-self: start;
-  }
-
-  .twa-coach__grid--photo > .twa-coach__kicker,
-  .twa-coach__grid--photo > .twa-coach__id,
-  .twa-coach__grid--photo > .twa-coach__body {
-    grid-column: 5 / -1;
-  }
-
-  .twa-coach__grid--photo > .twa-coach__kicker {
-    grid-row: 1;
-  }
-
-  .twa-coach__grid--photo > .twa-coach__id {
-    grid-row: 2;
-    align-self: start;
-  }
-
-  .twa-coach__grid--photo > .twa-coach__body {
-    grid-row: 3;
-  }
-}
-
-/* ---- Layout: tablet and up (768px) ------------------------------------- */
-@media (min-width: 768px) {
-  /* Role and languages on one line. */
-  .twa-coach__role {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.45rem;
-  }
-
-  .twa-coach__role span::before {
-    content: "· ";
-  }
-
-  /* Timeline | certifications side by side. */
-  .twa-coach__facts {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: 2rem;
-  }
-}
-
-/* ---- Layout: tablet and phone ------------------------------------------- */
-@media (max-width: 1023px) {
-  .twa-hero__layout,
-  .twa-hero__layout--solo {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "content"
-      "intro"
-      "video";
-  }
-
-  .twa-hero__layout--solo {
-    grid-template-areas:
-      "content"
-      "intro";
-  }
-
-  .twa-hero__layout > .twa-hero__rail {
-    display: none;
-  }
-}
-
-@media (max-width: 820px) {
-  .twa-home .twa-faq__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 767px) {
-  .twa-navbar__book-phone {
-    display: inline-flex;
-    margin-left: 0;
-    padding-inline: 0.95rem;
-    font-size: 0.8rem;
-  }
-
-  .twa-navbar__actions {
-    gap: 0.35rem;
-  }
-
-  /* The shared menu button is 40px; on the public header it is a 44px target. */
-  .twa-navbar__actions button[aria-haspopup] {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
-
-  .twa-hero__layout > .twa-hero__intro {
-    justify-items: stretch;
-  }
-
-  .twa-hero__layout > .twa-hero__intro .twa-button-row,
-  .twa-hero__layout > .twa-hero__intro .twa-button {
-    width: 100%;
-  }
-
-  .twa-hero__price {
-    width: 100%;
-    text-align: center;
-  }
-
-  .twa-coach-chip__languages {
-    display: none;
-  }
-
-  /* Phones: the sticky bar replaces the closing band. */
-  .twa-closing {
-    display: none;
-  }
-
-  .twa-footer__bottom {
-    flex-direction: column;
-  }
-
-  .twa-sticky-cta {
-    position: fixed;
-    z-index: 60;
-    right: 0.625rem;
-    bottom: calc(0.625rem + env(safe-area-inset-bottom));
-    left: 0.625rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    border-radius: 999px;
-    background: var(--twa-band-invert);
-    box-shadow: 0 1rem 2.5rem -1rem rgb(0 0 0 / 0.45);
-    color: var(--twa-band-invert-fg);
-    padding: 0.4rem 0.4rem 0.4rem 1.1rem;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(calc(100% + 1.5rem));
-    transition: transform 260ms ease-out, opacity 200ms ease-out;
-  }
-
-  .twa-sticky-cta.is-shown {
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
-  }
-
-  .twa-sticky-cta p {
-    margin: 0;
-    font-size: 0.95rem;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-
-  .twa-sticky-cta .twa-button {
-    min-height: 2.75rem;
-    flex: none;
-    background: var(--twa-canvas);
-    color: var(--twa-text);
-    padding: 0.6rem 1.15rem;
-  }
-
-  /* The bar must never cover the footer's last line. */
-  .twa-footer {
-    padding-bottom: 5rem;
-  }
-}
-
 @media (max-width: 380px) {
-  /* /fms only: the home card keeps three (smaller) time buttons to a row. */
   .twa-book--page .twa-book__times {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -4750,9 +1992,7 @@ button.twa-video-card:hover .twa-video-card__play {
     transform: translate(-50%, -50%);
   }
 
-  .twa-sticky-cta,
-  .twa-video-card__loop,
-  .twa-coach-chip {
+  .twa-video-card__loop {
     transition: none;
   }
 }

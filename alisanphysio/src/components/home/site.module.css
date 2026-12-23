@@ -1,0 +1,264 @@
+/* The header and footer of the public pages. Everything between them starts at
+   the header's lower edge. The two steps are 980 px and 640 px. */
+.header {
+  position: sticky;
+  z-index: 70;
+  top: 0;
+  background: var(--twa-canvas);
+  color: var(--twa-text);
+}
+
+.bar {
+  display: flex;
+  max-width: 1240px;
+  height: 72px;
+  align-items: center;
+  gap: 26px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+.brand {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 11px;
+  margin-right: auto;
+  font-family: var(--font-display), sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.brand svg {
+  flex: none;
+}
+
+.links,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+}
+
+.links a,
+.tools a,
+.tools button {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* "TR" and the icon are narrower than their 44 px: that is most of the air between them. */
+.tools {
+  gap: 2px;
+  margin-left: -12px;
+}
+
+.tools a {
+  margin-left: 13px;
+}
+
+.tools svg {
+  width: 20px;
+  height: 20px;
+}
+
+.links a:hover,
+.tools a:hover,
+.tools button:hover {
+  color: var(--twa-accent-text);
+}
+
+.tools button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.book {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.book:hover {
+  background: var(--brand-solid-hover);
+}
+
+.menuButton {
+  display: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+}
+
+.menuButton svg {
+  width: 26px;
+  height: 26px;
+}
+
+.menu {
+  display: none;
+}
+
+.header a:focus-visible,
+.header button:focus-visible,
+.footer a:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid var(--twa-accent);
+  outline-offset: 2px;
+}
+
+.header .book:focus-visible {
+  border-radius: 22px;
+}
+
+@media (max-width: 980px) {
+  .links,
+  .tools {
+    display: none;
+  }
+
+  .menuButton {
+    display: grid;
+  }
+
+  /* Over the page, so opening it moves nothing. */
+  .menu:not([hidden]) {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: grid;
+    max-height: calc(100svh - 72px);
+    overflow-y: auto;
+    border-bottom: 1px solid var(--twa-border);
+    background: var(--twa-canvas);
+    padding: 6px 20px 18px;
+  }
+
+  .menu nav {
+    display: grid;
+  }
+
+  .menu a,
+  .menu button {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    font-size: 18px;
+    font-weight: 600;
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .bar {
+    height: 64px;
+    gap: 4px;
+    padding-right: 10px;
+  }
+
+  .brand {
+    gap: 9px;
+    font-size: 17px;
+  }
+
+  .brand svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .book {
+    padding-inline: 16px;
+    font-size: 14px;
+  }
+}
+
+/* The Turkish button is wider: less air first, then no mark at all. */
+@media (max-width: 380px) {
+  .bar {
+    padding-right: 6px;
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 16px;
+  }
+
+  .brand svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .book {
+    padding-inline: 13px;
+  }
+}
+
+@media (max-width: 345px) {
+  .brand svg {
+    display: none;
+  }
+}
+
+.footer {
+  max-width: 1240px;
+  margin-inline: auto;
+  color: var(--twa-muted);
+  padding: 14px 20px 26px;
+  font-size: 15px;
+}
+
+.footer > div,
+.footer nav,
+.footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 26px;
+}
+
+.footer > div > span:first-child {
+  margin-right: auto;
+}
+
+.footer a {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+}
+
+.footer a:hover {
+  color: var(--twa-text);
+}
+
+/* The four links stay on one line, also in Turkish. */
+@media (max-width: 640px) {
+  .footer nav {
+    gap: 0 18px;
+  }
+}
+
+@media (max-width: 345px) {
+  .footer nav {
+    gap: 0 8px;
+    font-size: 14px;
+  }
+}

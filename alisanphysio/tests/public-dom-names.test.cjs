@@ -67,7 +67,15 @@ Module._load = function (spec, parent, main) {
   if (Object.prototype.hasOwnProperty.call(stubs, spec)) return stubs[spec];
   return load.call(this, spec, parent, main);
 };
-require.extensions[".css"] = () => {};
+// CSS modules: a class is named after its file and itself, as in the real build
+// (there with a hash between them), so those names are checked too.
+require.extensions[".css"] = (module, filename) => {
+  const file = path.basename(filename, ".module.css");
+  module.exports = {
+    __esModule: true,
+    default: new Proxy({}, { get: (_, name) => (typeof name === "string" ? `${file}-module__${name}` : undefined) }),
+  };
+};
 
 // Tag exports of "use client" modules: React renders those; everything else
 // in the tree is a server component the resolver below calls directly.
@@ -193,7 +201,8 @@ for (const pathname of Object.keys(ROUTES)) {
       // Guard against a vacuous pass: the real page tree rendered.
       assert.match(html, /<html lang="(en|tr)"/);
       assert.match(html, /<div class="twa">/, `${pathname} (${lang}) lost the public scope class`);
-      assert.ok(matchesClass(html, "twa-container").length > 0, `${pathname} (${lang}) has no .twa-container`);
+      const mark = pathname === "/" ? "home-module__home" : "twa-container";
+      assert.ok(matchesClass(html, mark).length > 0, `${pathname} (${lang}) has no .${mark}`);
     }
   });
 }
@@ -220,10 +229,21 @@ test("server HTML never hides content: reveal styles apply only once the runtime
   for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/opacity:\s*0(?![.\d])|visibility:\s*hidden/.test(body)) continue;
     for (const part of selector.split(",").map((p) => p.trim())) {
-      if (/data-twa-reveal|twa-hero h1|twa-hero__intro/.test(part) && !part.includes("twa-reveal-armed")) hiding.push(part);
+      if (/data-twa-reveal/.test(part) && !part.includes("twa-reveal-armed")) hiding.push(part);
     }
   }
   assert.deepEqual(hiding, []);
+  // The home page reveals nothing on scroll: the only words it hides are the
+  // other sample answers and "More days" while the times load; both hold room.
+  const home = path.join(SRC, "components/home");
+  const hidden = [];
+  for (const file of fs.readdirSync(home).filter((name) => name.endsWith(".css"))) {
+    const text = fs.readFileSync(path.join(home, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [, selector, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (/opacity:\s*0(?![.\d])|visibility:\s*hidden/.test(body)) hidden.push(selector.trim());
+    }
+  }
+  assert.deepEqual(hidden, [".book :global(.twa-book__skeleton) :global(.twa-book__more)", ".answer p[aria-hidden]"]);
 });
 
 /** The first element with this id, with everything up to its closing tag (same-tag depth counted). */
@@ -260,58 +280,100 @@ async function withContent(fill, run) {
   }
 }
 
-test("the home page order: hero, coach, plan & free call, questions, closing; booking in place", async () => {
+test("the home page order: hero, his name, the month, coach, plan with booking, questions, closing", async () => {
   for (const lang of ["en", "tr"]) {
     const html = await renderRoute("/", lang);
-    const at = (id) => html.indexOf(`id="${id}"`);
-    for (const id of ["hero", "coach", "plans", "book", "faq"]) {
-      assert.ok(at(id) > 0, `${lang}: #${id} missing`);
-    }
-    assert.ok(at("hero") < at("coach") && at("coach") < at("plans") && at("plans") < at("faq"), `${lang}: section order`);
-    assert.ok(html.indexOf("twa-closing") > at("faq"), `${lang}: closing band after the questions`);
-    assert.doesNotMatch(html, /id="how"|twa-steps|twa-step\b/, `${lang}: "How it works" is back`);
-    assert.doesNotMatch(html, /twa-plan-card--intro/, `${lang}: the Intro call card is back`);
+    const order = ["hero", "month", "coach", "plans", "book", "faq", "closing"];
+    const at = order.map((id) => html.indexOf(`id="${id}"`));
+    for (const [i, id] of order.entries()) assert.ok(at[i] > 0, `${lang}: #${id} missing`);
+    assert.deepEqual(at, [...at].sort((a, b) => a - b), `${lang}: section order`);
+    const strip = html.indexOf("home-module__strip");
+    assert.ok(at[0] < strip && strip < at[1], `${lang}: his name between the hero and the month`);
+    assert.match(sectionById(html, "plans"), /id="book"/, `${lang}: the booking is part of the plan`);
     assert.doesNotMatch(html, /href="\/pricing/, `${lang}: a link still points at /pricing`);
     assert.doesNotMatch(html, /href="\/assessment/, `${lang}: a public CTA still points at /assessment`);
     assert.doesNotMatch(html, /href="\/demo/, `${lang}: the home page still links to /demo`);
-    for (const gone of ["twa-ticker", "twa-benefit", "twa-next", "twa-loading-veil"]) {
+    // One h1, and no heading level is skipped.
+    const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
+    assert.equal(levels.filter((level) => level === 1).length, 1, `${lang}: one h1`);
+    levels.reduce((before, level) => {
+      assert.ok(level <= before + 1, `${lang}: h${before} is followed by h${level}`);
+      return level;
+    }, 0);
+    // The old page is gone: numbers, side rail, scroll line, ticker, tiles, bottom bar, scroll reveals.
+    for (const gone of ["twa-section-rail", "twa-scroll-progress", "twa-credibility", "twa-coach-chip", "twa-plans", "twa-plan-art", "twa-sticky-cta", "data-twa-reveal", "data-twa-count", "twa-section-index"]) {
       assert.doesNotMatch(html, new RegExp(gone), `${lang}: ${gone} is back`);
     }
-    // The section rail: 01–04.
-    const rail = html.match(/<nav class="twa-section-rail"[\s\S]*?<\/nav>/);
-    assert.ok(rail, `${lang}: section rail missing`);
-    assert.deepEqual([...rail[0].matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]), ["hero", "coach", "plans", "faq"]);
-    assert.deepEqual([...rail[0].matchAll(/>(\d\d)</g)].map((m) => m[1]), ["01", "02", "03", "04"]);
-    // Header: your coach, plan, questions and the booking button.
+    // Header: your coach, plan, questions, sign-in and the booking button; the menu repeats the links.
     const header = html.match(/<header[\s\S]*?<\/header>/)[0];
-    assert.deepEqual(
-      [...header.match(/<nav class="twa-navbar__links"[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]),
-      ["/#coach", "/#plans", "/#faq"],
-    );
-    assert.match(header, /href="\/#book"/);
-    // "After you book" sits in the plan band; the FAQ has no 01–04 numbering.
-    assert.match(sectionById(html, "plans"), /twa-plans__after/);
-    assert.doesNotMatch(sectionById(html, "faq"), /<summary><span[^>]*>0\d<\/span>/);
+    const navs = [...header.matchAll(/<nav[\s\S]*?<\/nav>/g)].map((m) => [...m[0].matchAll(/href="([^"]+)"/g)].map((l) => l[1]));
+    assert.deepEqual(navs, [["/#coach", "/#plans", "/#faq"], ["/#coach", "/#plans", "/#faq"]]);
+    assert.equal((header.match(/href="\/#book"/g) ?? []).length, 1);
+    assert.equal((header.match(/href="\/login"/g) ?? []).length, 2);
+    assert.match(header, /aria-expanded="false" aria-controls="site-menu"/);
+    // The first question is open, the CV is closed until the script knows the width.
+    assert.deepEqual([...sectionById(html, "faq").matchAll(/<details([^>]*)>/g)].map((m) => /open/.test(m[1])), [true, false, false, false]);
+    assert.doesNotMatch(sectionById(html, "coach").match(/<details([^>]*)>/)[1], /open/);
   }
-  const en = await renderRoute("/", "en");
-  assert.match(en, /CAD 120 \/ month · one plan/);
-  assert.doesNotMatch(en, /Plans from/);
-  const tr = await renderRoute("/", "tr");
-  assert.match(tr, /Aylık CAD 120 · tek plan/);
+});
+
+test("the two price facts and the plan read the pricing config", async () => {
+  const facts = (html) => [...sectionById(html, "hero").matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(facts(await renderRoute("/", "en")), [["Free", "your first call"], ["CAD 120", "a month, if you continue"]]);
+  assert.deepEqual(facts(await renderRoute("/", "tr")), [["Ücretsiz", "ilk görüşmen"], ["CAD 120", "aylık, devam edersen"]]);
+  await withContent((set) => {
+    set(MARKETING.pricing.plans[0].price, "en", { amount: 95, currency: "CAD", period: "month" });
+  }, async () => {
+    const html = await renderRoute("/", "en");
+    assert.deepEqual(facts(html)[1], ["CAD 95", "a month, if you continue"]);
+    assert.match(sectionById(html, "plans"), />CAD 95</);
+    assert.doesNotMatch(html, /CAD 120/);
+  });
+});
+
+test("everything on the home page is in the server's HTML: the phone, the figures, the message, the booking says it loads", async () => {
+  for (const lang of ["en", "tr"]) {
+    const html = await renderRoute("/", lang);
+    const text = decode(html);
+    const { phone, month } = MARKETING;
+    for (const words of [phone.hint, phone.day, phone.exercises.squat.name, phone.exercises.squat.cue, month.pain.answers.lot.text, month.link.message]) {
+      assert.ok(text.includes(words[lang]), `${lang}: ${words[lang]}`);
+    }
+    // Four small pictures, the large one, three days, the swapped exercise, the closing figure.
+    assert.equal((html.match(/class="figure-module__figure"/g) ?? []).length, 10);
+    assert.doesNotMatch(html, /NaN|undefined/);
+    assert.match(sectionById(html, "book"), /role="status"[^>]*>(Loading open times…|Uygun saatler yükleniyor…)</);
+    // The app's own words for the three levels.
+    const { t } = require(path.join(SRC, "lib/i18n.ts"));
+    const levels = sectionById(html, "month").match(/<div role="group"[\s\S]*?<\/div>/)[0];
+    assert.deepEqual([...levels.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]), ["little", "lot", "stopped"].map((level) => t(lang, `pain.${level}`)));
+    // The message is a picture of a link, not a link.
+    assert.doesNotMatch(sectionById(html, "month"), /<a\b/);
+  }
+});
+
+test("the sample-program link renders under the plan only while a token is set", async () => {
+  assert.doesNotMatch(await renderRoute("/", "en"), /href="\/p\/|See a sample program/);
+  await withContent((set) => set(BRAND, "PUBLIC_SAMPLE_TOKEN", "tok123"), async () => {
+    for (const lang of ["en", "tr"]) {
+      const plans = decode(sectionById(await renderRoute("/", lang), "plans"));
+      assert.match(plans, /<a href="\/p\/tok123"/);
+      assert.ok(plans.includes(MARKETING.plans.sampleLink[lang]));
+    }
+  });
 });
 
 test("content that is still empty does not render: video, portrait, approach, pending questions, social links", async () => {
   for (const lang of ["en", "tr"]) {
     const html = await renderRoute("/", lang);
-    assert.doesNotMatch(html, /twa-video-card/, `${lang}: an empty video card rendered`);
-    assert.match(html, /twa-hero__layout--solo/, `${lang}: the hero is not single-column without a video`);
-    assert.doesNotMatch(html, /Meet Alişan|Alişan&#x27;la tanış|Alişan'la tanış/, `${lang}: the poster caption rendered`);
     const coach = sectionById(html, "coach");
-    assert.doesNotMatch(coach, /<img|<figure/, `${lang}: an empty portrait rendered`);
-    assert.doesNotMatch(coach, /twa-coach__approach/, `${lang}: an empty approach rendered`);
-    // The hero chip shows the initials on a disc, never a silhouette.
-    assert.match(html, /<span class="twa-coach-chip__avatar"[^>]*>AA<\/span>/);
-    assert.doesNotMatch(html, /alisan-portrait\.svg|silhouette/);
+    assert.doesNotMatch(html, /twa-video-card/, `${lang}: an empty video card rendered`);
+    assert.doesNotMatch(html, /Meet Alişan|Alişan&#x27;la tanış|Alişan'la tanış/, `${lang}: the poster caption rendered`);
+    assert.doesNotMatch(coach, /<img/, `${lang}: an empty portrait rendered`);
+    assert.doesNotMatch(coach, /home-module__approach/, `${lang}: an empty approach rendered`);
+    // The mark stands in for the picture: never a silhouette, never a note that one is missing.
+    assert.match(coach, /home-module__panel" aria-hidden="true"><svg/);
+    assert.doesNotMatch(html, /alisan-portrait|silhouette|Photo goes here|Fotoğraf buraya/);
     // Pending questions stay hidden.
     const faq = sectionById(html, "faq");
     assert.equal((faq.match(/<details/g) ?? []).length, 4, `${lang}: FAQ count`);
@@ -319,13 +381,14 @@ test("content that is still empty does not render: video, portrait, approach, pe
     // No social link without a URL (and never a dead <span> chip).
     const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
     assert.doesNotMatch(footer, /Instagram|YouTube|WhatsApp/, `${lang}: an empty social link rendered`);
-    assert.match(footer, /href="\/privacy"/);
+    assert.deepEqual([...footer.match(/<nav[\s\S]*?<\/nav>/)[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ["/#plans", "/#book", "/login", "/privacy"]);
+    assert.match(footer, /href="https:\/\/kurgu\.studio\/contact"/);
+    assert.ok(footer.includes(MARKETING.footer.serviceNote[lang].replace(/'/g, "&#x27;")));
   }
 });
 
-test("content renders once it exists: video card, portrait, approach, answered questions, social links", async () => {
+test("content renders once it exists: portrait, approach, answered questions, social links; the video before the portrait", async () => {
   await withContent((set) => {
-    set(MARKETING.hero, "videoId", "dQw4w9WgXcQ");
     set(MARKETING.coach, "portrait", "/media/test-portrait.jpg");
     set(MARKETING.coach, "approach", { en: "I coach strength like a physio.", tr: "Kuvveti bir fizyoterapist gibi çalıştırırım." });
     set(MARKETING.faq.items[4], "pending", false);
@@ -333,16 +396,17 @@ test("content renders once it exists: video card, portrait, approach, answered q
     set(BRAND.SOCIAL_LINKS, "instagram", "https://instagram.com/example");
   }, async () => {
     const html = await renderRoute("/", "en");
-    assert.match(html, /class="twa-video-card"/);
-    assert.doesNotMatch(html, /twa-hero__layout--solo/);
     const coach = sectionById(html, "coach");
-    assert.match(coach, /<img[^>]+src="\/media\/test-portrait\.jpg"/);
-    assert.match(coach, /twa-coach__grid--photo/);
-    assert.match(coach, /class="twa-coach__approach"[^>]*>I coach strength like a physio\./);
-    assert.match(html, /<span class="twa-coach-chip__avatar[^"]*"[^>]*><img/);
+    assert.match(coach, /<img[^>]+src="\/media\/test-portrait\.jpg"[^>]+alt="Alişan Alpdoğan, physiotherapist/);
+    assert.match(coach, /home-module__approach"[^>]*>I coach strength like a physio\./);
     assert.equal((sectionById(html, "faq").match(/<details/g) ?? []).length, 5);
     assert.match(html, /<a[^>]+href="https:\/\/instagram\.com\/example"[^>]*>Instagram<\/a>/);
     assert.doesNotMatch(html, />YouTube</);
+    await withContent((set) => set(MARKETING.hero, "videoId", "dQw4w9WgXcQ"), async () => {
+      const video = sectionById(await renderRoute("/", "en"), "coach");
+      assert.match(video, /<button[^>]+class="twa-video-card"[^>]*aria-label="Play the intro video, with sound"/);
+      assert.doesNotMatch(video, /test-portrait|<iframe/, "one picture, and nothing from YouTube before the tap");
+    });
   });
   // Everything is back afterwards.
   assert.equal(MARKETING.hero.videoId, "");

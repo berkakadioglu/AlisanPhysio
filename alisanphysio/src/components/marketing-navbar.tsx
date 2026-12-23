@@ -2,104 +2,136 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { Lang } from "@/lib/i18n";
-import { MARKETING, marketingText } from "@/lib/marketing-content";
-import LanguageToggle from "@/app/language-toggle";
-import ThemeToggle from "@/app/theme-toggle";
-import MobileNav, { type MobileNavLink } from "@/components/mobile-nav";
+import { Menu, Moon, Sun, X } from "lucide-react";
+import { BRAND } from "@/lib/brand";
+import { useI18n } from "@/app/i18n-provider";
+import { useLanguageChoice } from "@/app/language-toggle";
+import { toggleTheme } from "@/app/theme-toggle";
+import BrandMark from "@/components/brand-mark";
+import styles from "@/components/home/site.module.css";
 
+export interface HeaderLink {
+  href: string;
+  label: string;
+}
+
+const MENU_ID = "site-menu";
+
+/**
+ * The header of the live public pages (/demo has its own). Up to 980 px the
+ * links, language, theme and sign-in move into a menu under the header; the
+ * booking button always stays next to it.
+ */
 export default function MarketingNavbar({
-  lang,
-  portalHref,
-  portalLabel,
+  navLabel,
+  links,
+  portal,
+  book,
+  themeText,
 }: {
-  lang: Lang;
-  portalHref: string;
-  portalLabel: string;
+  navLabel: string;
+  links: HeaderLink[];
+  /** "Log in", or where the signed-in visitor belongs. */
+  portal: HeaderLink;
+  book: HeaderLink;
+  themeText: string;
 }) {
-  const [scrolled, setScrolled] = useState(false);
-  const progressRef = useRef<HTMLSpanElement>(null);
+  const { t } = useI18n();
+  const { lang, pending, choose } = useLanguageChoice();
+  const [open, setOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const other = lang === "en" ? "tr" : "en";
+  const close = () => setOpen(false);
 
+  // Not a dialog: the page stays usable. Escape or a tap outside closes it.
   useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      setScrolled(window.scrollY > 12);
-      const distance = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = distance > 0 ? Math.min(window.scrollY / distance, 1) : 0;
-      if (progressRef.current) {
-        progressRef.current.style.transform = `scaleX(${progress})`;
-      }
-    };
-    const scheduleUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      menuButtonRef.current?.focus();
+    }
+    function onPointer(event: PointerEvent) {
+      if (!headerRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
     return () => {
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-      window.cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
     };
-  }, []);
-
-  const links: MobileNavLink[] = [
-    ...MARKETING.nav.links.map((link) => ({
-      href: link.href,
-      label: marketingText(lang, link.label),
-    })),
-  ];
-  const book = MARKETING.nav.book;
+  }, [open]);
 
   return (
-    <header
-      className={`twa-navbar${scrolled ? " twa-navbar--scrolled" : ""}`}
-    >
-      <span className="twa-scroll-progress" aria-hidden>
-        <span ref={progressRef} />
-      </span>
-      <div className="twa-container twa-navbar__inner">
-        <Link href="/" className="twa-wordmark" aria-label={MARKETING.brand.name}>
-          {MARKETING.brand.name}
+    <header ref={headerRef} className={styles.header}>
+      <div className={styles.bar}>
+        <Link href="/" className={styles.brand} onClick={close}>
+          <BrandMark size={36} radius={128} />
+          {BRAND.name}
         </Link>
-
-        <nav
-          className="twa-navbar__links"
-          aria-label={marketingText(lang, MARKETING.nav.primaryLabel)}
-        >
+        <nav className={styles.links} aria-label={navLabel}>
           {links.map((link) => (
             <Link key={link.href} href={link.href}>
               {link.label}
             </Link>
           ))}
         </nav>
-
-        <div className="twa-navbar__actions">
-          <div className="twa-navbar__desktop-controls">
-            <LanguageToggle />
-            <ThemeToggle />
-            <Link href={portalHref} className="twa-navbar__login">
-              {portalLabel}
-            </Link>
-            <Link href={book.href} className="twa-portal-link">
-              {marketingText(lang, book.label)}
-            </Link>
-          </div>
-          {/* Phones: the booking stays one tap away next to the menu. */}
-          <Link href={book.href} className="twa-portal-link twa-navbar__book-phone">
-            {marketingText(lang, book.short)}
-          </Link>
-          <MobileNav
-            homeHref="/"
-            links={links}
-            cta={{ href: portalHref, label: portalLabel }}
-            menuLabel={marketingText(lang, MARKETING.nav.menuLabel)}
-            closeMenuLabel={marketingText(lang, MARKETING.nav.closeMenuLabel)}
-            brandName={MARKETING.brand.name}
-            showDrawerBrand={false}
-          />
+        <div className={styles.tools}>
+          <button type="button" onClick={() => choose(other)} disabled={pending}>
+            {other.toUpperCase()}
+            <span className="sr-only" lang={other}>
+              {" "}
+              {t(`lang.${other}`)}
+            </span>
+          </button>
+          <button type="button" onClick={toggleTheme} aria-label={t("theme.toggle")} title={t("theme.toggle")}>
+            {/* CSS picks the icon from the page's real theme. */}
+            <Moon className="dark:hidden" aria-hidden />
+            <Sun className="hidden dark:block" aria-hidden />
+          </button>
+          <Link href={portal.href}>{portal.label}</Link>
         </div>
+        <Link href={book.href} className={styles.book} onClick={close}>
+          {book.label}
+        </Link>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className={styles.menuButton}
+          aria-label={t("nav.menu")}
+          aria-expanded={open}
+          aria-controls={MENU_ID}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? <X aria-hidden /> : <Menu aria-hidden />}
+        </button>
+      </div>
+      <div id={MENU_ID} className={styles.menu} hidden={!open}>
+        <nav aria-label={navLabel}>
+          {links.map((link) => (
+            <Link key={link.href} href={link.href} onClick={close}>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+        <button
+          type="button"
+          lang={other}
+          disabled={pending}
+          onClick={() => {
+            choose(other);
+            close();
+          }}
+        >
+          {t(`lang.${other}`)}
+        </button>
+        <button type="button" onClick={toggleTheme}>
+          {themeText}
+        </button>
+        <Link href={portal.href} onClick={close}>
+          {portal.label}
+        </Link>
       </div>
     </header>
   );
