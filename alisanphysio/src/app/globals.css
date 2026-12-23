@@ -325,6 +325,9 @@ body {
    page, header and footer have their own styles in src/components/home/.
    ========================================================================== */
 .twa {
+  /* What the browser draws itself (list of a select, checkbox, scrollbar). */
+  color-scheme: light;
+
   --twa-canvas: #f4f3ef;
   --twa-surface-soft: #ffffff;
   --twa-text: #141412;
@@ -366,6 +369,8 @@ body {
   --twa-closing-far: #8c865f;
   --twa-closing-arm: #34342c;
   --twa-closing-line: #a59e76;
+  /* The arrow of a select, in --twa-text: a picture cannot read a variable. */
+  --twa-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23141412' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 
   /* Shared controls take the public palette only in this tree. */
   --background: var(--twa-canvas);
@@ -391,6 +396,8 @@ body {
 }
 
 .dark .twa {
+  color-scheme: dark;
+
   --twa-canvas: #111111;
   --twa-surface-soft: #1b1b19;
   --twa-text: #f2f1ec;
@@ -405,6 +412,7 @@ body {
   --twa-band-line: #33332e;
   --twa-figure-far: #8d8a7d;
   --twa-figure-arm: #d9d6c8;
+  --twa-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f2f1ec' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 
   --brand-hover: #d6d0ae;
   --brand-tint: #24231b;
@@ -414,10 +422,36 @@ body {
   --pill: #232320;
 }
 
+/* The page's own scrollbar belongs to <html>, not to .twa. */
+html.dark:has(.twa) {
+  color-scheme: dark;
+}
+
 .twa *,
 .twa *::before,
 .twa *::after {
   box-sizing: border-box;
+}
+
+/* Our own look for a select. Left to itself, WebKit paints a white box over our
+   background and the light text of the dark theme disappears in it. The fields
+   set the colour with background-color, so the arrow stays. */
+.twa select:not([multiple]) {
+  appearance: none;
+  background-image: var(--twa-chevron);
+  background-position: right 0.85rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-right: 2.6rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+@media (forced-colors: active) {
+  .twa select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1058,7 +1092,7 @@ html.twa-motion-fallback .twa [data-twa-reveal] {
   border: 1px solid var(--twa-border);
   border-radius: 0.8rem;
   outline: 0;
-  background: var(--twa-canvas);
+  background-color: var(--twa-canvas);
   color: var(--twa-text);
   font: inherit;
   font-size: 1rem;
@@ -1543,6 +1577,8 @@ button.twa-video-card:hover .twa-video-card__play {
   width: 100%;
   height: 100%;
   border: 0;
+  /* The same scheme as YouTube's page, or the frame is a white box in the dark until it loads. */
+  color-scheme: light;
 }
 
 /* ---- Booking (home #book and /fms) -------------------------------------- */
@@ -1797,7 +1833,7 @@ button.twa-video-card:hover .twa-video-card__play {
   min-height: 2.9rem;
   border: 1px solid var(--twa-band-line);
   border-radius: 0.75rem;
-  background: var(--twa-band-card);
+  background-color: var(--twa-band-card);
   color: var(--twa-text);
   padding: 0.65rem 0.85rem;
   font: inherit;

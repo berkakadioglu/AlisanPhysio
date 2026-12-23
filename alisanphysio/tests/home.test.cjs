@@ -193,3 +193,19 @@ test("the home page's styles use tokens only, and every class exists", () => {
     }
   }
 });
+
+test("a select of the public pages has its own look, readable in both themes", () => {
+  const css = fs.readFileSync(path.join(__dirname, "../src/app/globals.css"), "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const block = (selector) => css.split(`\n${selector} {\n`)[1]?.split("\n}")[0] ?? assert.fail(`${selector} is missing`);
+  for (const [selector, scheme] of [[".twa", "light"], [".dark .twa", "dark"]]) {
+    const theme = block(selector);
+    assert.match(theme, new RegExp(`(^|\\s)color-scheme: ${scheme};`), selector);
+    // The arrow is a picture, so it carries the text colour itself.
+    assert.equal(/--twa-chevron: .*stroke='%23([0-9a-f]{6})'/.exec(theme)?.[1], /--twa-text: #([0-9a-f]{6});/.exec(theme)[1], `${selector}: the arrow is not in the text colour`);
+  }
+  assert.match(block(".twa select:not([multiple])"), /appearance: none;\n\s*background-image: var\(--twa-chevron\);/);
+  // "background:" on a field would wipe out the arrow.
+  for (const [name, styles] of [["globals.css", css], ["booking.module.css", read("booking.module.css")]]) {
+    for (const [rule, selectors] of styles.matchAll(/([^{}]*\bselect\b[^{}]*)\{[^}]*\}/g)) assert.doesNotMatch(rule, /\sbackground:/, `${name}: ${selectors.trim()}`);
+  }
+});

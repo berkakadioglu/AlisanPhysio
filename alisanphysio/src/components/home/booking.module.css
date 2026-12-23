@@ -141,7 +141,7 @@
 .book :global(.twa-book__field) select {
   min-height: 50px;
   border-radius: 15px;
-  background: var(--twa-surface-soft);
+  background-color: var(--twa-surface-soft);
 }
 
 .book :global(.twa-book__picked) {
