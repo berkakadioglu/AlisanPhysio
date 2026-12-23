@@ -9,28 +9,36 @@ import MarketingNavbar from "@/components/marketing-navbar";
 /** Auth-aware chrome used only by the live marketing pages, never /demo. */
 export default async function MarketingSiteFrame({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+  reveal = false,
+}: Readonly<{
+  children: React.ReactNode;
+  /** The page reveals parts of itself on scroll (data-twa-reveal). */
+  reveal?: boolean;
+}>) {
+  const { nav } = MARKETING;
   const [lang, viewer] = await Promise.all([getLang(), getViewer()]);
   const isStaff = viewer?.role === "admin" || viewer?.role === "manager";
   const portalHref = portalPathForRole(viewer?.role, Boolean(viewer));
   const portalLabel = viewer
     ? marketingText(
         lang,
-        isStaff ? MARKETING.nav.portal.staff : MARKETING.nav.portal.client,
+        isStaff ? nav.portal.staff : nav.portal.client,
       )
-    : marketingText(lang, MARKETING.nav.portal.anonymous);
+    : marketingText(lang, nav.portal.anonymous);
 
   return (
     <>
       <a href="#main-content" className="twa-skip-link">
-        {marketingText(lang, MARKETING.nav.skipLabel)}
+        {marketingText(lang, nav.skipLabel)}
       </a>
       <MarketingNavbar
-        lang={lang}
-        portalHref={portalHref}
-        portalLabel={portalLabel}
+        navLabel={marketingText(lang, nav.primaryLabel)}
+        links={nav.links.map((link) => ({ href: link.href, label: marketingText(lang, link.label) }))}
+        portal={{ href: portalHref, label: portalLabel }}
+        book={{ href: nav.book.href, label: marketingText(lang, nav.book.label) }}
+        themeText={marketingText(lang, nav.themeText)}
       />
-      <MarketingMotion lang={lang} />
+      {reveal && <MarketingMotion lang={lang} />}
       {children}
       <MarketingFooter lang={lang} />
     </>

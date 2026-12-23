@@ -1,0 +1,40 @@
+/* The drawn exercises. Each place that shows one can set these colours. */
+.figure {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.near,
+.far,
+.arm {
+  fill: none;
+  stroke: var(--figure-near, var(--twa-text));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.far {
+  stroke: var(--figure-far, var(--twa-figure-far));
+}
+
+.arm {
+  stroke: var(--figure-arm, var(--twa-figure-arm));
+}
+
+.head,
+.weight {
+  fill: var(--figure-accent, var(--twa-accent-text));
+}
+
+/* The middle of a weight plate: whatever is behind the figure. */
+.hole {
+  fill: var(--figure-behind, var(--twa-canvas));
+}
+
+.floor {
+  fill: none;
+  stroke: var(--figure-floor, var(--twa-border));
+  stroke-width: 2;
+}

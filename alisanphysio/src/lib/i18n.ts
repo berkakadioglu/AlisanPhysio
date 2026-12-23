@@ -337,6 +337,7 @@ const en: Dict = {
   // [i18n:profile-fix:en]
   "err.measurementDelete": "This measurement couldn't be deleted. Please refresh the page and try again.",
   "studio.createdBefore": "Created by ",
+  "studio.createdAfter": "",
   "studio.builtBefore": "Built by ",
   "studio.after": "",
   "studio.invitation": "Want a similar platform?",
@@ -1015,7 +1016,6 @@ const en: Dict = {
 
   // Mobile navigation (hamburger drawer)
   "nav.menu": "Menu",
-  "nav.closeMenu": "Close menu",
 
   // PDF export (button + generated document)
   "export.pdf": "Save as PDF",
@@ -1700,6 +1700,7 @@ const tr: Dict = {
   // [i18n:profile-fix:tr]
   "err.measurementDelete": "Bu ölçüm silinemedi. Sayfayı yenileyip tekrar dene.",
   "studio.createdBefore": "",
+  "studio.createdAfter": " yaptı",
   "studio.builtBefore": "",
   "studio.after": " tarafından geliştirildi",
   "studio.invitation": "Benzer bir platform mu istiyorsunuz?",
@@ -2380,7 +2381,6 @@ const tr: Dict = {
 
   // Mobile navigation (hamburger drawer)
   "nav.menu": "Menü",
-  "nav.closeMenu": "Menüyü kapat",
 
   // PDF export (button + generated document)
   "export.pdf": "PDF olarak kaydet",

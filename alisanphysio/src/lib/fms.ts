@@ -67,6 +67,14 @@ export function generateFmsSlots(settings: FmsSettings, booked: Pick<FmsBooking,
   return result;
 }
 
+/** How many open days the home page shows before "More days": two rows of four. */
+export const FIRST_DAYS = 8;
+
+/** The days to show, and whether "More days" still has some to add. */
+export function firstDays<T>(days: readonly T[], all: boolean): { shown: readonly T[]; more: boolean } {
+  return all || days.length <= FIRST_DAYS ? { shown: days, more: false } : { shown: days.slice(0, FIRST_DAYS), more: true };
+}
+
 export function validFmsSubmission(input: FmsSubmission, now = Date.now()): boolean {
   return !!input && typeof input.full_name === "string" && input.full_name.trim().length > 0 && input.full_name.trim().length <= 120
     && typeof input.email === "string" && input.email.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.email.trim())

@@ -11,7 +11,7 @@ export default function StudioCredit({ lang, variant = "platform" }: {
     <span className="studio-credit">
       {t(lang, variant === "marketing" ? "studio.createdBefore" : "studio.builtBefore")}
       <a href={CONTACT_URL} target="_blank" rel="noopener">Kurgu Studio</a>
-      {t(lang, "studio.after")}
+      {t(lang, variant === "marketing" ? "studio.createdAfter" : "studio.after")}
       {variant === "platform" && <>
         {" · "}{t(lang, "studio.invitation")}{" "}
         <a href={CONTACT_URL} target="_blank" rel="noopener">{t(lang, "studio.contact")}</a>
