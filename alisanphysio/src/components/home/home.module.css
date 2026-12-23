@@ -436,8 +436,10 @@
   height: auto;
 }
 
-.panel img {
+/* His face stays in the picture where the panel is wider than the photo. */
+.photo img {
   object-fit: cover;
+  object-position: 50% 20%;
 }
 
 .role {
@@ -776,6 +778,11 @@
   .panel svg {
     width: auto;
     height: 112px;
+  }
+
+  .photo {
+    height: auto;
+    aspect-ratio: 1;
   }
 
   .lists {

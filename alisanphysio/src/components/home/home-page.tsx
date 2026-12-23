@@ -154,7 +154,7 @@ export default function HomePage({ lang }: { lang: Lang }) {
               videoTitle={t(hero.videoTitle)}
             />
           ) : coach.portrait ? (
-            <div className={styles.panel}>
+            <div className={`${styles.panel} ${styles.photo}`}>
               <Image src={coach.portrait} alt={t(coach.portraitAlt)} fill sizes="(max-width: 980px) 100vw, 40vw" />
             </div>
           ) : (
