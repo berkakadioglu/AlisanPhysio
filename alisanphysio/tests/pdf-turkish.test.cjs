@@ -158,27 +158,10 @@ test("file names: catalogue programmes and saved days carry their title and the 
   );
 });
 
-test("file names: the phone variant appends (Phone) / (Telefon); a4 is the default", () => {
-  const base = { kind: "client", firstName: "Deniz", monthStart: "2026-11-01" };
-  assert.deepEqual(build.pdfFileName({ ...base, lang: "en", variant: "phone" }), {
-    unicode: "Train with Alisan - Deniz - November 2026 (Phone).pdf",
-    ascii: "Train with Alisan - Deniz - November 2026 (Phone).pdf",
-  });
-  assert.deepEqual(build.pdfFileName({ ...base, lang: "tr", variant: "phone" }), {
-    unicode: "Train with Alisan - Deniz - Kasım 2026 (Telefon).pdf",
-    ascii: "Train with Alisan - Deniz - Kasim 2026 (Telefon).pdf",
-  });
-  assert.deepEqual(
-    build.pdfFileName({ kind: "template", lang: "en", title: "Upper body A", variant: "phone" }),
-    { unicode: "Train with Alisan - Upper body A (EN) (Phone).pdf", ascii: "Train with Alisan - Upper body A (EN) (Phone).pdf" },
-  );
-  assert.deepEqual(build.pdfFileName({ ...base, lang: "en" }), build.pdfFileName({ ...base, lang: "en", variant: "a4" }));
-});
-
 test("file names: the ASCII fallback (iPad Safari uses it) is the same readable name, transliterated", () => {
-  const client = (lang, firstName, variant) => build.pdfFileName({ kind: "client", lang, firstName, monthStart: "2026-11-01", variant }).ascii;
+  const client = (lang, firstName) => build.pdfFileName({ kind: "client", lang, firstName, monthStart: "2026-11-01" }).ascii;
   assert.equal(client("tr", "Deniz"), "Train with Alisan - Deniz - Kasim 2026.pdf");
-  assert.equal(client("en", "Deniz", "phone"), "Train with Alisan - Deniz - November 2026 (Phone).pdf");
+  assert.equal(client("en", "Deniz"), "Train with Alisan - Deniz - November 2026.pdf");
   // ç→c ğ→g ı→i İ→I ö→o ş→s ü→u (and capitals).
   assert.equal(client("tr", "Çağrı"), "Train with Alisan - Cagri - Kasim 2026.pdf");
   assert.equal(client("tr", "Şükrü"), "Train with Alisan - Sukru - Kasim 2026.pdf");
@@ -187,7 +170,7 @@ test("file names: the ASCII fallback (iPad Safari uses it) is the same readable 
   // Other accents fold too; anything else outside printable ASCII is removed.
   assert.equal(client("en", "Zoë"), "Train with Alisan - Zoe - November 2026.pdf");
   assert.equal(build.pdfFileName({ kind: "catalog", lang: "en", title: "Hip 💪 “reset” × 2" }).ascii, "Train with Alisan - Hip reset x 2 (EN).pdf");
-  for (const name of [client("tr", "Ayşe Işıl"), build.pdfFileName({ kind: "catalog", lang: "tr", title: TITLE, variant: "phone" }).ascii]) {
+  for (const name of [client("tr", "Ayşe Işıl"), build.pdfFileName({ kind: "catalog", lang: "tr", title: TITLE }).ascii]) {
     assert.match(name, /^[\x20-\x7e]+$/, name);
   }
 });

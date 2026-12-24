@@ -75,8 +75,7 @@ test("the new-programme page writes nothing until Save: it only links to the edi
   assert.match(page, /daysFromPicks\(/);
   // The old three-item menu is gone; the client page links to the new page.
   assert.equal(fs.existsSync(path.join(SRC, "app/admin/clients/[id]/new-program-menu.tsx")), false);
-  assert.match(read("app/admin/clients/[id]/page.tsx"), /newProgramHref\(id, writing\)/);
-  assert.match(read("app/admin/clients/[id]/client-overview.tsx"), /newProgramHref\(client\.id, null\)/);
+  assert.match(read("app/admin/clients/[id]/client-month.tsx"), /newProgramHref\(client\.id, writing\.written \? null : writing\.month\)/);
   // The catalogue page keeps the client context: no Saved days tab while choosing for a client.
   assert.match(read("app/admin/programs/page.tsx"), /\.\.\.\(!clientId\s*\?/);
 });

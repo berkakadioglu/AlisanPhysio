@@ -193,15 +193,15 @@ test("updateClient source: the update spreads membershipUpdateFields and names n
   assert.match(update, /\.\.\.membershipFields/);
   assert.doesNotMatch(update, /membership(_end_date)?\s*[:,]/, "no literal membership key in the update object");
   // The manage dialog no longer sends membership at all.
-  const dialog = read("app/admin/clients/[id]/manage-client-button.tsx");
+  const dialog = read("app/admin/clients/[id]/details-sheet.tsx");
   assert.doesNotMatch(dialog, /membership/i);
 });
 
 test("membership is hidden from the UI", () => {
   for (const rel of [
-    "app/admin/clients/[id]/manage-client-button.tsx",
+    "app/admin/clients/[id]/details-sheet.tsx",
     "app/admin/clients/[id]/page.tsx",
-    "app/admin/clients/[id]/client-overview.tsx",
+    "app/admin/clients/[id]/client-month.tsx",
     "app/admin/page.tsx",
     "app/admin/shelf/shelf-view.tsx",
     "app/admin/new-client-modal.tsx",

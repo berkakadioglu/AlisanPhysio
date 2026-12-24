@@ -5,16 +5,14 @@ import { ChevronDown, ExternalLink, FileDown, Loader2 } from "lucide-react";
 import { LANGS, type Lang } from "@/lib/i18n";
 import {
   exportAction,
-  fallbackExportUrl,
   filenameFromDisposition,
-  inlineExportUrl,
-  savedExportUrl,
   type ExportRecordState,
   type SavedExportMode,
 } from "@/lib/pdf-export-protocol";
-import { checkExportSession, downloadBlob, newExportToken } from "@/lib/pdf-download";
+import { downloadBlob } from "@/lib/pdf-download";
 import { pdfFileName, pdfKindFor } from "@/lib/pdf/file-name";
-import { useExportDevice, useExportWatch } from "@/components/use-export-watch";
+import { useExportDevice } from "@/components/use-export-watch";
+import { useSavedPdf, type SavedRecord } from "@/components/use-saved-pdf";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 
@@ -36,8 +34,6 @@ export interface ExportDoc {
   clientName: string | null;
   days: { title: string; exercises: ExportExercise[] }[];
 }
-
-type SavedRecord = { mode: SavedExportMode; id: string };
 
 type Props = {
   className?: string;
@@ -98,14 +94,11 @@ export default function ProgramExportButton(props: Props) {
   const { t } = useI18n();
   const toast = useToast();
   const device = useExportDevice();
-  const watch = useExportWatch();
+  const { waiting, stalled, dismiss, probe, signedIn, startSaved } = useSavedPdf();
   const [open, setOpen] = useState(false);
   /** The desktop snapshot, or the editor's save before an inline open. */
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  /** Result of the session probe started when the menu last opened. */
-  const session = useRef<"unknown" | "ok" | "expired">("unknown");
-  const probe = useRef(0);
 
   const record: SavedRecord | null =
     props.mode === "inline"
@@ -119,9 +112,7 @@ export default function ProgramExportButton(props: Props) {
       ? "unsaved"
       : "saved";
   const action = exportAction(device, state, props.mode === "inline" ? props.kind : props.mode);
-  const busy = working || watch.state.phase === "waiting";
-  const stalled = watch.state.phase === "stalled" ? watch.state.fallback : null;
-  const { dismiss } = watch;
+  const busy = working || waiting;
 
   useEffect(() => {
     if (!open && !stalled) return;
@@ -145,24 +136,14 @@ export default function ProgramExportButton(props: Props) {
 
   function toggleMenu() {
     dismiss();
-    if (!open) {
-      // Probe the session while the coach picks a language (a second tap).
-      const id = ++probe.current;
-      session.current = "unknown";
-      void checkExportSession().then((ok) => {
-        if (id === probe.current && ok !== null) session.current = ok ? "ok" : "expired";
-      });
-    }
+    if (!open) probe();
     setOpen((o) => !o);
   }
 
   /** The language tap. Synchronous up to the point the navigation starts. */
   function choose(lang: Lang) {
     setOpen(false);
-    if (session.current === "expired") {
-      toast.error(t("export.sessionExpired"));
-      return;
-    }
+    if (!signedIn()) return;
     switch (action) {
       case "download":
       case "open-inline":
@@ -177,20 +158,6 @@ export default function ProgramExportButton(props: Props) {
       case "save-first":
         return;
     }
-  }
-
-  /** A navigation inside the tap: no fetch, no blob, the server names the file. */
-  function startSaved(action: "download" | "open-inline", target: SavedRecord, lang: Lang) {
-    const token = newExportToken();
-    watch.start({
-      key: "pdf",
-      token,
-      url:
-        action === "open-inline"
-          ? inlineExportUrl(target.mode, target.id, lang, token)
-          : savedExportUrl(target.mode, target.id, lang, token),
-      fallback: { href: fallbackExportUrl(target.mode, target.id, lang), newTab: action !== "open-inline" },
-    });
   }
 
   /** "Save and open PDF": the editor's own save, then this tab shows the saved PDF. */

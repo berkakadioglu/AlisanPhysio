@@ -25,7 +25,7 @@ export interface ProgramOnPage {
   createdAt: string;
   picture: string | null;
   /** The days with exercises, as the client sees them; the daily routine is the last. */
-  days: { title: string; picture: string | null; daily?: boolean }[];
+  days: { title: string; picture: string | null; daily?: boolean; exercises: number }[];
 }
 
 /** All programs of one person, oldest first; two of one month in the order they were written. */
@@ -49,7 +49,7 @@ export async function loadClientPrograms(supabase: SupabaseClient, clientId: str
       monthStart: row.month_start_date,
       createdAt: row.created_at,
       picture: firstPicture(days),
-      days: days.map((day) => ({ title: day.title, picture: dayPicture(day), ...(day.daily && { daily: true }) })),
+      days: days.map((day) => ({ title: day.title, picture: dayPicture(day), exercises: day.exercises.length, ...(day.daily && { daily: true }) })),
     };
   });
 }

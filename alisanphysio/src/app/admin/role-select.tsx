@@ -38,7 +38,7 @@ export default function RoleSelect({
             disabled={disabled}
             onClick={() => onChange(r)}
             aria-pressed={active}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+            className={`min-h-11 rounded-lg px-4 text-sm font-medium transition ${
               active
                 ? "bg-brand-solid text-brand-solid-fg shadow-sm"
                 : "text-muted-foreground hover:text-foreground"

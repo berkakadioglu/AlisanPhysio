@@ -8,10 +8,10 @@ const path = require("node:path");
 // The PDF fonts are read relative to the app root (as in the deployed function).
 process.chdir(path.join(__dirname, ".."));
 
-const { phonePlan, renderPhonePdf, doseFontSize } = require("../src/lib/pdf/phone-pdf.tsx");
 const { renderProgramPdf } = require("../src/lib/pdf/program-pdf.tsx");
 const { pdfFileName } = require("../src/lib/pdf/file-name.ts");
 const { savedExportUrl } = require("../src/lib/pdf-export-protocol.ts");
+const { t } = require("../src/lib/i18n.ts");
 const { registerPdfFonts } = require("../src/lib/pdf/fonts.ts");
 const { preparePdfFonts } = require("../src/lib/pdf/pdf-text.ts");
 
@@ -66,77 +66,12 @@ function pageLinks(buf) {
     });
   });
 }
-/** The "Open the online version" button: the cover's one link to the private link. */
+/** The "Open the training" button: the cover's one link to the online program. */
 function onlineButtons(buf) {
   return pageLinks(buf).map((links, page) => links.filter((l) => l.uri === LINK).map((l) => ({ ...l, page })));
 }
 
-/** [width, height] of every page's MediaBox, in order. */
-const mediaBoxes = (buf) =>
-  [...buf.toString("latin1").matchAll(/\/MediaBox \[([\d.\s-]+)\]/g)].map((m) => m[1].trim().split(/\s+/).map(Number)).map(([x0, y0, x1, y1]) => [x1 - x0, y1 - y0]);
-
-test("plan: cover, notes, then one page per exercise; Back / Next / Next day; numbers without a total", () => {
-  const plan = phonePlan(DOC, "en");
-  assert.deepEqual(plan.dayTitles, ["Upper body", "Day 2"]);
-  assert.equal(plan.notesPage, 2);
-  assert.deepEqual(plan.pages.map((p) => p.page), [3, 4, 5, 6, 7]);
-  assert.equal(plan.total, 7);
-  assert.deepEqual(plan.pages.map((p) => p.anchor), ["ex-0-0", "ex-0-1", "ex-0-2", "ex-1-0", "ex-1-1"]);
-  assert.deepEqual(plan.pages.map((p) => p.back), [null, "ex-0-0", "ex-0-1", null, "ex-1-0"]);
-  assert.deepEqual(plan.pages.map((p) => p.next?.text ?? null), [
-    "Next: Seated Cable Row",
-    "Next: Child’s Pose",
-    "Next day: Day 2",
-    "Next: Leg Curl",
-    null,
-  ]);
-  assert.deepEqual(plan.pages.map((p) => p.next?.anchor ?? null), ["ex-0-1", "ex-0-2", "day-1", "ex-1-1", null]);
-  const tr = phonePlan({ ...DOC, notes: "  " }, "tr");
-  assert.equal(tr.notesPage, null);
-  assert.equal(tr.pages[0].page, 2, "without notes the exercises start on page 2");
-  assert.equal(tr.pages[2].next.text, "Sonraki gün: 2. Gün");
-});
-
-test("dose chip stays on one line: the font shrinks for a long prescription", () => {
-  assert.equal(doseFontSize("3 sets × 8–12 reps"), 13);
-  const long = "1 set × 8 Reps Each Side, 3–5 sec hold at the end range, slow return to start";
-  assert.ok(doseFontSize(long) < 13 && doseFontSize(long) >= 10);
-});
-
-test("phone PDF: 390 pt pages, auto height, one exercise per page, contents + Back/Next links, link line", async () => {
-  const buf = await renderPhonePdf(DOC, "en");
-  assert.equal(pageCount(buf), 7);
-  const boxes = mediaBoxes(buf);
-  assert.equal(boxes.length, 7);
-  for (const [w] of boxes) assert.equal(Math.round(w), 390);
-  assert.ok(new Set(boxes.map(([, h]) => Math.round(h))).size > 2, "heights follow the content");
-  assert.ok(boxes[0][1] >= 844 - 1, "the cover is at least a phone screen tall");
-  const s = buf.toString("latin1");
-  for (const dest of ["contents", "notes", "day-0", "day-1", "ex-0-1", "ex-1-1"]) {
-    assert.ok(s.includes(`(${dest})`), `named destination ${dest}`);
-  }
-  assert.deepEqual(onlineButtons(buf).flat(), [], "no online button without a share URL");
-  assert.equal(s.includes(LINK), false);
-  assert.ok(s.includes("/URI (https://www.youtube.com/watch?v=abcdefghijk)"), "the video tile links to YouTube");
-
-  const shared = await renderPhonePdf({ ...DOC, shareUrl: LINK }, "en");
-  const buttons = onlineButtons(shared);
-  assert.equal(buttons[0].length, 1, "one online button on the cover");
-  assert.ok(buttons[0][0].h >= 44, `the button is at least 44 pt tall (${buttons[0][0].h})`);
-  assert.ok(Math.abs(buttons[0][0].w - (390 - 44)) < 1, `full text width (${buttons[0][0].w})`);
-  assert.deepEqual(buttons.slice(1).flat(), [], "only on the cover");
-  // The token only lives in that one annotation: it is never printed as text.
-  assert.equal(shared.toString("latin1").split(LINK).length - 1, 1);
-  assert.equal(pageCount(shared), 7);
-});
-
-test("phone PDF without notes or videos, in Turkish, still renders (and stays one page per exercise)", async () => {
-  const doc = { ...DOC, notes: null, days: [{ title: "Gün", exercises: [ex("Squat", { instructions: "Hedef: Güç.\nNasıl yapılır\nDizini kilitleme." })] }] };
-  const buf = await renderPhonePdf(doc, "tr");
-  assert.equal(pageCount(buf), 2);
-});
-
-test("A4: the online button is on the cover only with a link (no QR, no printed link); the page count does not change", async () => {
+test("the online button is on the cover only with a link (no QR, no printed link); the page count does not change", async () => {
   registerPdfFonts();
   await preparePdfFonts();
   const plain = await renderProgramPdf(DOC, "en");
@@ -161,7 +96,7 @@ test("no QR code anywhere, no QR libraries, and the raw link is never drawn as t
   for (const dep of ["qrcode", "@types/qrcode", "jsqr"]) {
     assert.equal(dep in { ...pkg.dependencies, ...pkg.devDependencies }, false, dep);
   }
-  for (const rel of ["src/lib/pdf/program-pdf.tsx", "src/lib/pdf/phone-pdf.tsx"]) {
+  for (const rel of ["src/lib/pdf/program-pdf.tsx"]) {
     const src = read(rel);
     assert.doesNotMatch(src, /\bqr|QR\b|displayLink/, rel);
     // The link is only ever an annotation target (src=…), never a text child.
@@ -172,23 +107,20 @@ test("no QR code anywhere, no QR libraries, and the raw link is never drawn as t
   assert.match(button, /t\(lang, "pdf\.openOnline"\)/);
   assert.doesNotMatch(button, />\s*\{url\}\s*</, "the button never prints its URL");
   assert.match(button, /<Link src=\{url\}/, "the URL is the link target");
-  const { t } = require("../src/lib/i18n.ts");
-  assert.equal(t("en", "pdf.openOnline"), "Open the online version →");
-  assert.equal(t("tr", "pdf.openOnline"), "Online versiyonu aç →");
+  assert.equal(t("en", "pdf.openOnline"), "Open the training");
+  assert.equal(t("tr", "pdf.openOnline"), "Antrenmanı aç");
 });
 
-test("downloads: phone variant file names and URLs", () => {
-  assert.equal(
-    pdfFileName({ kind: "client", lang: "en", firstName: "Berka", monthStart: "2026-11-01", variant: "phone" }).unicode,
-    "Train with Alisan - Berka - November 2026 (Phone).pdf",
-  );
-  assert.equal(
-    pdfFileName({ kind: "client", lang: "tr", firstName: "Berka", monthStart: "2026-11-01", variant: "phone" }).unicode,
-    "Train with Alisan - Berka - Kasım 2026 (Telefon).pdf",
-  );
+test("there is one PDF: no phone version in the code, the names, the addresses or the words", () => {
+  const src = path.join(__dirname, "../src");
+  const files = fs.readdirSync(src, { recursive: true }).filter((f) => /\.tsx?$/.test(f));
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(src, file), "utf8");
+    assert.doesNotMatch(text, /phone-pdf|phonePdf|PdfVariant|ExportVariant|pdfVariantOf/, file);
+  }
+  assert.equal(pdfFileName({ kind: "client", lang: "en", firstName: "Berka", monthStart: "2026-11-01" }).unicode, "Train with Alisan - Berka - November 2026.pdf");
   assert.equal(savedExportUrl("program", "abc", "en", "tok12345"), "/admin/export/program/abc?lang=en&download=1&token=tok12345");
-  assert.equal(
-    savedExportUrl("program", "abc", "tr", "tok12345", "phone"),
-    "/admin/export/program/abc?lang=tr&download=1&token=tok12345&variant=phone",
-  );
+  assert.equal(t("en", "share.pdfButtonOn"), "The first page has a button “Open the training” that leads to the online program.");
+  const dialog = fs.readFileSync(path.join(src, "app/admin/share-dialog.tsx"), "utf8");
+  assert.equal(dialog.match(/data-twa-share-pdf\b(?!-)/g).length, 1, "one row in the share dialog");
 });

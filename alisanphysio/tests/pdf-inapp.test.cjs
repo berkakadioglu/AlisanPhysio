@@ -20,7 +20,7 @@ const TOKEN = "a1b2c3d4e5f60718";
 
 test("the delivery decision: device × state × surface → the action", () => {
   const { exportAction } = protocol;
-  // [device, state] → [program, template, share dialog (phone and A4 rows)]
+  // [device, state] → [program, template, share dialog]
   const table = [
     ["other", "saved", ["download", "download", "download"]],
     ["other", "unsaved", ["snapshot", "snapshot", "download"]],
@@ -51,14 +51,10 @@ test("URLs: only the desktop download asks for download=1; inline keeps the toke
   assert.equal(protocol.savedExportUrl("program", ID, "en", TOKEN), `/admin/export/program/${ID}?lang=en&download=1&token=${TOKEN}`);
   assert.equal(protocol.inlineExportUrl("program", ID, "tr", TOKEN), `/admin/export/program/${ID}?lang=tr&token=${TOKEN}`);
   assert.equal(protocol.inlineExportUrl("template", ID, "en", TOKEN), `/admin/export/template/${ID}?lang=en&token=${TOKEN}`);
-  assert.equal(protocol.inlineExportUrl("program", ID, "en", TOKEN, "phone"), `/admin/export/program/${ID}?lang=en&token=${TOKEN}&variant=phone`);
   assert.equal(protocol.fallbackExportUrl("program", ID, "tr"), `/admin/export/program/${ID}?lang=tr`);
-  assert.equal(protocol.fallbackExportUrl("program", ID, "en", "phone"), `/admin/export/program/${ID}?lang=en&variant=phone`);
-  for (const variant of ["a4", "phone"]) {
-    for (const mode of ["program", "template"]) {
-      assert.doesNotMatch(protocol.inlineExportUrl(mode, ID, "en", TOKEN, variant), /download/);
-      assert.doesNotMatch(protocol.fallbackExportUrl(mode, ID, "en", variant), /download|token/);
-    }
+  for (const mode of ["program", "template"]) {
+    assert.doesNotMatch(protocol.inlineExportUrl(mode, ID, "en", TOKEN), /download/);
+    assert.doesNotMatch(protocol.fallbackExportUrl(mode, ID, "en"), /download|token/);
   }
   assert.equal(protocol.EXPORT_WATCHDOG_MS, 25_000);
 });
@@ -162,8 +158,8 @@ test("watchdog: polling gives up at 90 s but the link stays; a new start replace
     mock.timers.tick(5_000);
     assert.equal(last().phase, "stalled", "no polling after 90 s");
 
-    watch.start({ ...START, key: "phone", token: "c1c2c3d4e5f60718" });
-    assert.deepEqual(last(), { phase: "waiting", key: "phone" });
+    watch.start({ ...START, key: "pdf", token: "c1c2c3d4e5f60718" });
+    assert.deepEqual(last(), { phase: "waiting", key: "pdf" });
     watch.dismiss();
     assert.deepEqual(last(), { phase: "idle" });
     watch.dispose();
@@ -223,12 +219,13 @@ test("source: the Apple touch path never opens a window, never makes a blob, nev
   assert.match(body(button, "async function exportSnapshot("), /downloadBlob\(/);
   assert.match(button, /case "snapshot":\s*\n?\s*void exportSnapshot\(/);
   // The attachment URL is chosen only for the desktop "download" action.
-  for (const src of [body(button, "function startSaved("), body(dialog, "function startSaved(")]) {
+  for (const src of [body(read("components/use-saved-pdf.ts"), "function startSaved(")]) {
     assert.match(src, /action === "open-inline"\s*\?\s*inlineExportUrl\([^)]*\)\s*:\s*savedExportUrl\(/);
     assert.match(src, /newTab: action !== "open-inline"/, "the watchdog link stays in this tab on Apple touch devices");
     assert.doesNotMatch(src, /await|fetch\(/, "a navigation inside the tap");
   }
-  // Every surface decides with the one function.
+  // Every surface starts it the same way, and decides with the one function.
+  for (const src of [button, dialog]) assert.match(src, /startSaved(?:, [^}]*)? \} = useSavedPdf\(\)/);
   assert.match(button, /exportAction\(/);
   assert.match(dialog, /exportAction\(/);
 });
@@ -260,8 +257,7 @@ test("source: Save and open PDF runs the editor's own save, then opens only a cl
 
 test("the client link page's PDF links are plain links that never ask for download=1", () => {
   const page = read("app/p/[token]/page.tsx");
-  const href = /const pdfHref = [^\n]+/.exec(page)[0];
-  assert.doesNotMatch(href, /download/);
+  assert.equal(page.match(/href=\{`\/p\/\$\{token\}\/pdf\?lang=\$\{lang\}`\}/g).length, 1, "one PDF, one link");
   assert.doesNotMatch(page, /\sdownload[\s=>]/, "no download attribute on the anchors");
   assert.doesNotMatch(read("app/p/[token]/pdf/route.ts"), /searchParams\.get\("download"\)/);
 });
@@ -295,7 +291,9 @@ test("the client link page's PDF route answers INLINE with the file name (in-app
   const get = (token, query) => GET(new Request(`http://localhost/p/${token}/pdf?${query}`), { params: Promise.resolve({ token }) });
 
   for (const [query, name] of [
-    ["format=phone&lang=en", "Train with Alisan - Deniz - November 2026 (Phone).pdf"],
+    ["lang=en", "Train with Alisan - Deniz - November 2026.pdf"],
+    // An old address, from when there was a phone version too.
+    ["format=phone&lang=en", "Train with Alisan - Deniz - November 2026.pdf"],
     ["format=a4&lang=tr", "Train with Alisan - Deniz - Kasım 2026.pdf"],
   ]) {
     const res = await get("good-token", query);
@@ -308,6 +306,7 @@ test("the client link page's PDF route answers INLINE with the file name (in-app
     assert.equal(res.headers.get("set-cookie"), null);
     const bytes = Buffer.from(await res.arrayBuffer());
     assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-");
+    assert.match(bytes.toString("latin1"), /\/MediaBox \[0 0 595\.\d+ 841\.\d+\]/, `${query}: A4`);
   }
   assert.equal((await get("gone-token", "format=phone&lang=en")).status, 404, "an off or unknown link still answers 404");
 });

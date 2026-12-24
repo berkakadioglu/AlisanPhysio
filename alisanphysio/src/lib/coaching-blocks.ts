@@ -241,7 +241,7 @@ export function withoutOptional(src: string | null | undefined): { optional: boo
 }
 
 /**
- * Coaching text → the blocks the programme view and the phone PDF render.
+ * Coaching text → the blocks the programme view renders.
  * Never throws; empty or whitespace-only text gives no sections.
  */
 export function coachingContent(src: string | null | undefined): CoachingContent {

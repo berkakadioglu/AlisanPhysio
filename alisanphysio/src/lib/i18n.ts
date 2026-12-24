@@ -371,8 +371,6 @@ const en: Dict = {
   "requests.planMonthly": "Monthly",
   "requests.planQuarterly": "Quarterly",
   "lib.noInstructions": "Coaching cues can be added in Edit.",
-  "nutrition.on": "Nutrition: on",
-  "nutrition.off": "Nutrition: off",
   "nutrition.hiddenNote": "Nutrition is off for this client. You can prepare the plan here; they cannot see it yet.",
   "nutrition.error": "Could not change nutrition access. Please try again.",
   "requests.biggestExpectation": "What is your biggest expectation from me?",
@@ -570,7 +568,6 @@ const en: Dict = {
   "role.client": "Client",
 
   // Admin — client detail
-  "admin.manage": "Manage",
   "admin.resetPassword": "Reset password",
   "admin.newProgram": "New program",
 
@@ -646,11 +643,10 @@ const en: Dict = {
   "newClient.creating": "Creating…",
 
   // Modal — manage client
-  "manage.heading": "Manage client",
   "manage.subtitle": "Edit this client's name and login.",
   "manage.fullName": "Full name",
   "manage.email": "Email",
-  "manage.emailHint": "Can be a fake-but-valid address (name@trainwithalisan.local).",
+  "manage.emailHint": "Only for the account. It can be made up, for example name@trainwithalisan.local.",
   "manage.save": "Save changes",
 
   // Modal — reset password
@@ -736,7 +732,6 @@ const en: Dict = {
   "profile.bmiNeedsHeightReadonly": "No height set, so BMI can't be shown.",
 
   // Admin — view client data
-  "admin.viewData": "View as client",
   "admin.backToClient": "Back to client",
 
   // Measurement optional-field hints
@@ -1050,15 +1045,8 @@ const en: Dict = {
   "export.fallback": "Didn't open? Open the PDF",
   "pdf.program": "Training Program",
   "pdf.tagline": "Personal training & physiotherapy",
-  // File-name label for the phone-sized PDF: "… (Phone).pdf"
-  "pdf.file.phone": "Phone",
-  // Phone PDF + the covers' online button (Prompt 4 D): in the PDF's language.
-  "pdf.openOnline": "Open the online version →",
-  "pdf.phone.contents": "Contents",
-  "pdf.phone.back": "Back",
-  "pdf.phone.next": "Next: {name}",
-  "pdf.phone.nextDay": "Next day: {day}",
-  "pdf.phone.youtube": "YouTube",
+  // The cover's button, in the PDF's language.
+  "pdf.openOnline": "Open the training",
 
   // The programme view (private link page, dashboard, view as client) — Prompt 4 C.
   "view.eyebrow": "Training program",
@@ -1070,8 +1058,6 @@ const en: Dict = {
   "view.label.howTo": "How to",
   "view.saveCopy": "Save a copy",
   "view.saveCopyHint": "For weak signal at the gym. Videos still need internet.",
-  "view.phonePdf": "Phone PDF",
-  "view.a4Pdf": "A4 PDF (print)",
   "view.privateFooter": "Private link from Alişan. Please don't share it.",
   "view.gone": "This link is no longer shared. Ask Alişan for a new one.",
   "view.goneTitle": "Link not shared",
@@ -1115,11 +1101,9 @@ const en: Dict = {
   "share.linkCopied": "Link copied",
   "share.copyFailed": "Couldn't copy. Select the text and copy it instead.",
   "share.pdf": "PDF",
-  "share.phonePdf": "Phone PDF",
-  "share.a4Pdf": "A4 PDF (print)",
   "share.download": "Download",
-  "share.pdfButtonOn": "Both PDF covers carry an “Open the online version” button, so the videos are one tap away.",
-  "share.pdfButtonOff": "With the link on, both PDF covers get an “Open the online version” button.",
+  "share.pdfButtonOn": "The first page has a button “Open the training” that leads to the online program.",
+  "share.pdfButtonOff": "With the link on, the first page gets a button “Open the training”.",
   "share.unsaved": "You have unsaved changes. Save first: the link and the PDFs show the saved programme.",
   "share.saveFirst": "Save the programme first to share it.",
   "share.needsMigration": "Sharing needs database update 0023.",
@@ -1399,11 +1383,17 @@ const en: Dict = {
   // One client, for Alişan
   "client.since": "Since {month}",
   "client.programs": "Programs",
+  "client.earlier": "Earlier",
+  "client.more": "More",
+  "client.inUse": "{name} trains with this now",
+  "client.starts": "Starts on {day}",
   "client.noPrograms": "No programs yet.",
   "client.edit": "Edit {month}",
   "client.copyTo": "Copy to {month}",
   "client.training": "Training in {month}",
   "client.summary": "{workouts}, {exercises}, {time}.",
+  "client.lastOne": "Last one on {day}.",
+  "client.last": ", last on {day}",
   "client.noTraining": "No workouts recorded in {month}.",
   "client.notRecording": "Workouts are not recorded yet.",
   "client.outlined": "Outlined: opened the program, ticked nothing.",
@@ -1419,10 +1409,16 @@ const en: Dict = {
   "client.skipped": "Skipped this month, {name} got a message",
   "client.skip": "Skip",
   "client.changedTo": "Changed to {exercise} this month",
-  "client.openMonth": "Open {month}",
   "client.skipIt": "Skip {exercise} this month",
   "client.allPain": "All pain reports",
   "client.account": "Account",
+  "client.nutrition": "Nutrition",
+  "client.nutriOn": "{name} sees the nutrition plan",
+  "client.nutriOff": "{name} does not see the nutrition plan",
+  "client.home": "The client's home",
+  "client.homeSub": "The app as {name} sees it",
+  "client.details": "Edit details",
+  "client.detailsSub": "Name, email, username, language, height, role",
   "grid.trained": "trained",
   "grid.opened": "opened, ticked nothing",
   "grid.today": "today",
@@ -1819,8 +1815,6 @@ const tr: Dict = {
   "requests.planMonthly": "Aylık",
   "requests.planQuarterly": "Üç Aylık",
   "lib.noInstructions": "Uygulama ipuçlarını Düzenle bölümünden ekleyebilirsiniz.",
-  "nutrition.on": "Beslenme: açık",
-  "nutrition.off": "Beslenme: kapalı",
   "nutrition.hiddenNote": "Bu danışan için beslenme kapalı. Planı burada hazırlayabilirsiniz; danışan henüz göremez.",
   "nutrition.error": "Beslenme erişimi değiştirilemedi. Lütfen tekrar deneyin.",
   "requests.biggestExpectation": "Benden en büyük beklentin ne?",
@@ -2018,7 +2012,6 @@ const tr: Dict = {
   "role.client": "Danışan",
 
   // Admin — client detail
-  "admin.manage": "Yönet",
   "admin.resetPassword": "Şifre sıfırla",
   "admin.newProgram": "Yeni program",
 
@@ -2094,12 +2087,10 @@ const tr: Dict = {
   "newClient.creating": "Oluşturuluyor…",
 
   // Modal — manage client
-  "manage.heading": "Danışanı yönet",
   "manage.subtitle": "Bu danışanın adını ve girişini düzenleyin.",
   "manage.fullName": "Ad soyad",
   "manage.email": "E-posta",
-  "manage.emailHint":
-    "name@trainwithalisan.local gibi geçerli-ama-sahte bir adres olabilir.",
+  "manage.emailHint": "Yalnızca hesap için. Uydurma da olabilir, örneğin isim@trainwithalisan.local.",
   "manage.save": "Değişiklikleri kaydet",
 
   // Modal — reset password
@@ -2185,7 +2176,6 @@ const tr: Dict = {
   "profile.bmiNeedsHeightReadonly": "Boy belirtilmediği için VKİ gösterilemiyor.",
 
   // Admin — view client data
-  "admin.viewData": "Danışan gözüyle gör",
   "admin.backToClient": "Danışana dön",
 
   // Measurement optional-field hints
@@ -2500,13 +2490,7 @@ const tr: Dict = {
   "export.fallback": "Açılmadı mı? PDF'i aç",
   "pdf.program": "Antrenman Programı",
   "pdf.tagline": "Kişisel antrenman & fizyoterapi",
-  "pdf.file.phone": "Telefon",
-  "pdf.openOnline": "Online versiyonu aç →",
-  "pdf.phone.contents": "İçindekiler",
-  "pdf.phone.back": "Geri",
-  "pdf.phone.next": "Sonraki: {name}",
-  "pdf.phone.nextDay": "Sonraki gün: {day}",
-  "pdf.phone.youtube": "YouTube",
+  "pdf.openOnline": "Antrenmanı aç",
 
   "view.eyebrow": "Antrenman programı",
   "view.for": "{name} için",
@@ -2517,8 +2501,6 @@ const tr: Dict = {
   "view.label.howTo": "Nasıl yapılır",
   "view.saveCopy": "Bir kopyasını kaydet",
   "view.saveCopyHint": "Spor salonunda çekim zayıfsa diye. Videolar için yine internet gerekir.",
-  "view.phonePdf": "Telefon PDF'i",
-  "view.a4Pdf": "A4 PDF (yazdırmak için)",
   "view.privateFooter": "Alişan'dan özel link. Lütfen paylaşma.",
   "view.gone": "Bu link artık paylaşılmıyor. Alişan'dan yenisini iste.",
   "view.goneTitle": "Link paylaşılmıyor",
@@ -2560,11 +2542,9 @@ const tr: Dict = {
   "share.linkCopied": "Link kopyalandı",
   "share.copyFailed": "Kopyalanamadı. Metni seçip kopyalayın.",
   "share.pdf": "PDF",
-  "share.phonePdf": "Telefon PDF'i",
-  "share.a4Pdf": "A4 PDF (baskı)",
   "share.download": "İndir",
-  "share.pdfButtonOn": "İki PDF kapağında da “Online versiyonu aç” düğmesi var; videolar bir dokunuş uzakta.",
-  "share.pdfButtonOff": "Link açıkken iki PDF kapağına da “Online versiyonu aç” düğmesi eklenir.",
+  "share.pdfButtonOn": "İlk sayfada online programa götüren “Antrenmanı aç” düğmesi var.",
+  "share.pdfButtonOff": "Link açıkken ilk sayfaya “Antrenmanı aç” düğmesi eklenir.",
   "share.unsaved": "Kaydedilmemiş değişiklikler var. Önce kaydedin: link ve PDF'ler kaydedilmiş programı gösterir.",
   "share.saveFirst": "Paylaşmak için önce programı kaydedin.",
   "share.needsMigration": "Paylaşım için 0023 veritabanı güncellemesi gerekiyor.",
@@ -2844,11 +2824,17 @@ const tr: Dict = {
   // Alişan için bir danışan
   "client.since": "{month} ayından beri",
   "client.programs": "Programlar",
+  "client.earlier": "Önceki",
+  "client.more": "Diğer",
+  "client.inUse": "{name} şu an bu programla çalışıyor",
+  "client.starts": "Başlangıç: {day}",
   "client.noPrograms": "Henüz program yok.",
   "client.edit": "{month} programını düzenle",
   "client.copyTo": "{month} için kopyala",
   "client.training": "{month} antrenmanları",
   "client.summary": "{workouts}, {exercises}, {time}.",
+  "client.lastOne": "Sonuncusu {day}.",
+  "client.last": ", en son {day}",
   "client.noTraining": "{month} ayında kayıtlı antrenman yok.",
   "client.notRecording": "Antrenmanlar henüz kaydedilmiyor.",
   "client.outlined": "Çerçeveli: programı açtı, hiçbir şey işaretlemedi.",
@@ -2864,10 +2850,16 @@ const tr: Dict = {
   "client.skipped": "Bu ay çıkarıldı, {name} mesaj aldı",
   "client.skip": "Çıkar",
   "client.changedTo": "Bu ay yerine {exercise}",
-  "client.openMonth": "{month} programını aç",
   "client.skipIt": "{exercise} hareketini bu ay çıkar",
   "client.allPain": "Tüm ağrı bildirimleri",
   "client.account": "Hesap",
+  "client.nutrition": "Beslenme",
+  "client.nutriOn": "{name} beslenme planını görüyor",
+  "client.nutriOff": "{name} beslenme planını görmüyor",
+  "client.home": "Danışanın ana sayfası",
+  "client.homeSub": "Uygulama, {name} nasıl görüyorsa öyle",
+  "client.details": "Bilgileri düzenle",
+  "client.detailsSub": "Ad, e-posta, kullanıcı adı, dil, boy, rol",
   "grid.trained": "antrenman yapıldı",
   "grid.opened": "açıldı, işaretlenmedi",
   "grid.today": "bugün",

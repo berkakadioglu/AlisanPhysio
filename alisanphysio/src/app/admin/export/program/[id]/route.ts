@@ -6,7 +6,7 @@ import { loadUsername } from "@/lib/client-username";
 import { isLang, type Lang } from "@/lib/i18n";
 import type { Program } from "@/lib/types";
 import type { ProgramDoc } from "@/lib/pdf/program-pdf";
-import { exportProgramPdf, groupIntoDays, pdfFileName, pdfVariantOf, type RawExercise } from "@/lib/pdf/build";
+import { exportProgramPdf, groupIntoDays, pdfFileName, type RawExercise } from "@/lib/pdf/build";
 import { replacedOn } from "@/lib/month-programs";
 import { loadMonthPrograms } from "@/lib/month-programs-data";
 import { loadAdjustments } from "@/lib/records-data";
@@ -28,10 +28,10 @@ type ExRow = RawExercise & {
  * Export a saved program (by id) as a standalone PDF. Staff-gated. Opened
  * directly it is shown inline (Safari's PDF viewer); the "Save as PDF" button
  * navigates here with `download=1&token=…` — see src/lib/pdf/delivery.ts.
- * `variant=phone` is the phone PDF. The A4 cover carries a QR code and the
- * phone cover a link line: to the client's own address for a client's month,
- * else (also for an older programme of a month, which that address no longer
- * opens) to the private link while that is switched on.
+ * There is one PDF: an old link with `variant=phone` gives it too. Its cover
+ * has a button to the client's own address for a client's month, else (also for
+ * an older programme of a month, which that address no longer opens) to the
+ * private link while that is switched on.
  */
 export async function GET(
   req: NextRequest,
@@ -42,7 +42,6 @@ export async function GET(
   const url = new URL(req.url);
   const langParam = url.searchParams.get("lang");
   const lang: Lang = isLang(langParam) ? langParam : "en";
-  const variant = pdfVariantOf(url.searchParams.get("variant"));
   const delivery = pdfDelivery(url);
 
   const { data: program } = await supabase
@@ -100,14 +99,14 @@ export async function GET(
   };
 
   try {
-    const buf = await exportProgramPdf(doc, lang, {}, variant);
+    const buf = await exportProgramPdf(doc, lang);
     const name =
       program.kind === "client"
-        ? pdfFileName({ kind: "client", lang, firstName: doc.clientName, monthStart: program.month_start_date, title: program.title, variant })
-        : pdfFileName({ kind: "catalog", lang, title: program.title, variant });
+        ? pdfFileName({ kind: "client", lang, firstName: doc.clientName, monthStart: program.month_start_date, title: program.title })
+        : pdfFileName({ kind: "catalog", lang, title: program.title });
     return deliverPdf(buf, name, delivery);
   } catch (err) {
-    console.error(`[pdf-export] program ${id} (${lang}, ${variant}) failed`, err);
+    console.error(`[pdf-export] program ${id} (${lang}) failed`, err);
     return deliveryFailure(delivery, 500, "PDF export failed");
   }
 }

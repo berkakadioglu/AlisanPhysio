@@ -13,18 +13,10 @@ import { createPortal } from "react-dom";
 import { Check, Copy, ExternalLink, FileDown, Loader2, Share2, X } from "lucide-react";
 import { LANGS, formatMonth, type Lang } from "@/lib/i18n";
 import { pdfFileName } from "@/lib/pdf/file-name";
-import {
-  exportAction,
-  exportDevice,
-  fallbackExportUrl,
-  inlineExportUrl,
-  savedExportUrl,
-  type ExportVariant,
-} from "@/lib/pdf-export-protocol";
+import { exportAction, exportDevice } from "@/lib/pdf-export-protocol";
 import { clientAddressUrl } from "@/lib/client-address";
 import { copyText } from "@/lib/copy-text";
-import { newExportToken } from "@/lib/pdf-download";
-import { useExportWatch } from "@/components/use-export-watch";
+import { useSavedPdf } from "@/components/use-saved-pdf";
 import { displayLink, shareMessage, shareOrigin, shareUrl, whatsappUrl } from "@/lib/share-link";
 import type { ShareState } from "@/lib/share-state";
 import WhatsAppIcon from "@/components/whatsapp-icon";
@@ -41,7 +33,7 @@ export interface ShareTarget {
   monthStart: string | null;
   /** The client's name (only the first word is used). */
   clientName: string | null;
-  /** The client's language: the default for the message and the PDFs. */
+  /** The client's language: the default for the message and the PDF. */
   defaultLang: Lang;
 }
 
@@ -50,8 +42,8 @@ const noSubscribe = () => () => {};
 /**
  * "Share": the link (a client's month: their own address, opened with their
  * password; else the private link: on/off, copy, preview, new link), the message for
- * WhatsApp / the share sheet / copying (EN or TR), and the phone and A4 PDFs
- * with their file names. In the programme editor's toolbar and on each
+ * WhatsApp / the share sheet / copying (EN or TR), and the PDF with its file
+ * name. In the programme editor's toolbar and on each
  * programme card of the client page. iPad (landscape, keyboard) first.
  */
 export default function ShareButton({
@@ -63,7 +55,7 @@ export default function ShareButton({
 }: {
   target: ShareTarget;
   initial: ShareState;
-  /** The editor has unsaved changes (the link and PDFs show the saved programme). */
+  /** The editor has unsaved changes (the link and the PDF show the saved programme). */
   dirty?: boolean;
   /** The editor's own save: on an iPad / iPhone an unsaved editor saves before
    *  its PDF opens (null once saved, else the error; "" while the editor asks
@@ -165,9 +157,8 @@ function Panel({
   // The panel only renders in the browser (portal after hydration), so this is safe at render.
   // The share sheet exists only in some browsers (iPad Safari: yes).
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  // The PDFs: navigations watched for their result (src/lib/pdf-download.ts).
-  const watch = useExportWatch();
-  const [savingPdf, setSavingPdf] = useState<ExportVariant | null>(null);
+  const { waiting, stalled, dismiss, startSaved } = useSavedPdf();
+  const [savingPdf, setSavingPdf] = useState(false);
   const latest = useRef({ onClose, returnFocus });
   useEffect(() => {
     latest.current = { onClose, returnFocus };
@@ -246,11 +237,11 @@ function Panel({
     : null;
   const when = target.monthStart ? formatMonth(target.monthStart, lang) : target.title;
   const firstName = target.clientName?.trim().split(/\s+/)[0] ?? "";
-  const fileName = (variant: "phone" | "a4") =>
-    (target.kind === "client" && target.monthStart
-      ? pdfFileName({ kind: "client", lang, firstName: target.clientName, monthStart: target.monthStart, variant })
-      : pdfFileName({ kind: "catalog", lang, title: target.title, variant })
-    ).unicode;
+  const fileName = (
+    target.kind === "client" && target.monthStart
+      ? pdfFileName({ kind: "client", lang, firstName: target.clientName, monthStart: target.monthStart })
+      : pdfFileName({ kind: "catalog", lang, title: target.title })
+  ).unicode;
 
   async function toggle() {
     if (!target.programId || busy) return;
@@ -307,51 +298,27 @@ function Panel({
   const apple = exportDevice(navigator) === "apple-touch";
   const pdfAction = exportAction(apple ? "apple-touch" : "other", !saved ? "never-saved" : dirty ? "unsaved" : "saved", "share");
   const canSaveFirst = pdfAction !== "save-and-open" || Boolean(saveForPdf);
-  const pdfBusy = savingPdf !== null || watch.state.phase === "waiting";
-  const busyVariant = savingPdf ?? (watch.state.phase === "waiting" ? watch.state.key : null);
-  const stalled = (variant: ExportVariant) =>
-    watch.state.phase === "stalled" && watch.state.key === variant ? watch.state.fallback : null;
-  const pdfLabel = (variant: ExportVariant) =>
-    busyVariant === variant
-      ? apple
-        ? t("export.opening")
-        : t("share.download")
-      : pdfAction === "save-and-open"
-        ? t("export.saveAndOpen")
-        : apple
-          ? t("export.open")
-          : t("share.download");
+  const pdfBusy = savingPdf || waiting;
+  const pdfLabel = pdfBusy
+    ? t(apple ? "export.opening" : "share.download")
+    : t(pdfAction === "save-and-open" ? "export.saveAndOpen" : apple ? "export.open" : "share.download");
 
-  function pdf(variant: ExportVariant) {
+  function pdf() {
     if (!target.programId) return;
-    if (pdfAction === "download" || pdfAction === "open-inline") startSaved(pdfAction, target.programId, variant);
-    else if (pdfAction === "save-and-open") void saveAndOpen(target.programId, variant);
-  }
-
-  /** A navigation inside the tap: no fetch, no blob. */
-  function startSaved(action: "download" | "open-inline", id: string, variant: ExportVariant) {
-    const token = newExportToken();
-    watch.start({
-      key: variant,
-      token,
-      url:
-        action === "open-inline"
-          ? inlineExportUrl("program", id, lang, token, variant)
-          : savedExportUrl("program", id, lang, token, variant),
-      fallback: { href: fallbackExportUrl("program", id, lang, variant), newTab: action !== "open-inline" },
-    });
+    if (pdfAction === "download" || pdfAction === "open-inline") startSaved(pdfAction, { mode: "program", id: target.programId }, lang);
+    else if (pdfAction === "save-and-open") void saveAndOpen(target.programId);
   }
 
   /** iPad / iPhone with unsaved edits: the editor's own save, then the saved PDF. */
-  async function saveAndOpen(id: string, variant: ExportVariant) {
+  async function saveAndOpen(id: string) {
     if (!saveForPdf) return;
-    setSavingPdf(variant);
+    setSavingPdf(true);
     const error = await saveForPdf();
-    setSavingPdf(null);
+    setSavingPdf(false);
     // The editor's error box sits behind this dialog: say it here too.
     if (error === "") onClose();
     else if (error !== null) toast.error(error);
-    else startSaved("open-inline", id, variant);
+    else startSaved("open-inline", { mode: "program", id }, lang);
   }
 
   const linkState = !state.available
@@ -584,52 +551,42 @@ function Panel({
           </div>
         </section>
 
-        {/* PDFs */}
+        {/* The PDF */}
         <section className="mt-5 space-y-2.5" aria-labelledby={`${titleId}-pdf`}>
           <p id={`${titleId}-pdf`} className="text-[15px] font-bold text-foreground">
             {t("share.pdf")}
           </p>
-          {(["phone", "a4"] as const).map((variant) => {
-            const fallback = stalled(variant);
-            return (
-              <div key={variant}>
-                <div className="flex items-center gap-3 rounded-xl border border-border px-3.5 py-2.5" data-twa-share-pdf={variant}>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold text-foreground">{t(variant === "phone" ? "share.phonePdf" : "share.a4Pdf")}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground" data-twa-file-name>
-                      {fileName(variant)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => pdf(variant)}
-                    disabled={pdfAction === "save-first" || !canSaveFirst || pdfBusy}
-                    aria-busy={busyVariant === variant || undefined}
-                    data-twa-share-pdf-action={pdfAction}
-                    className="inline-flex min-h-11 flex-none items-center gap-1.5 rounded-lg border border-border px-3.5 text-sm font-bold text-foreground transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {busyVariant === variant ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileDown className="h-4 w-4" aria-hidden />}
-                    {pdfLabel(variant)}
-                  </button>
-                </div>
-                {fallback && (
-                  <p role="status" className="px-1 pt-1.5" data-twa-pdf-fallback>
-                    <a
-                      href={fallback.href}
-                      target={fallback.newTab ? "_blank" : undefined}
-                      rel={fallback.newTab ? "noopener" : undefined}
-                      onClick={() => window.setTimeout(watch.dismiss, 0)}
-                      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-                    >
-                      <ExternalLink className="h-4 w-4 flex-none" aria-hidden />
-                      {t("export.fallback")}
-                    </a>
-                  </p>
-                )}
-              </div>
-            );
-          })}
-          <p className="text-[13px] leading-relaxed text-muted-foreground">{link ? t("share.pdfButtonOn") : t("share.pdfButtonOff")}</p>
+          <div className="flex items-center gap-3 rounded-xl border border-border px-3.5 py-2.5" data-twa-share-pdf>
+            <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]" data-twa-file-name>
+              {fileName}
+            </p>
+            <button
+              type="button"
+              onClick={pdf}
+              disabled={pdfAction === "save-first" || !canSaveFirst || pdfBusy}
+              aria-busy={pdfBusy || undefined}
+              data-twa-share-pdf-action={pdfAction}
+              className="inline-flex min-h-11 flex-none items-center gap-1.5 rounded-lg border border-border px-3.5 text-sm font-bold text-foreground transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileDown className="h-4 w-4" aria-hidden />}
+              {pdfLabel}
+            </button>
+          </div>
+          {stalled && (
+            <p role="status" className="px-1" data-twa-pdf-fallback>
+              <a
+                href={stalled.href}
+                target={stalled.newTab ? "_blank" : undefined}
+                rel={stalled.newTab ? "noopener" : undefined}
+                onClick={() => window.setTimeout(dismiss, 0)}
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+              >
+                <ExternalLink className="h-4 w-4 flex-none" aria-hidden />
+                {t("export.fallback")}
+              </a>
+            </p>
+          )}
+          <p className="text-[13px] leading-relaxed text-muted-foreground">{t(link ? "share.pdfButtonOn" : "share.pdfButtonOff")}</p>
         </section>
       </div>
     </div>

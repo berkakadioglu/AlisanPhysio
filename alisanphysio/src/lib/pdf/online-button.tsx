@@ -22,9 +22,8 @@ const s = StyleSheet.create({
 });
 
 /**
- * "Open the online version →" on a PDF cover (A4 and phone), full text width,
- * linking to the private programme link. Only rendered while the link is
- * switched on. The link itself (with its token) is never printed: it lives in
+ * "Open the training" on the PDF's cover, full text width, linking to the
+ * client's own address or the private link. Only rendered when there is one. The link itself (with its token) is never printed: it lives in
  * the button's link annotation only.
  */
 export function OnlineButton({ url, lang, marginTop = 0 }: { url: string; lang: Lang; marginTop?: number }) {

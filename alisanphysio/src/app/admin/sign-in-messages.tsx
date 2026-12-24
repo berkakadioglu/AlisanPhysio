@@ -3,7 +3,6 @@
 /** What Alişan sends a client so they can sign in: two messages after a new password, one later. */
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { DESK_QUIET } from "@/app/admin/desk-styles";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import { SHEET_BUTTON_QUIET } from "@/components/sheet";
@@ -64,18 +63,8 @@ function Message({ title, text, lang }: { title: string; text: string; lang: str
   );
 }
 
-/** On the client page: link and username, without a password. */
-export function CopySignInButton({ client }: { client: SignInClient }) {
-  const { t } = useI18n();
+/** On the client page: copies link and username, without a password. True when it is on the clipboard. */
+export function useReminder(client: SignInClient): () => Promise<boolean> {
   const copy = useCopy();
-  return (
-    <button
-      type="button"
-      onClick={() => copy(reminderMessage({ ...client, localOrigin: window.location.origin }))}
-      className={DESK_QUIET}
-      data-twa-copy-sign-in
-    >
-      {t("signin.copy")}
-    </button>
-  );
+  return () => copy(reminderMessage({ ...client, localOrigin: window.location.origin }));
 }

@@ -7,6 +7,4 @@ export const DESK_MAIN = `${DESK_BUTTON} bg-brand-solid text-brand-solid-fg`;
 /** Beside a row or a heading. */
 const SMALL = `${BUTTON} min-h-11 flex-none px-4 text-[15px]`;
 export const DESK_SMALL = `${SMALL} bg-pill text-foreground`;
-/** The first one of a row of small ones. */
-export const DESK_SMALL_MAIN = `${SMALL} bg-brand-solid text-brand-solid-fg`;
 export const DESK_HEADING = "font-display text-lg font-extrabold leading-tight tracking-tight text-foreground";

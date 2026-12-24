@@ -36,27 +36,23 @@ export function exportCookieName(token: string): string {
   return `pdf-export-${token}`;
 }
 
-export type ExportVariant = "a4" | "phone";
-
 /**
  * The GET route for a saved programme / saved day. `download`: the attachment
  * only desktop asks for. `token`: the result cookie's name (none for the plain
- * watchdog link). `variant` "phone": the phone PDF.
+ * watchdog link).
  */
 export function exportRouteUrl(
   mode: SavedExportMode,
   id: string,
-  { lang, token = null, variant = "a4", download = false }: {
+  { lang, token = null, download = false }: {
     lang: string;
     token?: string | null;
-    variant?: ExportVariant;
     download?: boolean;
   },
 ): string {
   const query = new URLSearchParams({ lang });
   if (download) query.set("download", "1");
   if (token) query.set("token", token);
-  if (variant === "phone") query.set("variant", "phone");
   return `/admin/export/${mode}/${encodeURIComponent(id)}?${query}`;
 }
 
@@ -66,9 +62,8 @@ export function savedExportUrl(
   id: string,
   lang: string,
   token: string,
-  variant: ExportVariant = "a4",
 ): string {
-  return exportRouteUrl(mode, id, { lang, token, variant, download: true });
+  return exportRouteUrl(mode, id, { lang, token, download: true });
 }
 
 /** Apple touch devices: the PDF inline in this tab (the token still reports a failure). */
@@ -77,9 +72,8 @@ export function inlineExportUrl(
   id: string,
   lang: string,
   token: string,
-  variant: ExportVariant = "a4",
 ): string {
-  return exportRouteUrl(mode, id, { lang, token, variant });
+  return exportRouteUrl(mode, id, { lang, token });
 }
 
 /** The watchdog's plain link: the PDF inline, no token. */
@@ -87,9 +81,8 @@ export function fallbackExportUrl(
   mode: SavedExportMode,
   id: string,
   lang: string,
-  variant: ExportVariant = "a4",
 ): string {
-  return exportRouteUrl(mode, id, { lang, variant });
+  return exportRouteUrl(mode, id, { lang });
 }
 
 /** A saved export with no result after this long shows "Didn't open? Open the PDF". */
@@ -100,7 +93,7 @@ export const EXPORT_GIVE_UP_MS = 90_000;
 export type ExportDevice = "apple-touch" | "other";
 /** saved: the record is what the editor shows; unsaved: edits on top of a saved record; never-saved: no record yet. */
 export type ExportRecordState = "saved" | "unsaved" | "never-saved";
-/** program / template: the "Save as PDF" button; share: the share dialog's phone and A4 rows (always the saved programme). */
+/** program / template: the "Save as PDF" button; share: the share dialog's row (always the saved programme). */
 export type ExportSurface = "program" | "template" | "share";
 /**
  * download: GET with download=1 + token (desktop).

@@ -127,7 +127,7 @@ test("given copy: the 'no longer shared' page, EN and TR", () => {
 
 test("client-facing view + message copy: no em dashes, Turkish says 'sen', Canadian 'program'", () => {
   const i18n = read("lib/i18n.ts");
-  const keys = [...new Set([...i18n.matchAll(/"((?:view|share\.msg|share\.pageTitle|pdf\.phone|pdf\.qr)[\w.]*)":/g)].map((m) => m[1]))];
+  const keys = [...new Set([...i18n.matchAll(/"((?:view|share\.msg|share\.pageTitle|pdf|deck|daily)\.?[\w.]*)":/g)].map((m) => m[1]))];
   assert.ok(keys.length >= 25, `keys: ${keys.length}`);
   for (const key of keys) {
     for (const lang of ["en", "tr"]) {
@@ -136,7 +136,7 @@ test("client-facing view + message copy: no em dashes, Turkish says 'sen', Canad
       assert.equal(text.includes("—"), false, `${lang} ${key} has an em dash`);
     }
     assert.doesNotMatch(t("en", key), /programme|personalis/i, key);
-    assert.doesNotMatch(t("tr", key), /\b(siz|sizin|size)\b|\p{L}(n[ıiuü]z)\b/iu, key);
+    assert.doesNotMatch(t("tr", key).replace(/henüz/giu, ""), /\b(siz|sizin|size)\b|\p{L}(n[ıiuü]z)\b/iu, key);
   }
 });
 

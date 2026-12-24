@@ -436,14 +436,17 @@ test("no page finds a month's program by itself any more", () => {
   }
 });
 
-test("the client page: this month beside the next one, and Edit first", () => {
+test("the client page: opens on the program in use, says what is to be written, and Edit first", () => {
   const page = read("app/admin/clients/[id]/page.tsx");
-  assert.match(page, /const current = writing === thisMonth \? null : programOfMonth\(programs, thisMonth\)/);
-  assert.match(page, /localToday\(now, client\.timezone\)[\s\S]*const thisMonth = `\$\{today\.slice\(0, 7\)\}-01`/, "the client's today");
+  assert.match(page, /const today = localToday\(now, client\.timezone\);\s*const home = programInUse\(programs, today\);/, "the client's today");
+  assert.match(page, /writing: \{ month: writing, written: programOfMonth\(programs, writing\) !== null \}/);
   assert.match(page, /username: until \? null : username/, "the address leads to the newest one, so only that one is sent with it");
-  const overview = read("app/admin/clients/[id]/client-overview.tsx");
-  assert.ok(overview.indexOf('"client.edit"') < overview.indexOf('"client.copyTo"'));
-  assert.match(overview, /DESK_SMALL_MAIN\} data-twa-edit/);
+  const month = read("app/admin/clients/[id]/client-month.tsx");
+  assert.ok(month.indexOf('"client.edit"') < month.indexOf('"client.copyTo"'));
+  assert.match(month, /programs\.find\(\(p\) => p\.id === home\) \?\? programs\.at\(-1\)/);
+  assert.match(month, /data-twa-main=\{writing\.written \? undefined : true\}/, "solid only while something is to be written");
+  assert.match(month, /\{p\.until && <small data-twa-until>\{untilText\(lang, p\.until\)\}<\/small>\}/, "a second program of a month has its own tab");
+  assert.match(month, /program\.id === home && leftOut\.length > 0/);
 });
 
 test("the editor asks before a taken month, and lets go of nothing", () => {

@@ -171,9 +171,12 @@ test("the button starts every saved export inside the tap (no await before it)",
     return src.slice(start, src.indexOf("\n  }\n", start));
   };
   assert.doesNotMatch(body("function choose("), /await/);
-  const saved = body("function startSaved(");
+  const hook = fs.readFileSync(path.join(__dirname, "../src/components/use-saved-pdf.ts"), "utf8").replace(/\r\n/g, "\n");
+  const at = hook.indexOf("function startSaved(");
+  const saved = hook.slice(at, hook.indexOf("\n  }\n", at));
+  assert.ok(at > 0);
   assert.doesNotMatch(saved, /await|fetch\(/, "saved exports navigate, never fetch");
-  assert.match(saved, /watch\.start\(/);
+  assert.match(saved, /\bstart\(\{/);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/lib/pdf-download.ts"), "utf8"), /env\.navigate\(url\)/);
   const snapshot = body("async function exportSnapshot(");
   assert.match(snapshot, /\bawait\s+fetch\(/, "the desktop snapshot still POSTs");

@@ -77,10 +77,9 @@ export interface ProgramDoc {
 }
 
 // ---- Brand palette (print / light — a PDF is always a light document) -------
-// (exported as PDF_COLORS for the phone PDF; `C` below is the same object)
 // Mono + khaki, matching the app: ink headings and rules, khaki for the things
 // the eye should find (labels, doses, numbers), a khaki wash for the notes box.
-export const PDF_COLORS = {
+const C = {
   /** Headings, cover wordmark, bands and rules. */
   heading: "#111111",
   /** Accent text: labels, dose pills, exercise numbers (7:1 on white). */
@@ -97,7 +96,6 @@ export const PDF_COLORS = {
   /** The dark tile a video thumbnail sits on (also when it could not be fetched). */
   videoTile: "#1A1A18",
 };
-const C = PDF_COLORS;
 
 // ---------------------------------------------------------------------------
 // Geometry. A4 is 595.28 × 841.89pt; content pages pad 52 at the sides, 48 at
@@ -480,7 +478,7 @@ const estDayHeadingHeight = (title: string) =>
   wrappedLines(title, DAY_TITLE_WIDTH, "Archivo", 700, 15) * 17 + 10;
 
 /** Locale-aware uppercase (Turkish i → İ), instead of textTransform. */
-export function upper(s: string, lang: Lang): string {
+function upper(s: string, lang: Lang): string {
   return s.toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-US");
 }
 

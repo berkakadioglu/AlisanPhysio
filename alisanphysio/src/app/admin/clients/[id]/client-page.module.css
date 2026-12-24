@@ -1,0 +1,505 @@
+/* A client's page in the staff area: the month on the left, the person on the right. */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 16px 56px;
+}
+.heading {
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+/* Who it is. On a phone "Back" and "Account" stand above the name. */
+.who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "back . account" "id id id";
+  align-items: center;
+  gap: 14px 12px;
+  margin-bottom: 18px;
+}
+.back {
+  grid-area: back;
+}
+.openAccount {
+  grid-area: account;
+}
+.id {
+  display: flex;
+  grid-area: id;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--bubble-own);
+  color: var(--brand);
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* --- the months, and what is to be written next --------------------------- */
+
+.month {
+  min-width: 0;
+  container-type: inline-size;
+  container-name: twa-month;
+}
+.months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.tabs {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--pill);
+}
+.tabs > div {
+  flex: 1 0 auto;
+}
+.tab {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 11px;
+  color: var(--text-muted);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.tab small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.tab[aria-pressed="true"] {
+  background: var(--bubble-own);
+  color: var(--text);
+}
+.tab:focus-visible,
+.write:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.write {
+  display: flex;
+  order: -1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 15px;
+  background: var(--pill);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform 0.15s;
+}
+.write[data-twa-main] {
+  background: var(--brand-solid);
+  color: var(--brand-solid-fg);
+}
+.write:active {
+  transform: scale(0.98);
+}
+@media (max-width: 639px) {
+  .tab[data-twa-in-menu] {
+    display: none;
+  }
+  .tab[data-twa-edge] {
+    background: var(--bubble-own);
+    color: var(--text);
+  }
+}
+@media (max-width: 345px) {
+  .tabs {
+    gap: 1px;
+  }
+  .tab {
+    min-width: 44px;
+    padding: 0 5px;
+    font-size: 14.5px;
+  }
+}
+
+/* --- the chosen month, like the covers on his home ------------------------- */
+
+.swap {
+  animation: twa-swap 0.2s ease-out;
+}
+@keyframes twa-swap {
+  from {
+    opacity: 0.4;
+  }
+}
+.cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 264px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--video-tile);
+  color: var(--video-tile-fg);
+}
+.picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+/* Measured from the bottom, where the words and the buttons stand, so the top stays a picture. */
+.picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--video-tile) 94%, transparent) 0,
+    color-mix(in srgb, var(--video-tile) 84%, transparent) 120px,
+    color-mix(in srgb, var(--video-tile) 62%, transparent) 205px,
+    color-mix(in srgb, var(--video-tile) 8%, transparent) 300px
+  );
+}
+.initials {
+  position: absolute;
+  top: 4px;
+  right: 18px;
+  z-index: -1;
+  color: color-mix(in srgb, var(--play-badge) 22%, var(--video-tile));
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 130px;
+  font-weight: 800;
+  line-height: 1;
+}
+.title {
+  font-family: var(--font-archivo), sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.over {
+  margin-bottom: 3px;
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.line {
+  margin-top: 5px;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+.acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+}
+.acts > div {
+  display: flex;
+}
+.on {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--video-tile-fg) 20%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--video-tile-fg);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transition: background 0.2s, transform 0.2s;
+}
+.on[data-twa-main] {
+  grid-column: 1 / -1;
+  background: var(--video-tile-fg);
+  color: var(--video-tile);
+  font-size: 16px;
+}
+.on:active {
+  transform: scale(0.97);
+}
+.on:focus-visible {
+  outline: 3px solid var(--play-badge);
+  outline-offset: 2px;
+}
+
+/* --- under the cover ------------------------------------------------------- */
+
+.section {
+  margin-top: 28px;
+}
+.train {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 32px;
+}
+.days {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.row:first-child {
+  border-top: 0;
+}
+/* Nothing recorded, so no calendar beside them: the days stand two abreast where there is room. */
+.days[data-twa-two] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  column-gap: 32px;
+  overflow: hidden;
+}
+.days[data-twa-two] .row {
+  margin-top: -1px;
+  border-top: 1px solid var(--border);
+}
+.calendar {
+  flex: 0 0 auto;
+  width: 266px;
+  max-width: 100%;
+  padding-top: 6px;
+}
+
+/* --- the person ------------------------------------------------------------ */
+
+.person {
+  display: grid;
+  align-content: start;
+  gap: 28px;
+  min-width: 0;
+  margin-top: 28px;
+}
+.person:empty {
+  margin-top: 0;
+}
+/* Below 1024 px the account is behind the button at the top. */
+.account {
+  display: none;
+  padding: 16px 6px 6px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--elev-soft);
+}
+.account > h2 {
+  margin-bottom: 4px;
+}
+.items > li + li {
+  border-top: 1px solid var(--border);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  transition: background 0.15s;
+}
+.item:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.item:disabled {
+  opacity: 0.6;
+}
+.arrow {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-subtle);
+}
+.switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 52px;
+  height: 30px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+  transition: background 0.2s;
+}
+.switch > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
+  transition: transform 0.2s;
+}
+[aria-checked="true"] > .switch {
+  background: var(--brand);
+}
+[aria-checked="true"] > .switch > span {
+  transform: translateX(22px);
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--text);
+  }
+  .write:hover {
+    background: color-mix(in srgb, var(--pill) 94%, var(--text));
+  }
+  .write[data-twa-main]:hover {
+    background: var(--brand-solid-hover);
+  }
+  .on:hover {
+    background: color-mix(in srgb, var(--video-tile-fg) 32%, transparent);
+  }
+  .on[data-twa-main]:hover {
+    background: color-mix(in srgb, var(--video-tile-fg) 90%, transparent);
+  }
+  .item:hover {
+    background: var(--pill);
+  }
+}
+
+@media (min-width: 520px) {
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .on {
+    width: auto;
+  }
+  .on[data-twa-main] {
+    padding: 0 26px;
+  }
+}
+@media (min-width: 640px) {
+  .page {
+    padding: 20px 28px 56px;
+  }
+  .who {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+  .id {
+    flex: 1;
+  }
+  .cover {
+    min-height: 250px;
+    padding: 20px 22px;
+    border-radius: 24px;
+  }
+  .title {
+    font-size: 34px;
+  }
+  .line {
+    font-size: 16px;
+  }
+}
+/* Room for the months and the next step in one row. */
+@container twa-month (min-width: 540px) {
+  .tabs {
+    flex: 0 1 auto;
+  }
+  .tab {
+    min-width: 58px;
+    padding: 0 14px;
+  }
+  .write {
+    order: 0;
+    width: auto;
+    margin-left: auto;
+  }
+}
+@media (min-width: 1024px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 31vw, 400px);
+    grid-template-areas: "who person" "month person";
+    grid-template-rows: auto 1fr;
+    column-gap: 44px;
+  }
+  .who {
+    grid-area: who;
+  }
+  .openAccount {
+    display: none;
+  }
+  .month {
+    grid-area: month;
+  }
+  .person {
+    grid-area: person;
+    margin-top: 0;
+  }
+  .account {
+    display: block;
+  }
+  .cover {
+    min-height: 270px;
+    padding: 22px 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap {
+    animation: none;
+  }
+  .on,
+  .write,
+  .switch,
+  .switch > span {
+    transition: none;
+  }
+}

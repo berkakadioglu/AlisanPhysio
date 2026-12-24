@@ -50,7 +50,6 @@ export default async function SharedProgrammePage({ params }: Props) {
   const heading = month ?? program.title;
   // A client month titled something other than the month shows that title too.
   const subtitle = month && !titleIsMonth(program.title, program.monthStart!) ? program.title : null;
-  const pdfHref = (format: "phone" | "a4") => `/p/${token}/pdf?format=${format}&lang=${lang}`;
 
   return (
     <div className="min-h-screen w-full bg-background">
@@ -83,20 +82,13 @@ export default async function SharedProgrammePage({ params }: Props) {
             {t(lang, "view.saveCopy")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">{t(lang, "view.saveCopyHint")}</p>
-          <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
-            <a
-              href={pdfHref("phone")}
-              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand-solid px-4 text-[15px] font-bold text-brand-solid-fg transition hover:bg-brand-solid-hover"
-            >
-              {t(lang, "view.phonePdf")}
-            </a>
-            <a
-              href={pdfHref("a4")}
-              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-[15px] font-semibold text-foreground transition hover:border-brand/40"
-            >
-              {t(lang, "view.a4Pdf")}
-            </a>
-          </div>
+          <a
+            href={`/p/${token}/pdf?lang=${lang}`}
+            className="mt-3.5 flex min-h-12 items-center justify-center rounded-xl bg-brand-solid px-4 text-[15px] font-bold text-brand-solid-fg transition hover:bg-brand-solid-hover"
+            data-twa-pdf
+          >
+            {t(lang, "export.pdf")}
+          </a>
         </section>
 
         <footer className="mt-8 space-y-1 text-xs leading-relaxed text-muted-foreground">

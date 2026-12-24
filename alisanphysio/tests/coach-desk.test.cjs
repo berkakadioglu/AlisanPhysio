@@ -147,12 +147,21 @@ test("the client's words are text, never HTML", () => {
 
 test("the client page still leads to everything it could do", () => {
   const page = read("app/admin/clients/[id]/page.tsx");
-  for (const part of ["/view`", "/nutrition`", "<NutritionToggle", "<ManageClientButton", "<ResetPasswordButton", "<CopySignInButton", "<SendNotificationButton", "<ProgramReviewsList", "<ClientNotes"]) {
-    assert.ok(page.includes(part), part);
+  for (const part of ["<ClientPage", "<ProgramReviewsList", "<ClientNotes", 'manage={manage === "1"}', "reports: pain.map("]) assert.ok(page.includes(part), part);
+  const month = read("app/admin/clients/[id]/client-month.tsx");
+  for (const part of ["shelf.writeMonth", "admin.newProgram", "/edit`", "copyFrom: program.id", "<ShareButton", "startSaved(", "/view/${program.id}`", "client.allPain", "&report=", "skipExercise(", "putBackExercise(", "client.changedTo", "client.notRecording", "client.outlined", "monthText("]) {
+    assert.ok(month.includes(part), part);
   }
-  const overview = read("app/admin/clients/[id]/client-overview.tsx");
-  for (const part of ["/edit`", "copyFrom: program.id", "<ShareButton", "<ProgramExportButton", "/view/${program.id}`"]) assert.ok(overview.includes(part), part);
-  assert.match(read("app/admin/clients/[id]/manage-client-button.tsx"), /deleteClient/);
+  const account = read("app/admin/clients/[id]/client-account.tsx");
+  for (const part of ["useReminder(", "<ResetPasswordSheet", "<NotificationSheet", "<DetailsSheet", "setNutritionEnabled(", "/nutrition`", "/view`", "nutrition.error"]) assert.ok(account.includes(part), part);
+  assert.match(account, /account\.role === "client" && \(\s*<li>/, "a staff account gets no sign-in message");
+  const details = read("app/admin/clients/[id]/details-sheet.tsx");
+  for (const part of ["client-name", "client-email", "<UsernameField", "client-height", "<LanguageSelect", "<RoleSelect", "assignRole(", "deleteClient("]) assert.ok(details.includes(part), part);
+  assert.match(details, /disabled=\{!ack \|\| deleting\}/, "deleting asks for a tick first");
+  // Below 1024 px the same list opens from the button at the top.
+  const frame = read("app/admin/clients/[id]/client-page.tsx");
+  assert.equal(frame.match(/<AccountList /g).length, 2);
+  assert.match(read("app/admin/clients/[id]/client-page.module.css"), /@media \(min-width: 1024px\) \{[\s\S]*\.openAccount \{\s*display: none;[\s\S]*\.account \{\s*display: block;/);
 });
 
 test("the month travels from the shelf to the editor on every way", () => {

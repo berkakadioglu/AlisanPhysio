@@ -51,11 +51,9 @@ export default function ProgramReviewsList({
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="w-40 flex-none text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="flex-1 text-foreground">{children}</dd>
+    <div>
+      <dt className="text-[14px] text-muted-foreground">{label}</dt>
+      <dd className="text-foreground [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }

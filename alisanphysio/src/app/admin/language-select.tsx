@@ -20,7 +20,7 @@ export default function LanguageSelect({
           type="button"
           onClick={() => onChange(l)}
           aria-pressed={l === value}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+          className={`min-h-11 rounded-lg px-4 text-sm font-medium transition ${
             l === value
               ? "bg-brand-solid text-brand-solid-fg shadow-sm"
               : "text-muted-foreground hover:text-foreground"

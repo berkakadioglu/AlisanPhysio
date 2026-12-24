@@ -9,9 +9,8 @@ import { isMonthStart } from "@/lib/month";
  *
  *   client programme   Train with Alisan - Deniz - Kasım 2026.pdf
  *   catalogue / day    Train with Alisan - Upper body (EN).pdf
- *   phone variant      … (Phone).pdf / … (Telefon).pdf
  *
- * The month and the "Phone" label are in the PDF's language, not the UI's.
+ * The month is in the PDF's language, not the UI's.
  * The ASCII fallback (`filename=`, which iPad Safari uses) is the same
  * readable name with Turkish letters transliterated and anything else outside
  * printable ASCII removed: "Train with Alisan - Deniz - Kasim 2026.pdf".
@@ -25,8 +24,6 @@ export interface PdfFileName {
 
 /** What is being exported: a client's month, a catalogue programme, or a saved day. */
 export type PdfKind = "client" | "catalog" | "template";
-/** The page layout. Only "a4" exists today; "phone" is reserved for the phone PDF. */
-export type PdfVariant = "a4" | "phone";
 
 export interface PdfFileNameInput {
   kind: PdfKind;
@@ -37,7 +34,6 @@ export interface PdfFileNameInput {
   monthStart?: string | null;
   /** Programme / saved-day title — catalogue programmes and saved days. */
   title?: string | null;
-  variant?: PdfVariant;
 }
 
 /** Longest title segment kept in a file name (code points). */
@@ -97,14 +93,11 @@ export function pdfKindFor(kind: unknown, monthStart: unknown): PdfKind {
 
 export function pdfFileName(input: PdfFileNameInput): PdfFileName {
   const { kind, lang } = input;
-  const variant = input.variant ?? "a4";
-  const tail = variant === "phone" ? ` (${t(lang, "pdf.file.phone")}).pdf` : ".pdf";
 
   /** Both names from the same segments; a segment with nothing left in ASCII drops out of that name only. */
   const named = (segments: string[], suffix = ""): PdfFileName => ({
-    unicode: segments.filter(Boolean).join(" - ") + suffix + tail,
-    // The suffix and tail are ASCII by construction (" (EN)", " (Telefon).pdf").
-    ascii: segments.map(asciiSegment).filter(Boolean).join(" - ") + (suffix + tail).replace(/[^\x20-\x7e]/g, ""),
+    unicode: segments.filter(Boolean).join(" - ") + suffix + ".pdf",
+    ascii: segments.map(asciiSegment).filter(Boolean).join(" - ") + suffix + ".pdf",
   });
 
   if (kind === "client" && isMonthStart(input.monthStart)) {

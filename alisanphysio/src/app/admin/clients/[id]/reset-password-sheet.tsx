@@ -2,31 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { useI18n } from "@/app/i18n-provider";
-import { DESK_QUIET } from "@/app/admin/desk-styles";
 import { AccountError, PasswordField } from "@/app/admin/account-fields";
 import { resetClientPassword } from "@/app/admin/actions";
 import SignInMessages, { type SignInClient } from "@/app/admin/sign-in-messages";
 import Sheet, { SHEET_BUTTON_MAIN } from "@/components/sheet";
 
-export default function ResetPasswordButton({ clientId, client }: { clientId: string; client: SignInClient }) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={DESK_QUIET}
-      >
-        {t("admin.resetPassword")}
-      </button>
-      {open && <ResetSheet clientId={clientId} client={client} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 /** A ready password, then the two messages to send. */
-function ResetSheet({ clientId, client, onClose }: { clientId: string; client: SignInClient; onClose: () => void }) {
+export default function ResetPasswordSheet({ clientId, client, onClose }: { clientId: string; client: SignInClient; onClose: () => void }) {
   const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

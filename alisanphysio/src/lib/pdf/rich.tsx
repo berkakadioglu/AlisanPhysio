@@ -79,7 +79,7 @@ export function pdfRichBlocks(md: string | null | undefined): RichBlock[] {
 }
 
 /** Already-parsed display blocks (e.g. lib/coaching-blocks parts), cleaned the same way. */
-export function pdfCleanBlocks(parsed: RichBlock[]): RichBlock[] {
+function pdfCleanBlocks(parsed: RichBlock[]): RichBlock[] {
   const blocks: RichBlock[] = [];
   for (const block of parsed) {
     if (block.type === "paragraph") {
