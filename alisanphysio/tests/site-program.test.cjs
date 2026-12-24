@@ -119,7 +119,7 @@ Module._load = function (request, parent, main) {
 const { getSiteViewer } = require("../src/lib/site-viewer.ts");
 const row = (id, month) => ({ id, month_start_date: month, created_at: `${month}T06:00:00Z`, program_days: [{ id: `${id}-1`, title: "Upper body", order_index: 0 }, { id: `${id}-2`, title: "Empty", order_index: 1 }], exercises: [{ id: "e", name: "Press", sets: 3, reps: "10", media_url: null, order_index: 0, day_id: `${id}-1`, exercise_library: null }] });
 
-test("a visitor costs no query; a client's rows are asked for by their id only; staff have no strip", async () => {
+test("a visitor costs no query; a client's rows are asked for by their id only; what waits is counted for staff only", async () => {
   [viewer, tables, calls] = [null, {}, []];
   assert.deepEqual(await getSiteViewer("en"), { kind: "visitor" });
   assert.deepEqual(calls, []);
@@ -140,8 +140,49 @@ test("a visitor costs no query; a client's rows are asked for by their id only; 
 
   viewer = { userId: ME, role: "admin", language: "en" };
   calls = [];
-  assert.deepEqual(await getSiteViewer("en"), { kind: "staff", initials: "BK" });
-  assert.deepEqual(calls.map((c) => c.table), ["profiles"], "nothing of a program is asked for staff");
+  tables = { profiles: [{ id: ME, full_name: "Berka Kadıoğlu", timezone: "Europe/Istanbul", created_at: "2026-12-01T06:00:00Z" }], programs: [], pain_reports: [], fms_bookings: [] };
+  const staff = await getSiteViewer("en");
+  assert.deepEqual([staff.kind, staff.initials, staff.firstName, staff.ownProgram], ["staff", "BK", "Berka", false]);
+  assert.deepEqual([staff.waiting.pain, staff.waiting.calls], [0, 0]);
+  assert.deepEqual(calls.map((c) => c.table).sort(), ["fms_bookings", "pain_reports", "profiles", "profiles", "programs", "programs"]);
+  assert.deepEqual(calls.filter((c) => c.table === "programs" && c.filters.client_id).map((c) => c.filters.client_id), [ME], "their own program is asked for by their own id");
+  for (const call of calls) for (const write of ["insert", "update", "upsert", "delete"]) assert.equal(call.methods.includes(write), false);
+  // Not counted this time: the page is there all the same, and says nothing about it.
+  tables = { ...tables, programs: { error: { code: "57014" } } };
+  assert.equal((await getSiteViewer("en")).waiting, null);
+});
+
+test("programs to write: the shelf's own month and the shelf's own number", async () => {
+  const { countToWrite } = require("../src/lib/shelf-data.ts");
+  const { buildShelf, openMonth } = require("../src/lib/shelf.ts");
+  const people = ["a", "b", "c", "new", "gone"].map((id) => ({ id, created_at: id === "new" ? "2026-12-10T06:00:00Z" : "2026-05-01T06:00:00Z" }));
+  const p = (client_id, month, exercises = 4) => ({ id: `${client_id}-${month}`, client_id, month_start_date: month, created_at: `${month}T06:00:00Z`, exercises: [{ count: exercises }] });
+  const written = [p("a", "2026-12-01"), p("a", "2027-01-01"), p("b", "2026-11-01"), p("c", "2026-12-01"), p("c", "2027-01-01", 0)];
+  tables = { profiles: people, programs: written };
+  const at = (day) => countToWrite(db, "Europe/Istanbul", new Date(`${day}T10:00:00Z`));
+  assert.deepEqual(await at("2026-12-24"), { month: "2027-01-01", count: 2 }, "b and the new one; c's January is begun, and on the shelf that is not \"to write\" any more");
+  assert.deepEqual(await at("2026-12-12"), { month: "2026-12-01", count: 2 }, "before the 20th: this month");
+  tables = { profiles: people, programs: [...written, p("b", "2027-01-01"), p("c", "2027-01-01"), p("new", "2027-01-01")] };
+  assert.equal((await at("2026-12-24")).month, "2026-12-01", "January is written: the shelf opens on December again");
+  // The same answer as the shelf with everything it reads.
+  const shelfPeople = people.map((x) => ({ id: x.id, name: x.id, role: "client", createdOn: x.created_at.slice(0, 10) }));
+  const programs = written.map((x) => ({ id: x.id, clientId: x.client_id, monthStart: x.month_start_date, createdAt: x.created_at, days: x.exercises[0].count ? 3 : 0 }));
+  const month = openMonth({ people: shelfPeople, programs, today: "2026-12-24", asked: null });
+  assert.equal(buildShelf({ people: shelfPeople, programs, pictures: new Map(), month, today: "2026-12-24" }).todo.length, 2);
+});
+
+test("what the strip says to staff: every number leads to its page, a zero is left out", () => {
+  const { waitingItems, waitingLine } = require("../src/lib/site-staff.ts");
+  const waiting = { month: "2027-01-01", toWrite: 6, pain: 1, calls: 3 };
+  assert.deepEqual(waitingItems("en", waiting), [
+    { n: 6, words: "to write for January", href: "/admin" },
+    { n: 1, words: "new pain report", href: "/admin/pain-reports" },
+    { n: 3, words: "upcoming calls", href: "/admin/fms" },
+  ]);
+  assert.deepEqual(waitingItems("tr", { ...waiting, pain: 0 }).map((i) => `${i.n} ${i.words}`), ["6 Ocak programı yazılacak", "3 yaklaşan görüşme"]);
+  assert.equal(waitingLine("en", waiting), "6 to write for January, 1 new pain report");
+  assert.equal(waitingLine("en", { ...waiting, toWrite: 0, pain: 0, calls: 0 }), "Nothing is waiting");
+  assert.equal(waitingLine("tr", null), "Giriş yaptın", "not counted: nothing is claimed");
 });
 
 test("the page for a client: strip, own button, no price in the hero, no booking bar; a visitor's page is as it was", () => {
@@ -165,12 +206,22 @@ test("the page for a client: strip, own button, no price in the hero, no booking
   assert.equal(none.includes("data-twa-strip"), false);
   assert.match(hero(none), /href="\/dashboard"[^>]*>Open my program/);
 
-  for (const viewer of [{ kind: "visitor" }, { kind: "staff", initials: "A" }]) {
-    const page = html(viewer);
-    assert.ok(hero(page).includes(price) && hero(page).includes('href="#book"'), viewer.kind);
-    assert.equal(page.includes("data-twa-strip"), false);
-    assert.equal(page.includes("data-twa-call"), viewer.kind === "visitor");
-  }
+  const visitor = html({ kind: "visitor" });
+  assert.ok(hero(visitor).includes(price) && hero(visitor).includes('href="#book"') && visitor.includes("data-twa-call"));
+  assert.doesNotMatch(visitor, /data-twa-strip|data-twa-staff-strip/);
+
+  const staff = { kind: "staff", initials: "A", firstName: "Alişan", waiting: { month: "2027-01-01", toWrite: 6, pain: 0, calls: 1 }, ownProgram: true };
+  const theirs = html(staff);
+  assert.ok(theirs.indexOf("data-twa-staff-strip") < theirs.indexOf('id="hero"'), "in the place of a client's strip");
+  assert.match(theirs, /Hi Alişan<\/b><span>What waits for you today<\/span>[\s\S]*<b>6<\/b> <span>to write for January<\/span>[\s\S]*<b>1<\/b> <span>upcoming call<\/span>/);
+  assert.doesNotMatch(theirs, /pain reports/);
+  assert.match(hero(theirs), /href="\/admin"[^>]*>Open the staff area<\/a><a href="\/dashboard"[^>]*>My own program</);
+  assert.match(theirs, /id="closing-heading"[^>]*>Hi Alişan<[\s\S]*Open the staff area/);
+  assert.equal(theirs.includes("data-twa-call"), false);
+  assert.match(theirs, /id="plans"[\s\S]*id="book"/, "the rest is what visitors see");
+  assert.ok(/id="plans"[\s\S]*/.exec(theirs)[0].includes(price));
+  assert.match(html({ ...staff, waiting: { ...staff.waiting, toWrite: 0, calls: 0 } }), /Hi Alişan<\/b><span>Nothing is waiting</);
+  assert.doesNotMatch(html({ ...staff, ownProgram: false, waiting: null }), /My own program|What waits|Nothing is waiting/);
   assert.match(html({ kind: "visitor" }), new RegExp(`then ${price} a month, if you continue`));
 });
 

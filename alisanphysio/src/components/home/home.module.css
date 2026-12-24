@@ -117,6 +117,18 @@
   gap: 24px;
 }
 
+/* Under staff's big button. */
+.ownProgram {
+  min-height: 48px;
+  justify-self: start;
+  margin-top: -14px;
+  padding: 12px 8px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--twa-accent);
+  text-underline-offset: 4px;
+}
+
 .buy dl {
   display: flex;
   gap: 26px;
@@ -724,6 +736,10 @@
 
   .buy .cta {
     justify-self: stretch;
+  }
+
+  .ownProgram {
+    justify-self: center;
   }
 
   .month h2 {

@@ -5,7 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Lang } from "@/lib/i18n";
-import { localToday } from "@/lib/month";
+import { addMonths, localToday } from "@/lib/month";
 import type { PainLevel } from "@/lib/pain";
 import { trainingDays, type ExerciseWithVideo } from "@/lib/program-detail";
 import { initialsOf } from "@/lib/program-home";
@@ -67,6 +67,42 @@ export const firstPicture = (days: readonly ViewDay[]): string | null => {
   }
   return null;
 };
+
+/**
+ * How many programs are still to be written, and for which month: the shelf's
+ * own rules (lib/shelf) on as few rows as they need. For the public home page
+ * of staff; the shelf itself counts what it shows.
+ */
+export async function countToWrite(supabase: SupabaseClient, timeZone: string | null, now = new Date()): Promise<{ month: string; count: number }> {
+  const today = localToday(now, timeZone);
+  const [people, rows] = await Promise.all([
+    allRows((from, to) =>
+      supabase.from("profiles").select("id, created_at").eq("role", "client").order("id").range(from, to).returns<{ id: string; created_at: string }[]>(),
+    ),
+    allRows((from, to) =>
+      supabase
+        .from("programs")
+        .select("id, client_id, month_start_date, created_at, exercises(count)")
+        .eq("kind", "client")
+        // Whoever had one in the two months before is on the shelf.
+        .gte("month_start_date", addMonths(`${today.slice(0, 7)}-01`, -2))
+        .order("id")
+        .range(from, to)
+        .returns<{ id: string; client_id: string; month_start_date: string; created_at: string; exercises: { count: number }[] }[]>(),
+    ),
+  ]);
+  const listed: ShelfPerson[] = people.map((p) => ({ id: p.id, name: "", role: "client", createdOn: localToday(new Date(p.created_at), timeZone) }));
+  const programs: ShelfProgram[] = rows.map((row) => ({
+    id: row.id,
+    clientId: row.client_id,
+    monthStart: row.month_start_date,
+    createdAt: row.created_at,
+    // Without an exercise it is not written.
+    days: (row.exercises?.[0]?.count ?? 0) > 0 ? 1 : 0,
+  }));
+  const month = openMonth({ people: listed, programs, today, asked: null });
+  return { month, count: buildShelf({ people: listed, programs, pictures: new Map(), month, today }).todo.length };
+}
 
 export async function loadShelf(
   supabase: SupabaseClient,

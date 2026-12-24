@@ -1,0 +1,121 @@
+/* What waits for staff, in the place and the colours of a client's program strip. */
+.strip {
+  background: var(--picture);
+  color: var(--picture-fg);
+}
+.in {
+  display: flex;
+  min-height: 96px;
+  align-items: center;
+  gap: 22px;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 14px 20px;
+}
+.words {
+  flex: none;
+  line-height: 1.3;
+}
+.words b,
+.words span {
+  display: block;
+}
+.words b {
+  font-family: var(--font-display), sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.words span {
+  font-size: 15px;
+}
+.items {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.items a {
+  display: flex;
+  height: 100%;
+  min-height: 54px;
+  align-items: center;
+  gap: 9px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--picture-fg) 8%, transparent);
+  padding: 8px 16px 8px 13px;
+  transition: background 0.15s;
+}
+.items a:hover {
+  background: color-mix(in srgb, var(--picture-fg) 15%, transparent);
+}
+.items b {
+  font-family: var(--font-display), sans-serif;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.items span {
+  max-width: 7.5em;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.open {
+  display: inline-flex;
+  min-height: 50px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  border-radius: 25px;
+  background: var(--picture-fg);
+  color: var(--twa-closing-light);
+  padding: 0 24px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.open:hover {
+  background: color-mix(in srgb, var(--picture-fg) 88%, var(--picture));
+}
+.strip a:focus-visible {
+  outline: 3px solid var(--picture-fg);
+  outline-offset: 2px;
+}
+
+@media (max-width: 980px) {
+  .in {
+    flex-wrap: wrap;
+    gap: 12px 14px;
+    padding-block: 16px;
+  }
+  .items {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: stretch;
+  }
+  .items li {
+    flex: 1;
+  }
+}
+@media (max-width: 640px) {
+  .in {
+    padding: 16px 14px;
+  }
+  .items a {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    border-radius: 15px;
+    padding: 11px 11px 12px;
+  }
+  .items span {
+    max-width: none;
+    font-size: 14px;
+  }
+  .open {
+    order: 4;
+    flex: 1 0 100%;
+  }
+}

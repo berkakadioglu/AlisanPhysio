@@ -151,7 +151,7 @@ test("navigation: Your month · Your coach · Plan · Questions; /demo is gone",
   assert.deepEqual(MARKETING.nav.links.map((l) => l.href), ["/#month", "/#coach", "/#plans", "/#faq"]);
   assert.deepEqual(MARKETING.nav.links.map((l) => l.label.en), ["Your month", "Your coach", "Plan", "Questions"]);
   assert.deepEqual(MARKETING.nav.links.map((l) => l.label.tr), ["Bir ayın", "Koçun", "Plan", "Sorular"]);
-  assert.deepEqual([MARKETING.nav.portal.client, MARKETING.nav.portal.staff], [{ en: "My program", tr: "Programım" }, { en: "Admin", tr: "Yönetim" }]);
+  assert.deepEqual([MARKETING.nav.portal.client, MARKETING.nav.portal.staff], [{ en: "My program", tr: "Programım" }, { en: "Staff area", tr: "Yönetim" }]);
   assert.deepEqual(MARKETING.footer.links.map((l) => l.href), ["/#plans", "/#book", "/login", "/privacy"]);
   assert.deepEqual(strings(MARKETING).filter(([, s]) => /\bdemo\b/i.test(s)), []);
   assert.equal([...INDEXABLE_PATHS, ...PUBLIC_PATHS].includes("/demo"), false);

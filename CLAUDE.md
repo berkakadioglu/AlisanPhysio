@@ -39,19 +39,21 @@ subdirectory — run all commands from there.
     `app/p/[token]` is the private link without an account.
   - `app/dashboard` — the client: `page.tsx` = this month's program,
     `[programId]` = another month, `?day=N` = that day's workout; `progress`,
-    `nutrition`, the monthly `review`, and `records` (POST: finished workouts
-    and pain reports arrive here). There is no overview, schedule or profile
+    `nutrition`, the monthly `review`, and `records` (POST: finished workouts,
+    the daily routine and pain reports arrive here; GET: "are you there?"). There is no overview, schedule or profile
     page; old addresses redirect in `next.config.ts`.
   - `app/admin` — staff area: the month shelf (`page.tsx`: who still needs a
-    program for the month), client page (`clients/[id]`, incl. nutrition editor
-    and read-only **view-as-client** at `clients/[id]/view/*`), `pain-reports/`,
+    program for the month), client page (`clients/[id]`: the month on the left,
+    the person on the right, incl. nutrition editor and read-only **view-as-client** at `clients/[id]/view/*`), `pain-reports/`,
     programmes (catalogue programmes + **Saved days**, under `programs/`),
     exercise library, food library, `requests/` and `fms/` (one header entry,
-    two tabs), and PDF export route handlers (`export/`). `admin/templates/*`
+    two tabs; `fms/` = the free calls), and PDF export route handlers (`export/`). `admin/templates/*`
     only redirects: Day Templates became the Saved days tab of Programmes.
   - `components` — `home/` (the public home page and the styles of the public
     header and footer), `site/` (what depends on who looks: the sign-in panel, the
-    phone's menu, a client's program strip, the booking bar), `client-home/` (chat, tabs, account sheet), `programme-view/`
+    phone's menu, a client's program strip, staff's strip, the booking bar),
+    `client-home/` (chat, tabs, the menu, every program), `daily/` (the daily
+    routine: strip, sheet, ticks), `programme-view/`
     (days; `use-programme.ts` is shared by the home and `/p`), `deck/` (the
     workout), `workout/` (the phone's storage, outbox), `pain/`, `progress/`,
     `training/` (month and week rows, both sides), `sheet.tsx` (every sheet).
@@ -66,8 +68,12 @@ subdirectory — run all commands from there.
     the real workout), `home-month.ts` (its WhatsApp card), `workout.ts` +
     `workout-keep.ts` (a running workout, and what happens to it when the
     program changes, or the account knows something else), `pager.ts` (what a
-    swipe means), `save-state.ts`, `site-program.ts` (a client's program on the
-    public site; `site-viewer.ts` reads it), `records.ts`, `adjustments.ts`, `pain*.ts`, `shelf.ts`,
+    swipe means), `video-start.ts` (when a video starts by itself),
+    `workout-days.ts` (which days are workouts), `daily.ts` (the daily routine),
+    `dose.ts` + `text-dose.ts` (what a dose says), `save-state.ts`,
+    `site-program.ts` and `site-staff.ts` (what the public site says to a client
+    and to staff; `site-viewer.ts` reads it), `calls.ts` + `booking-places.ts`
+    (the free call, both sides), `records.ts`, `adjustments.ts`, `pain*.ts`, `shelf.ts`,
     `program-home.ts`, `progress.ts`, `sign-in.ts`, `client-address.ts`,
     `month-programs.ts` (which program is a month's). The
     matching `*-data.ts` files do the queries.
@@ -76,8 +82,9 @@ subdirectory — run all commands from there.
     in, and staff only for `/admin`.
   - `app/globals.css` — design tokens (CSS variables) that are the single source
     of truth for all colors and drive both light and dark modes.
-- `supabase/migrations` holds `0001`–`0027` (0024 usernames, 0025 training
-  records, pain reports, adjustments, 0027 the copy of an unfinished workout); `supabase/seed_*.sql` are manual
+- `supabase/migrations` holds `0001`–`0028` (0024 usernames, 0025 training
+  records, pain reports, adjustments, 0027 the copy of an unfinished workout,
+  0028 the daily routine, invitations to free calls); `supabase/seed_*.sql` are manual
   seed files. **Migrations are hand-run in order** by the maintainer in the
   Supabase SQL editor. Write new ones as numbered files and say exactly what to
   run — do not attempt to apply them yourself.
@@ -93,8 +100,8 @@ subdirectory — run all commands from there.
   re-surface it.
 - **RLS everywhere**, isolating client data: a client reads only their own rows;
   staff get broad access via `is_staff()`. This is the security core.
-- **Public site:** EN/TR home page (free 30-minute call booked inline, no
-  account, visitor's time zone), `/fms` and the assessment request form. All words live in
+- **Public site:** EN/TR home page (free 30-minute call booked inline, one
+  question at a time: where, when, who; no account, visitor's time zone), `/fms` and the assessment request form. All words live in
   `lib/marketing-content.ts`, the price once in `MARKETING.pricing`. The
   exercises are drawn on purpose: no YouTube stills there. Content Alişan has
   not delivered (intro video `hero.videoId`, portrait, his approach) is empty and
@@ -104,14 +111,17 @@ subdirectory — run all commands from there.
   "görüşme", never "registered" or "licensed" (`tests/public-copy.test.cjs`).
 - **Public header:** the khaki pill "My program" is always visible. Signed out it
   opens the sign-in panel (without the script a link to `/login`), a client's
-  leads to `/dashboard`, staff's says "Admin". A signed-in client stays on `/`
+  leads to `/dashboard`, staff's says "Staff area" / "Yönetim". Staff see the page
+  as visitors do, with what waits for them on top (programs to write, new pain
+  reports, upcoming calls: counted for staff only). A signed-in client stays on `/`
   (no redirect) and sees their program first: a strip, and the hero's and the
   last button open it; no price in the hero, no "Book a call", no booking bar.
   The pages are made for every request (never cache them), and what only a
   client or a tap needs (sign-in form, the phone's records) is loaded then.
 - **Client side:** the program as a chat with Alişan (his note, his messages,
-  the days, earlier programs), workouts one exercise per screen (one video
-  player, sets, timers, "Hurts?"), Progress about showing up (never streaks,
+  the days, the daily routine on top, every program behind "Programs"), a menu
+  as the last tab of every page, workouts one exercise per screen (one video
+  player, sets, timers, "Hurts?", "Ask Alişan"), Progress about showing up (never streaks,
   scores or percentages) with body measurements in a sheet, optional nutrition
   (per-client toggle), a monthly review in the month's last seven days. The
   client side says "program" in English and "sen" in Turkish; sessions are
@@ -126,8 +136,10 @@ subdirectory — run all commands from there.
   select, unsaved-changes guard, library sync), saved days (insert into a
   programme, update from a programme day), catalogue programmes (copied into a
   client's month), an exercise library with multi-category support, a food
-  library, a per-client nutrition plan editor, PDF export, assessment-request
-  and FMS-booking management, and view-as-client. The programme editor is
+  library, a per-client nutrition plan editor, PDF export (one A4 PDF; old links
+  to a phone version give it too), assessment requests, the free calls
+  (invitation through Google Calendar, moving, cancelling, when he is free), and
+  view-as-client. The programme editor is
   exactly as Alişan wants it: don't redesign it.
 - The scheduling and availability tables are still in the database and unused.
 - **Notifications**, full **TR/EN i18n** (default EN, header toggle, `profiles.language`), and full
@@ -183,10 +195,22 @@ subdirectory — run all commands from there.
 - **The staff preview remembers** its running workout on that device under
   `previewScope(programId)`, and nothing of it reaches the server, the log, the
   week or "Last done".
+- **The daily routine never counts as a workout**, in no number on any page. A
+  day is one because it is marked (`program_days.is_daily`, 0028; before it there
+  is none). Only `lib/workout-days.ts` decides which days are workouts; whoever
+  counts asks it. Its ticks are one row per client and day (`daily_checks`), the
+  later change wins, on the phone first like everything else.
 - **One player.** A workout has a single YouTube iframe that changes its video;
-  never one per exercise. A video plays only from the client's tap until the next
-  thing happens (swipe, sheet, days, background), and every start is muted, so
-  their music goes on. Nothing of ours is ever drawn over YouTube's player.
+  never one per exercise. A video starts by itself, muted, once its page stands
+  still, and plays until the next thing happens (swipe, sheet, days, background).
+  Not with reduce motion, a data saver or without a connection, and not again
+  after the client paused it (`lib/video-start.ts`). Refused or late, the still
+  stays with its play button, never a black box. Nothing of ours is ever drawn
+  over YouTube's player.
+- **A dose is never guessed.** `lib/dose.ts` reads what is clear and shows
+  everything else as Alişan wrote it; stored text is never changed.
+- **A deleted workout leaves an emptied copy** on the account for a while, so that
+  another phone neither goes on with it nor writes it down (`deletedSession`).
 - **One swipe, one exercise.** The pages are moved by `use-pager.ts` (a whole
   number plus the finger), not by a scroll position, so they can't rest between
   two; what a gesture means is decided in `lib/pager.ts`.

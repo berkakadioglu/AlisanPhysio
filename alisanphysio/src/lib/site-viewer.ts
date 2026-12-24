@@ -10,14 +10,25 @@ import { programToOpen, type MonthProgram } from "@/lib/month-programs";
 import { daysOf, type ProgramRow } from "@/lib/program-home-data";
 import { initialsOf } from "@/lib/program-home";
 import { loadRunning } from "@/lib/records-data";
+import { countToWrite } from "@/lib/shelf-data";
+import type { StaffWaiting } from "@/lib/site-staff";
 import { programWords, runningFrom, runningNow, type SiteProgram, type SiteProgramWords } from "@/lib/site-program";
+import { newPainReports, upcomingCalls } from "@/lib/staff-counts";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 import { counts, type CountedDay } from "@/lib/workout-days";
 
 export type SiteViewer =
   | { kind: "visitor" }
-  | { kind: "staff"; initials: string }
+  | {
+      kind: "staff";
+      initials: string;
+      firstName: string | null;
+      /** What waits for them; null when it could not be counted. */
+      waiting: StaffWaiting | null;
+      /** They have a program of their own to train with. */
+      ownProgram: boolean;
+    }
   | {
       kind: "client";
       id: string;
@@ -27,6 +38,18 @@ export type SiteViewer =
       /** The programs whose workouts leave this phone when they sign out (see programsToForget). */
       forget: readonly string[];
     };
+
+/** Read for staff only, with their own session; the page is a public one all the same when it can't be. */
+async function loadStaff(supabase: Awaited<ReturnType<typeof createClient>>, userId: string, timeZone: string | null): Promise<{ waiting: StaffWaiting | null; ownProgram: boolean }> {
+  const [toWrite, pain, calls, own] = await Promise.all([
+    countToWrite(supabase, timeZone).catch(() => null),
+    newPainReports(supabase),
+    upcomingCalls(supabase),
+    supabase.from("programs").select("id").eq("kind", "client").eq("client_id", userId).limit(1),
+  ]);
+  if (!toWrite) console.error("[site] what waits for staff could not be counted");
+  return { waiting: toWrite && { month: toWrite.month, toWrite: toWrite.count, pain, calls }, ownProgram: (own.data?.length ?? 0) > 0 };
+}
 
 type Listed = MonthProgram & { days: CountedDay[] };
 
@@ -64,7 +87,8 @@ export const getSiteViewer = cache(async (lang: Lang): Promise<SiteViewer> => {
   ]);
   const fullName = profile.data?.full_name?.trim() || null;
   const initials = initialsOf(fullName ?? "", lang);
-  if (staff) return { kind: "staff", initials };
+  const firstName = fullName?.split(/\s+/)[0] ?? null;
+  if (staff) return { kind: "staff", initials, firstName, ...(await loadStaff(supabase, userId, profile.data?.timezone ?? null)) };
 
   // Not read this time: the page is a public one all the same, and the pill still opens their program.
   if (programs?.error) console.error("[site] the programs could not be read", programs.error.code);
@@ -82,7 +106,7 @@ export const getSiteViewer = cache(async (lang: Lang): Promise<SiteViewer> => {
   const program: SiteProgram | null = open && {
     id: open.id,
     monthStart: open.monthStart,
-    firstName: fullName?.split(/\s+/)[0] ?? null,
+    firstName,
     days,
     lastTrained: workouts?.data?.find((w) => counts({ program: w.program_id, dayNumber: w.day_number, dayTitle: w.day_title }, days))?.local_date ?? null,
     today,

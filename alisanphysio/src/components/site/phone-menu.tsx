@@ -2,13 +2,14 @@
 
 /**
  * The menu of the public pages on a phone or a tablet, over the whole screen:
- * the program first, the four sections, then booking (visitors), WhatsApp, the
- * theme and signing out.
+ * the program first (for staff: their area, and what waits there), the four
+ * sections, then booking (visitors), WhatsApp or staff's own program, the theme
+ * and signing out.
  */
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ChevronRight, Moon, Sun, X } from "lucide-react";
+import { ChevronRight, Dumbbell, Moon, Sun, X } from "lucide-react";
 import { useI18n } from "@/app/i18n-provider";
 import { toggleTheme } from "@/app/theme-toggle";
 import WhatsAppIcon from "@/components/whatsapp-icon";
@@ -31,15 +32,17 @@ export interface MenuLink {
 /** Whom the menu is for; `own` is null while nothing is written for the client. */
 export type MenuViewer =
   | { kind: "visitor" }
-  | { kind: "staff" }
+  /** `waits`: "6 to write for January, 2 new pain reports". */
+  | { kind: "staff"; waits: string; ownProgram: boolean }
   | { kind: "client"; id: string; own: OwnProgram | null; forget: readonly string[] };
 
 export interface MenuWords {
   label: string;
   question: string;
   open: string;
+  signedIn: string;
   staff: string;
-  openStaff: string;
+  ownProgram: string;
   whatsApp: string;
   theme: string;
 }
@@ -104,13 +107,13 @@ export default function PhoneMenu({
         </Link>
       ) : viewer.kind === "staff" ? (
         <Link href="/admin" className={styles.card}>
-          <Card small={words.staff} large={words.openStaff} />
+          <Card small={viewer.waits} large={words.staff} />
         </Link>
       ) : viewer.own ? (
         <ProgramCard own={viewer.own} />
       ) : (
         <Link href="/dashboard" className={styles.card}>
-          <Card small={words.staff} large={words.open} />
+          <Card small={words.signedIn} large={words.open} />
         </Link>
       )}
 
@@ -129,7 +132,14 @@ export default function PhoneMenu({
             {book.label}
           </Link>
         )}
-        {whatsApp && (
+        {viewer.kind === "staff" && viewer.ownProgram && (
+          <Link href="/dashboard" className={styles.whatsApp} data-twa-own-program>
+            <Dumbbell aria-hidden strokeWidth={2.2} className="size-[22px]" />
+            {words.ownProgram}
+          </Link>
+        )}
+        {/* Staff have no need to write to Alişan here: they are him, or beside him. */}
+        {whatsApp && viewer.kind !== "staff" && (
           <a href={whatsApp} target="_blank" rel="noopener noreferrer" className={styles.whatsApp}>
             <WhatsAppIcon className="size-[22px]" />
             {words.whatsApp}

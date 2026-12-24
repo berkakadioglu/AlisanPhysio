@@ -1,5 +1,6 @@
 import { getLang } from "@/lib/i18n-server";
 import { MARKETING, marketingTemplate, marketingText, priceLabel } from "@/lib/marketing-content";
+import { waitingLine } from "@/lib/site-staff";
 import { getSiteViewer } from "@/lib/site-viewer";
 import MarketingFooter from "@/components/marketing-footer";
 import MarketingMotion from "@/components/marketing-motion";
@@ -23,7 +24,11 @@ export default async function MarketingSiteFrame({
   const t = (value: Readonly<Record<typeof lang, string>>) => marketingText(lang, value);
   const price = priceLabel(MARKETING.pricing.plans[0].price[lang]);
   const menuViewer: MenuViewer =
-    viewer.kind === "client" ? { kind: "client", id: viewer.id, own: viewer.own, forget: viewer.forget } : { kind: viewer.kind };
+    viewer.kind === "client"
+      ? { kind: "client", id: viewer.id, own: viewer.own, forget: viewer.forget }
+      : viewer.kind === "staff"
+        ? { kind: "staff", waits: waitingLine(lang, viewer.waiting), ownProgram: viewer.ownProgram }
+        : { kind: "visitor" };
 
   return (
     <>
@@ -49,8 +54,9 @@ export default async function MarketingSiteFrame({
           label: t(nav.primaryLabel),
           question: t(nav.menuCard.question),
           open: t(nav.menuCard.open),
-          staff: t(nav.menuCard.staff),
-          openStaff: t(nav.menuCard.openStaff),
+          signedIn: t(nav.menuCard.staff),
+          staff: t(nav.portal.staff),
+          ownProgram: t(MARKETING.staff.own),
           whatsApp: t(nav.whatsApp),
           theme: t(nav.themeText),
         }}

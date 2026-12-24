@@ -12,12 +12,13 @@ There is no public sign-up. Client accounts are created by the coach.
 ## What it does
 
 **Public site.** The home page with a free 30-minute call that is booked in the
-page, without an account and in the visitor's own time zone; the same booking
-at `/fms`; an assessment form; a privacy page. A signed-in client sees their
-program first.
+page, one question at a time, without an account and in the visitor's own time
+zone; the same booking at `/fms`; an assessment form; a privacy page. A signed-in
+client sees their program first, staff see what waits for them.
 
 **The client.** This month's program reads like a chat with the coach. A day
 opens as a workout, one exercise per screen: video, sets, a timer, "Hurts?".
+A daily routine stands on top, ticked every day, and never counts as a workout.
 Everything is saved on the phone first and sent to the account when there is a
 connection. Progress is about showing up, with body measurements next to it.
 Nutrition is switched on per client. Each client has an address of their own
@@ -26,8 +27,9 @@ private link (`/p/<token>`).
 
 **The coach.** The month shelf (who still needs a program), a page per client,
 answers to pain reports, a program editor, saved days and catalogue programs to
-start from, an exercise and a food library, PDF export, the requests and calls
-from the public site, and a read-only look at the app as any client.
+start from, an exercise and a food library, PDF export, the requests from the
+public site, the free calls with their invitations, and a read-only look at the
+app as any client.
 
 ## How it is built
 

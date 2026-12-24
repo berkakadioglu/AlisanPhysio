@@ -113,14 +113,13 @@ export const MARKETING = {
     portal: {
       // The khaki pill: signed out it opens the sign-in panel.
       client: { en: "My program", tr: "Programım" },
-      staff: { en: "Admin", tr: "Yönetim" },
+      staff: { en: "Staff area", tr: "Yönetim" },
     },
     // The card on top of the phone's menu.
     menuCard: {
       question: { en: "Already training with Alişan?", tr: "Alişan'la çalışıyor musun?" },
       open: { en: "Open my program", tr: "Programımı aç" },
       staff: { en: "You're signed in", tr: "Giriş yaptın" },
-      openStaff: { en: "Open the admin area", tr: "Yönetimi aç" },
     },
     whatsApp: { en: "Write to Alişan", tr: "Alişan'a yaz" },
     signIn: {
@@ -157,6 +156,20 @@ export const MARKETING = {
     // Nothing is written for them yet.
     none: { en: "Open my program", tr: "Programımı aç" },
     noneTitle: { en: "Your program", tr: "Programın" },
+  },
+  // Staff see the page as visitors do, with what waits for them on top (lib/site-staff.ts).
+  staff: {
+    hi: { en: "Hi {name}", tr: "Selam {name}" },
+    hiNobody: { en: "Hi", tr: "Selam" },
+    waits: { en: "What waits for you today", tr: "Bugün seni bekleyenler" },
+    nothing: { en: "Nothing is waiting", tr: "Bekleyen bir şey yok" },
+    toWrite: { en: "to write for {month}", tr: "{month} programı yazılacak" },
+    pain: { en: "new pain reports", tr: "yeni ağrı bildirimi" },
+    painOne: { en: "new pain report", tr: "yeni ağrı bildirimi" },
+    calls: { en: "upcoming calls", tr: "yaklaşan görüşme" },
+    callOne: { en: "upcoming call", tr: "yaklaşan görüşme" },
+    open: { en: "Open the staff area", tr: "Yönetimi aç" },
+    own: { en: "My own program", tr: "Kendi programım" },
   },
   hero: {
     // YouTube id (unlisted) of the full intro video: it takes the panel next to

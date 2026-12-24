@@ -19,6 +19,7 @@ import FreeCallBooking from "@/components/free-call-booking";
 import HomeVideoCard from "@/components/home-video-card";
 import CallBar from "@/components/site/call-bar";
 import ProgramStrip, { ProgramButton } from "@/components/site/program-strip";
+import StaffStrip, { hiStaff } from "@/components/site/staff-strip";
 import type { SiteViewer } from "@/lib/site-viewer";
 import Cv from "./cv";
 import Figure from "./figure";
@@ -42,7 +43,8 @@ const CLOSING_FRAME = { width: 420, height: 470, below: 16 };
  *
  * A signed-in client sees their own program first: a strip on top, and it is
  * what the big buttons open. No price and no booking in the hero for them.
- * Staff see what a visitor sees.
+ * Staff see what a visitor sees, with what waits for them on top, and the big
+ * buttons lead to their own area.
  */
 export default function HomePage({ lang, viewer }: { lang: Lang; viewer: SiteViewer }) {
   const t = <T extends Readonly<Record<Lang, unknown>>>(value: T) => marketingText(lang, value);
@@ -54,6 +56,12 @@ export default function HomePage({ lang, viewer }: { lang: Lang; viewer: SiteVie
   const sampleHref = sampleProgramHref(PUBLIC_SAMPLE_TOKEN);
   const client = viewer.kind === "client" ? viewer : null;
   const own = client?.own ?? null;
+  const staff = viewer.kind === "staff" ? viewer : null;
+  const openStaff = (
+    <Link href="/admin" className={styles.cta}>
+      {t(MARKETING.staff.open)}
+    </Link>
+  );
   /** What a client's big buttons do. */
   const openProgram = own ? (
     <ProgramButton own={own} className={styles.cta} />
@@ -66,6 +74,7 @@ export default function HomePage({ lang, viewer }: { lang: Lang; viewer: SiteVie
   return (
     <main id="main-content" className={styles.home}>
       {own && <ProgramStrip own={own} />}
+      {staff && <StaffStrip lang={lang} name={staff.firstName} waiting={staff.waiting} />}
       <section id="hero" className={styles.hero} aria-labelledby="hero-heading">
         <div className={styles.in}>
           <div>
@@ -78,6 +87,15 @@ export default function HomePage({ lang, viewer }: { lang: Lang; viewer: SiteVie
             <div className={styles.buy}>
               {client ? (
                 openProgram
+              ) : staff ? (
+                <>
+                  {openStaff}
+                  {staff.ownProgram && (
+                    <Link href="/dashboard" className={styles.ownProgram} data-twa-own-program>
+                      {t(MARKETING.staff.own)}
+                    </Link>
+                  )}
+                </>
               ) : (
                 <>
                   <dl>
@@ -247,9 +265,11 @@ export default function HomePage({ lang, viewer }: { lang: Lang; viewer: SiteVie
       <section id="closing" className={styles.closing} aria-labelledby="closing-heading">
         <div className={styles.in}>
           <div>
-            <h2 id="closing-heading">{own ? own.words.yours : t(client ? MARKETING.program.noneTitle : closing.title)}</h2>
+            <h2 id="closing-heading">{own ? own.words.yours : staff ? hiStaff(lang, staff.firstName) : t(client ? MARKETING.program.noneTitle : closing.title)}</h2>
             {client ? (
               openProgram
+            ) : staff ? (
+              openStaff
             ) : (
               <a href="#book" className={styles.cta}>
                 {cta}
