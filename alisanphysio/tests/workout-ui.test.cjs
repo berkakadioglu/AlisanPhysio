@@ -150,7 +150,7 @@ function everyCall(scope) {
   ];
 }
 
-test("a null or empty scope (staff view-as-client) never touches storage, in all six helpers", () => {
+test("a null or empty scope (no program) never touches storage, in all six helpers", () => {
   const fake = fakeStorage();
   fake.data.set("twa-workout:v1:prog-1:1", "{}");
   withStorage(fake.storage, (reads) => {
@@ -215,6 +215,11 @@ test("the phone is the truth: no page writes its own state back when it goes, an
   const hook = code(workoutFiles().find(({ name }) => name === "components/workout/use-day-workouts.ts").src);
   assert.doesNotMatch(hook, /pagehide|"hidden"/);
   for (const event of ["visibilitychange", "pageshow", "storage"]) assert.match(hook, new RegExp(`addEventListener\\("${event}"`), event);
+  // When it goes, only what the phone holds already is sent, and nothing is written.
+  const outbox = code(workoutFiles().find(({ name }) => name === "components/workout/outbox.ts").src);
+  const last = /async function sendLast\([\s\S]*?\n\}/.exec(outbox)[0];
+  assert.doesNotMatch(last, /\bkeep\(|\brecord\(|write/);
+  assert.match(code(workoutFiles().find(({ name }) => name === "components/workout/use-account-side.ts").src), /const read = \(\) => readStoredWorkouts\(program\);\s*const release = holdFor\(program, read\);/);
   assert.equal(store.isWorkoutKey(W.workoutStorageKey("prog-1", 2), ["other", "prog-1"]), true);
   assert.equal(store.isWorkoutKey(W.workoutLogKey("prog-1"), ["prog-1"]), true);
   assert.equal(store.isWorkoutKey(null, []), true, "everything was cleared");
@@ -438,11 +443,34 @@ test("the deck's copy: no em or en dashes, Turkish says 'sen', English says 'pro
 // ---------------------------------------------------------------------------
 // The callers and the WhatsApp link
 
-test("view-as-client keeps everything in memory: the dashboard passes the program id only to the client, the link page a hash", () => {
+test("view-as-client remembers its workout in a place of its own, and nothing of it is recorded; the link page passes a hash", () => {
   const home = readSrc("components/client-home/client-home.tsx");
   assert.match(home, /const programId = program\?\.id \?\? null;/);
-  assert.match(home, /workoutScope: readOnly \? null : programId,/);
+  assert.match(home, /workoutScope: readOnly \? programId && previewScope\(programId\) : programId,\s*preview: readOnly,/);
   assert.match(home, /const recorder = readOnly \|\| client\.staff \? null : client\.id;/, "nothing of staff, or from the preview, is sent");
+  assert.match(home, /const copies = recorder && records\.ready && onAccount\.ready \? onAccount\.copies : null;/, "nor is anything of theirs read from the account");
+  assert.match(readSrc("lib/program-home-data.ts"), /readOnly \? \{ ready: false, copies: \[\] \} : loadRunning\(supabase, clientId\)/);
+  const hook = code(readSrc("components/workout/use-day-workouts.ts"));
+  // The log, the records and "Last done": each of them only where it is not the preview.
+  assert.equal(hook.match(/writeWorkoutLog\(/g).length, 2);
+  assert.match(hook, /if \(!preview\) \{\s*for \(const entry of closed\) log = addLogEntry\(log, entry\);\s*if \(closed\.length\) writeWorkoutLog/);
+  assert.match(hook, /if \(entry && !preview\) \{\s*writeWorkoutLog\(scope, log\);\s*onRecordRef/);
+  assert.match(hook, /const log = entry && !preview \?/);
+  assert.match(hook, /if \(!preview\) for \(const entry of closed\) onRecordRef/);
+  // Its key never reads as one of the client's, on a device where both were used.
+  const [mine, theirs] = [W.workoutStorageKey(W.previewScope("prog-1"), 2), W.workoutStorageKey("prog-1", 2)];
+  assert.equal(mine, "twa-workout:v3:preview-prog-1:2");
+  assert.equal(store.isWorkoutKey(mine, ["prog-1"]), false);
+  assert.equal(store.isWorkoutKey(theirs, [W.previewScope("prog-1")]), false);
+  const fake = fakeStorage();
+  withStorage(fake.storage, () => {
+    const raw = W.serializeSession(running(), FP);
+    store.writeStoredWorkout(W.previewScope("prog-1"), 2, raw);
+    assert.deepEqual(store.readStoredWorkouts("prog-1"), []);
+    assert.deepEqual(store.readStoredWorkouts(W.previewScope("prog-1")), [{ dayNumber: 2, raw }], "a reload brings it back");
+    store.removeStoredWorkout(W.previewScope("prog-1"), 2);
+    assert.equal(fake.data.size, 0, "finishing leaves nothing behind");
+  });
   const page = readSrc("app/p/[token]/page.tsx");
   assert.match(page, /workoutScope=\{workoutScopeForToken\(token\)\}/);
   assert.doesNotMatch(page, /workoutScope=\{token\}/);

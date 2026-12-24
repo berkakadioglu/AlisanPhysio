@@ -15,13 +15,16 @@ import {
 } from "@/lib/program-home";
 import { dayPicture, viewDaysFromTraining, type ViewDay } from "@/lib/programme-view";
 import type { PainReport } from "@/lib/pain";
-import { loadAdjustments, loadPainReports, loadWorkouts, type KnownWorkout } from "@/lib/records-data";
+import { loadAdjustments, loadPainReports, loadRunning, loadWorkouts, type KnownWorkout } from "@/lib/records-data";
 import type { ProgramDay, Role } from "@/lib/types";
+import type { AccountWorkout } from "@/lib/workout-keep";
 
 const EXERCISE_COLUMNS =
   "id, program_id, name, sets, reps, instructions, media_url, order_index, library_id, day_id, exercise_library(youtube_url)";
 
 export interface ProgramPage {
+  /** When the program was read: a workout can come from a page that knows a newer one. */
+  loadedAt: number;
   /** The open program; null = nothing was written for this client yet. `until`: the day a newer one of its month took over. */
   program: { id: string; monthStart: string; until: string | null; days: ViewDay[] } | null;
   /** The month under Alişan's name. */
@@ -40,6 +43,8 @@ export interface ProgramPage {
   programIds: string[];
   /** What was recorded so far (migration 0025); `ready` is false while the database has no place for it. */
   records: { ready: boolean; workouts: KnownWorkout[]; pain: PainReport[] };
+  /** The unfinished workouts on the account (migration 0027), of all programs. Never in the staff preview. */
+  running: { ready: boolean; copies: AccountWorkout[] };
   client: { id: string; name: string; initials: string; firstName: string | null; since: string | null; staff: boolean };
 }
 
@@ -62,8 +67,8 @@ function daysOf(days: ProgramDay[], exercises: ExerciseWithVideo[], lang: Lang):
  * One client's program page: the home (`programId` null) or one month. Null
  * when that month is not this client's. The signed-in client passes their own
  * id, the staff preview the client's; every query names it, because staff can
- * read every row. `readOnly` (the preview) reads no messages: they are the
- * client's own rows, and RLS keeps them so.
+ * read every row. `readOnly` (the preview) reads no messages and no unfinished
+ * workouts: they are the client's own rows, and RLS keeps them so.
  */
 export async function loadProgramPage(
   supabase: SupabaseClient,
@@ -85,7 +90,7 @@ export async function loadProgramPage(
     now?: Date;
   },
 ): Promise<ProgramPage | null> {
-  const [profile, programs, reviews, messages, workouts, pain] = await Promise.all([
+  const [profile, programs, reviews, messages, workouts, pain, running] = await Promise.all([
     supabase
       .from("profiles")
       .select("full_name, role, created_at, timezone")
@@ -118,6 +123,7 @@ export async function loadProgramPage(
           .returns<{ id: string; title: string; body: string | null; read: boolean; created_at: string }[]>(),
     loadWorkouts(supabase, clientId),
     loadPainReports(supabase, clientId),
+    readOnly ? { ready: false, copies: [] } : loadRunning(supabase, clientId),
   ]);
   if (programs.error) throw new Error("Could not load programs");
   if (reviews.error) throw new Error("Could not load program reviews");
@@ -183,6 +189,7 @@ export async function loadProgramPage(
   // Some programs are older than the account they were written for.
   const since = [profile.data?.created_at?.slice(0, 7), summaries.at(-1)?.monthStart.slice(0, 7)].filter((m): m is string => !!m).sort()[0];
   return {
+    loadedAt: now.getTime(),
     program: program && { id: program.id, monthStart: program.monthStart, until: until(program), days },
     monthStart: program?.monthStart ?? thisMonth,
     items: buildChat({
@@ -216,6 +223,7 @@ export async function loadProgramPage(
     homeMonth: isHome ? null : (pick.home?.monthStart ?? null),
     programIds: summaries.map((p) => p.id),
     records: { ready: workouts.ready, workouts: workouts.workouts, pain },
+    running,
     client: {
       id: clientId,
       name,

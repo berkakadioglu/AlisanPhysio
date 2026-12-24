@@ -1,4 +1,5 @@
 import {
+  accountWorkout,
   isFuture,
   isMissing,
   isUuid,
@@ -8,11 +9,17 @@ import {
   recordKey,
   RECORDS_PER_SEND,
   refusal,
+  RUNNING_COLUMNS,
+  runningRow,
   workoutRow,
+  type CopyAnswer,
   type DbError,
   type RecordItem,
+  type RunningItem,
+  type RunningRow,
 } from "@/lib/records";
 import { createClient } from "@/lib/supabase/server";
+import { knowsVersion, readKept, sameWork, type AccountWorkout } from "@/lib/workout-keep";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -22,7 +29,7 @@ const BODY_MAX = 1_500_000;
 const answer = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 /** One item with the client's own session: RLS decides, and every row names them. */
-async function write(db: Db, clientId: string, item: RecordItem): Promise<DbError | null> {
+async function write(db: Db, clientId: string, item: Exclude<RecordItem, RunningItem>): Promise<DbError | null> {
   switch (item.kind) {
     case "workout": {
       const { error } = await db.from("workouts").insert(workoutRow(clientId, item));
@@ -48,11 +55,52 @@ async function write(db: Db, clientId: string, item: RecordItem): Promise<DbErro
   }
 }
 
+/** What the account has of this workout is this phone's own, or was seen by it. */
+function isKnown(copy: AccountWorkout, item: RunningItem): boolean {
+  if (copy.changedAt !== item.at) return knowsVersion(item.known, copy.changedAt);
+  const [there, here] = [readKept(copy.raw), item.state && readKept(JSON.stringify(item.state))];
+  return !there || !here || sameWork(there, here);
+}
+
+/**
+ * The copy of an unfinished workout. The database itself lets no older one
+ * over a newer one and none back in once the workout is finished, without an
+ * error: then no row comes back. Another phone's work is not written over but
+ * handed to this one.
+ */
+async function writeCopy(db: Db, clientId: string, item: RunningItem): Promise<{ error: DbError } | { error: null; answer: CopyAnswer }> {
+  const there = () =>
+    db.from("running_workouts").select(RUNNING_COLUMNS).eq("id", item.id).eq("client_id", clientId).maybeSingle<RunningRow>();
+  const other = (row: RunningRow) => ({ error: null, answer: { is: "other", copy: accountWorkout(row) } }) as const;
+
+  const before = await there();
+  if (before.error) return { error: before.error };
+  if (before.data && !isKnown(accountWorkout(before.data), item)) return other(before.data);
+
+  if (item.state === null) {
+    const { error } = await db
+      .from("running_workouts")
+      .delete()
+      .eq("id", item.id)
+      .eq("client_id", clientId)
+      .lte("changed_at", new Date(item.at).toISOString());
+    return error ? { error } : { error, answer: { is: "saved" } };
+  }
+  const { data, error } = await db.from("running_workouts").upsert(runningRow(clientId, item), { onConflict: "id" }).select("id");
+  if (error) return { error };
+  if (data.length > 0) return { error, answer: { is: "saved" } };
+  const now = await there();
+  if (now.error) return { error: now.error };
+  return now.data ? other(now.data) : { error: null, answer: { is: "finished" } };
+}
+
 /**
  * The waiting list of a client's phone (lib/outbox). A plain request and not a
  * server action: it never touches the page that is open, and it may still be on
  * its way when the page goes. Answers with what arrived (`arrived`), so the
  * phone keeps the rest; what the database will never take counts as arrived.
+ * For the copy of an unfinished workout `copies` says what became of it: the
+ * screen says "Saved" only then.
  * `proxy.ts` sends a signed-out phone to /login, which the phone reads as "later".
  */
 export async function POST(request: Request) {
@@ -77,11 +125,26 @@ export async function POST(request: Request) {
   if (user.id !== body.client) return answer({ error: "client" }, 409);
 
   const arrived: string[] = [];
+  const copies: Record<string, CopyAnswer> = {};
   for (const raw of body.items.slice(0, RECORDS_PER_SEND)) {
     const item = recordFrom(raw);
     if (!item || isFuture(item, Date.now())) {
       const o = raw as { kind?: unknown; id?: unknown } | null;
-      if (typeof o?.kind === "string" && typeof o.id === "string") arrived.push(`${o.kind}:${o.id}`);
+      if (typeof o?.kind === "string" && typeof o.id === "string") {
+        arrived.push(`${o.kind}:${o.id}`);
+        if (o.kind === "running") copies[o.id] = { is: "none" };
+      }
+      continue;
+    }
+    if (item.kind === "running") {
+      const { error, ...done } = await writeCopy(db, user.id, item);
+      if (!error && "answer" in done) copies[item.id] = done.answer;
+      else if (error && (isMissing(error) || refusal(error) === "never")) {
+        // No place for it: the phone keeps it alone, and does not ask again and again.
+        copies[item.id] = { is: "none" };
+        if (!isMissing(error)) console.error("[records] refused", item.kind, error.code);
+      } else console.error("[records] not saved", item.kind, error?.code);
+      if (copies[item.id] && copies[item.id].is !== "other") arrived.push(recordKey(item));
       continue;
     }
     const error = await write(db, user.id, item);
@@ -93,5 +156,5 @@ export async function POST(request: Request) {
       console.error("[records] not saved", item.kind, error.code);
     }
   }
-  return answer({ arrived });
+  return answer({ arrived, copies });
 }

@@ -8,14 +8,15 @@
  *   session of a day) and `twa-workout-log:v1:<scope>` (the finished workouts,
  *   newest first). The scope is the program id (dashboard) or a hash of the
  *   link token (lib/workout-scope), never the token itself.
- * - `twa-outbox:v1:<client>` is what the server does not have yet (lib/outbox).
+ * - `twa-outbox:v1:<client>` is what the server does not have yet (lib/outbox),
+ *   `twa-copies:v1:<client>` which versions on the account this phone has.
  * - A session the old list left behind (v2) is read once and moves to v3 with
  *   its next save; round 1's `twa-workout:v1:` sessions are removed.
  * - Every call is wrapped: Safari private mode, a full quota or blocked site
  *   data only mean nothing is kept. What a stored session is worth today is
  *   decided by lib/workout-keep.
  */
-import { outboxKey, parseOutbox, serializeOutbox } from "@/lib/outbox";
+import { copiesKey, outboxKey, parseCopies, parseOutbox, serializeOutbox, type KnownCopies } from "@/lib/outbox";
 import type { RecordItem } from "@/lib/records";
 import {
   LEGACY_WORKOUT_PREFIX,
@@ -146,6 +147,25 @@ export function writeOutbox(clientId: string, items: readonly RecordItem[]): boo
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Which version of each unfinished workout's copy this phone has. Never throws. */
+export function readCopies(clientId: string): KnownCopies {
+  try {
+    return parseCopies(storage()?.getItem(copiesKey(clientId)));
+  } catch {
+    return {};
+  }
+}
+
+/** Null forgets them. Never throws. */
+export function writeCopies(clientId: string, copies: KnownCopies | null): void {
+  try {
+    if (copies) storage()?.setItem(copiesKey(clientId), JSON.stringify(copies));
+    else storage()?.removeItem(copiesKey(clientId));
+  } catch {
+    /* the page alone knows it */
   }
 }
 

@@ -22,6 +22,7 @@ import { PainSheet } from "@/components/pain/pain-parts";
 import type { PainDesk } from "@/components/pain/use-pain";
 import type { DayWorkouts } from "@/components/workout/use-day-workouts";
 import { useWakeLock } from "@/components/workout/use-wake-lock";
+import SaveLine, { type AccountNews } from "@/components/workout/save-line";
 import Sheet from "@/components/sheet";
 import { beep } from "./beep";
 import DeckDock from "./deck-dock";
@@ -46,7 +47,8 @@ export default function Deck({
   warmId,
   workouts,
   log,
-  saved,
+  preview,
+  account,
   pain = null,
   onClose,
 }: {
@@ -59,8 +61,10 @@ export default function Deck({
   workouts: DayWorkouts;
   /** Every finished workout that is known, of all programs: the week on the last screen. */
   log: readonly WorkoutLogEntry[];
-  /** False in the staff preview. */
-  saved: boolean;
+  /** The staff preview: nothing is recorded. */
+  preview: boolean;
+  /** What the account has of the running workouts; null where nothing goes there. */
+  account: AccountNews | null;
   /** "Hurts?"; null on the private link page. */
   pain?: PainDesk | null;
   onClose: () => void;
@@ -133,7 +137,8 @@ export default function Deck({
           session={session}
           workouts={workouts}
           log={log}
-          saved={saved}
+          preview={preview}
+          account={account}
           pain={pain}
           failed={failed}
           tapped={tap !== null}
@@ -167,7 +172,8 @@ function DeckBody({
   session,
   workouts,
   log,
-  saved,
+  preview,
+  account,
   pain,
   failed,
   tapped,
@@ -186,7 +192,8 @@ function DeckBody({
   session: WorkoutSession;
   workouts: DayWorkouts;
   log: readonly WorkoutLogEntry[];
-  saved: boolean;
+  preview: boolean;
+  account: AccountNews | null;
   pain: PainDesk | null;
   failed: ReadonlySet<string>;
   /** The exercise's video was tapped and may play. */
@@ -199,7 +206,8 @@ function DeckBody({
   onGesture: () => void;
   onClose: () => void;
 }) {
-  const { act, clock, finish } = workouts;
+  const { act, clock, finish, welcomed } = workouts;
+  const onWelcomed = useCallback(() => welcomed(dayIndex), [welcomed, dayIndex]);
   const [sheet, showSheet] = useState<OpenSheet | null>(null);
   const setSheet = useCallback(
     (next: OpenSheet | null) => {
@@ -332,7 +340,20 @@ function DeckBody({
           <button type="button" onClick={onClose} aria-label={t(lang, "deck.allDays")} className={styles.back} data-twa-back>
             <ChevronLeft aria-hidden strokeWidth={2.4} />
           </button>
-          <h1 className={styles.title}>{day.title}</h1>
+          <div className={styles.titles}>
+            <h1 className={styles.title}>{day.title}</h1>
+            {!finished && (
+              <SaveLine
+                lang={lang}
+                session={session}
+                preview={preview}
+                onPhone={workouts.onPhone(dayIndex)}
+                account={account}
+                welcome={open && workouts.pickedUp.has(dayIndex)}
+                onWelcomed={onWelcomed}
+              />
+            )}
+          </div>
           <Stopwatch
             lang={lang}
             session={session}
@@ -411,7 +432,7 @@ function DeckBody({
           lang={lang}
           entry={finished}
           log={log}
-          saved={saved}
+          saved={!preview}
           pain={pain?.asks ? reported : NO_REPORTS}
           onWords={(report) =>
             setSheet({ kind: "pain", position: hurts.findIndex((h) => h?.now?.id === report.id), words: true })

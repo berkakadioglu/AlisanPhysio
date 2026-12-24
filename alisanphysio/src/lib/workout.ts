@@ -236,6 +236,12 @@ export interface WorkoutSession {
   since: number | null;
   /** The last tick or untick, else the start, or the first skip before it. The auto-close uses it. */
   lastTickAt: number | null;
+  /**
+   * The last thing that was done: a tick, an undo, a skip, the stopwatch. Not
+   * a swipe. It only ever grows, whatever the phone's clock does: of two copies
+   * of this workout the one with the later change counts (lib/workout-keep).
+   */
+  changedAt: number | null;
   /** Ticked units per position, 0..units. */
   ticks: number[];
   /** Skipped today: optional ones, and any that hurt. */
@@ -290,6 +296,7 @@ export function newSession(asks: readonly ExerciseAsk[], at = 0): WorkoutSession
     baseMs: 0,
     since: null,
     lastTickAt: null,
+    changedAt: null,
     ticks: asks.map(() => 0),
     skipped: asks.map(() => false),
     at: Math.min(Math.max(0, at), Math.max(0, asks.length - 1)),
@@ -303,6 +310,10 @@ const inRange = (asks: readonly ExerciseAsk[], position: number) =>
 
 export const isStarted = (s: WorkoutSession): boolean => s.startedAt !== null;
 export const hasTicks = (s: WorkoutSession): boolean => s.ticks.some((n) => n > 0);
+/** Started, or an exercise was skipped: there is something to keep. */
+export const worthKeeping = (s: WorkoutSession): boolean => isStarted(s) || s.skipped.some(Boolean);
+/** Everything that was ticked is unticked again: nothing of it needs a copy. */
+export const isEmptied = (s: WorkoutSession): boolean => !hasTicks(s) && !s.skipped.some(Boolean) && s.lastTickAt !== s.startedAt;
 
 export const isComplete = (s: WorkoutSession, asks: readonly Pick<RecordAsk, "units">[], i: number): boolean =>
   (s.ticks[i] ?? 0) >= (asks[i]?.units ?? 1);
@@ -463,6 +474,12 @@ function leaveTimer(s: WorkoutSession, position: number, now: number): WorkoutSe
  * more actions. Every action first lets the timer catch up to its `now`.
  */
 export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks: readonly ExerciseAsk[]): WorkoutSession {
+  const next = step(session, action, asks);
+  const did = (["ticks", "skipped", "startedAt", "baseMs", "since"] as const).some((key) => next[key] !== session[key]);
+  return did ? { ...next, changedAt: Math.max(action.now, (session.changedAt ?? 0) + 1) } : next;
+}
+
+function step(session: WorkoutSession, action: WorkoutAction, asks: readonly ExerciseAsk[]): WorkoutSession {
   if (session.finishedAt !== null || asks.length === 0) return session;
   const now = action.now;
   const s = settle(session, asks, now);
@@ -731,6 +748,9 @@ export function workoutStorageKey(scope: string, dayNumber: number, version = WO
   return `twa-workout:v${version}:${scope}:${dayNumber}`;
 }
 
+/** The staff preview's own place on their device: never the client's workout, also on a shared one. */
+export const previewScope = (programId: string): string => `preview-${programId}`;
+
 /** twa-workout-log:v1:<scope>: the program's finished workouts, newest first (old and new entries). */
 export function workoutLogKey(scope: string): string {
   return `twa-workout-log:v1:${scope}`;
@@ -755,17 +775,23 @@ export function dayFingerprint(names: readonly string[]): string {
 export interface TrainedDay {
   title: string;
   asks: readonly RecordAsk[];
+  /** When the server read the program this day comes from: a page from before Alişan's last save knows less. */
+  asOf?: number;
 }
 
 export function serializeSession(s: WorkoutSession, fingerprint: string, day?: TrainedDay): string {
-  const kept = day && { title: day.title, asks: day.asks.map(({ key, name, units, optional, off }) => ({ key, name, units, optional, off })) };
+  const kept = day && {
+    title: day.title,
+    asks: day.asks.map(({ key, name, units, optional, off }) => ({ key, name, units, optional, off })),
+    ...(day.asOf !== undefined && { asOf: day.asOf }),
+  };
   return JSON.stringify({ v: WORKOUT_STORAGE_VERSION, fp: fingerprint, ...s, ...(kept && { day: kept }) });
 }
 
 /** The day kept with a stored workout and its fingerprint; null for one of the old list, or a broken one. */
 export function parseTrainedDay(raw: string): (TrainedDay & { fingerprint: string }) | null {
   const o = storedObject(raw);
-  const day = o?.day as { title?: unknown; asks?: unknown } | undefined;
+  const day = o?.day as { title?: unknown; asks?: unknown; asOf?: unknown } | undefined;
   if (typeof o?.fp !== "string" || !day || typeof day !== "object" || typeof day.title !== "string" || !Array.isArray(day.asks)) return null;
   const asks: RecordAsk[] = [];
   for (const row of day.asks as unknown[]) {
@@ -773,7 +799,7 @@ export function parseTrainedDay(raw: string): (TrainedDay & { fingerprint: strin
     if (typeof key !== "string" || typeof name !== "string" || !isInt(units, 1)) return null;
     asks.push({ key, name, units, optional: optional === true, off: off === true });
   }
-  return { title: day.title, asks, fingerprint: o.fp };
+  return { title: day.title, asks, fingerprint: o.fp, ...(isTime(day.asOf) && { asOf: day.asOf }) };
 }
 
 function storedObject(raw: string | null | undefined): Record<string, unknown> | null {
@@ -819,6 +845,7 @@ export function parseStoredSession(
       baseMs: 0,
       since: o.startedAt,
       lastTickAt: Math.max(o.startedAt, o.lastTickAt),
+      changedAt: Math.max(o.startedAt, o.lastTickAt),
       ticks,
       skipped: [...o.hidden],
       at: open ?? Math.max(0, first),
@@ -845,6 +872,8 @@ export function parseStoredSession(
     baseMs: o.baseMs,
     since: o.since as number | null,
     lastTickAt: o.lastTickAt as number | null,
+    // One from before it was kept: its last tick was its last change.
+    changedAt: isTime(o.changedAt) ? o.changedAt : ((o.lastTickAt ?? o.startedAt) as number | null),
     ticks,
     skipped: [...o.skipped],
     at: Math.min(o.at, n - 1),

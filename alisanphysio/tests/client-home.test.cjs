@@ -86,7 +86,7 @@ const loadWith = async (tables, input = {}) => {
 
 test("the loader only reads, and only this client's rows", async () => {
   const { page, calls } = await loadWith(TABLES);
-  const scope = { profiles: "id", programs: "client_id", program_reviews: "client_id", notifications: "user_id", workouts: "client_id", pain_reports: "client_id" };
+  const scope = { profiles: "id", programs: "client_id", program_reviews: "client_id", notifications: "user_id", workouts: "client_id", pain_reports: "client_id", running_workouts: "client_id" };
   assert.deepEqual([...new Set(calls.map((c) => c.table))].sort(), ["exercises", "program_adjustments", ...Object.keys(scope)].sort());
   for (const call of calls) {
     for (const write of ["insert", "update", "upsert", "delete", "rpc"]) assert.equal(call.methods.includes(write), false, `${call.table} ${write}`);
@@ -141,9 +141,30 @@ test("two programs in December: the newer one is the home, the older one says un
   assert.equal((await loadWith(TABLES, { now })).page.program.until, null);
 });
 
-test("the staff preview never asks for the client's messages", async () => {
+test("the unfinished workouts on the account come along, of every program; without the table (before 0027) none, and no error", async () => {
+  const row = { id: "w1", program_id: NOV, day_number: 2, state: { v: 3, ticks: [1] }, changed_at: "2026-12-10T08:00:00.123+00:00" };
+  const { page } = await loadWith({ ...TABLES, running_workouts: [row] });
+  assert.deepEqual(page.running, { ready: true, copies: [{ id: "w1", program: NOV, dayNumber: 2, raw: JSON.stringify(row.state), changedAt: Date.parse("2026-12-10T08:00:00.123Z") }] });
+
+  const { loadRunning } = require("../src/lib/records-data.ts");
+  const answers = (error) => ({ from: () => new Proxy({}, { get: (_, name) => (name === "then" ? (resolve) => resolve({ data: null, error }) : undefined) ?? (() => answers(error).from()) }) });
+  const error = console.error;
+  const written = [];
+  console.error = (...args) => written.push(args);
+  try {
+    assert.deepEqual(await loadRunning(answers({ code: "PGRST205" }), CLIENT), { ready: false, copies: [] });
+    assert.deepEqual(written, []);
+    assert.deepEqual(await loadRunning(answers({ code: "57014" }), CLIENT), { ready: true, copies: [] }, "only not read this time");
+    assert.equal(written.length, 1);
+  } finally {
+    console.error = error;
+  }
+});
+
+test("the staff preview never asks for the client's messages, nor for their unfinished workouts", async () => {
   const { page, calls } = await loadWith(TABLES, { readOnly: true, base: `/admin/clients/${CLIENT}/view` });
-  assert.equal(calls.some((c) => c.table === "notifications"), false);
+  assert.equal(calls.some((c) => c.table === "notifications" || c.table === "running_workouts"), false);
+  assert.deepEqual(page.running, { ready: false, copies: [] });
   assert.equal(page.items.some((i) => i.kind === "message"), false);
   assert.doesNotMatch(JSON.stringify(page.items), /"\/dashboard/);
 });

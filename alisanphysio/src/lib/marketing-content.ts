@@ -1005,8 +1005,8 @@ export const MARKETING = {
       {
         heading: { en: "Your workouts", tr: "Antrenmanların" },
         body: {
-          en: "If you train with a program here, we keep the days you opened it and the workouts you finish: when, how long and which exercises. In the app only you and Alişan see them. Ask him to remove them and he will.",
-          tr: "Buradaki bir programla çalışıyorsan, programı açtığın günleri ve bitirdiğin antrenmanları tutuyoruz: ne zaman, ne kadar sürdü ve hangi hareketler. Uygulamada bunları yalnızca sen ve Alişan görür. Silinmesini istersen ona söylemen yeter.",
+          en: "If you train with a program here, we keep the days you opened it and your workouts, an unfinished one too: when, how long and which exercises. In the app only you and Alişan see them. Ask him to remove them and he will.",
+          tr: "Buradaki bir programla çalışıyorsan, programı açtığın günleri ve antrenmanlarını, yarım kalanı da tutuyoruz: ne zaman, ne kadar sürdü ve hangi hareketler. Uygulamada bunları yalnızca sen ve Alişan görür. Silinmesini istersen ona söylemen yeter.",
         },
       },
       {

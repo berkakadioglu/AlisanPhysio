@@ -3,11 +3,12 @@
 /**
  * The finished workouts of programs that are not open, from this phone: the
  * week counts every program. A workout that was forgotten in one of them (the
- * last evening of a month) is written down on the way.
+ * last evening of a month), here or on another phone, is written down on the
+ * way; one that is still going waits where it is.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addLogEntry, type WorkoutLogEntry } from "@/lib/workout";
-import { closeForgotten } from "@/lib/workout-keep";
+import { closeForgotten, meet, readKept, type AccountWorkout, type KnownVersions, type StoredWorkout } from "@/lib/workout-keep";
 import { recordId } from "./record-id";
 import { isWorkoutKey, readStoredWorkouts, readWorkoutLog, removeStoredWorkout, writeWorkoutLog } from "./workout-storage";
 
@@ -18,8 +19,22 @@ export interface PhoneWorkout {
 
 const NONE: readonly PhoneWorkout[] = [];
 
-/** `programs` must keep its identity while it means the same. Empty until the phone was read. */
-export function usePhoneLogs(programs: readonly string[], onClosed: (program: string, entry: WorkoutLogEntry) => void): readonly PhoneWorkout[] {
+/** The account's copies, for programs that are not open (use-account-side does it for the open one). */
+export interface OtherCopies {
+  copies: () => AccountWorkout[];
+  unsent: () => ReadonlyMap<string, KnownVersions>;
+  /** The finished workouts the server knows. */
+  finished: ReadonlySet<string>;
+  /** Forgotten with nothing ticked: nothing to write down. */
+  drop: (copy: AccountWorkout) => void;
+}
+
+/** `programs` and `account` must keep their identity while they mean the same. Empty until the phone was read. */
+export function usePhoneLogs(
+  programs: readonly string[],
+  onClosed: (program: string, entry: WorkoutLogEntry) => void,
+  account: OtherCopies | null = null,
+): readonly PhoneWorkout[] {
   const [found, setFound] = useState(NONE);
   const onClosedRef = useRef(onClosed);
   useEffect(() => {
@@ -29,20 +44,36 @@ export function usePhoneLogs(programs: readonly string[], onClosed: (program: st
   const read = useCallback(() => {
     const all: PhoneWorkout[] = [];
     const fresh: PhoneWorkout[] = [];
+    const now = Date.now();
+    const copies = account?.copies() ?? [];
     for (const program of programs) {
-      const { closed, gone } = closeForgotten(readStoredWorkouts(program), Date.now(), recordId);
       let log = readWorkoutLog(program);
-      for (const entry of closed) {
-        log = addLogEntry(log, entry);
-        fresh.push({ program, entry });
+      const phone = readStoredWorkouts(program);
+      const theirs = copies.filter((copy) => copy.program === program);
+      const finished = new Set([...(account?.finished ?? []), ...log.map((entry) => entry.id ?? "")]);
+      const met = account ? meet(phone, theirs, { days: [], finished, unsent: account.unsent(), now }).workouts : phone;
+      const nameOf = ({ raw }: StoredWorkout) => readKept(raw)?.session.id ?? raw;
+      /** What is still going stays on the phone as it is until its program is opened. */
+      const going = new Set<string>();
+      let wrote = false;
+      for (const one of met) {
+        const { closed, gone } = closeForgotten([one], now, recordId);
+        if (!gone.length) going.add(nameOf(one));
+        for (const entry of closed) {
+          log = addLogEntry(log, entry);
+          fresh.push({ program, entry });
+          wrote = true;
+        }
+        const copy = theirs.find(({ raw }) => raw === one.raw);
+        if (gone.length && !closed.length && copy) account?.drop(copy);
       }
-      if (closed.length) writeWorkoutLog(program, log);
-      for (const dayNumber of gone) removeStoredWorkout(program, dayNumber);
+      if (wrote) writeWorkoutLog(program, log);
+      for (const one of phone) if (!going.has(nameOf(one))) removeStoredWorkout(program, one.dayNumber);
       for (const entry of log) all.push({ program, entry });
     }
     setFound(all.length ? all : NONE);
     for (const { program, entry } of fresh) onClosedRef.current(program, entry);
-  }, [programs]);
+  }, [programs, account]);
 
   useEffect(() => {
     if (!programs.length) return;

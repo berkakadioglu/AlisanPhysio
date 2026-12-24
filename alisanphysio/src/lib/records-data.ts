@@ -7,7 +7,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAdjustments, type Adjustment } from "@/lib/adjustments";
 import { PAIN_COLUMNS, painReport, type PainReport, type PainRow } from "@/lib/pain";
-import { isMissing, type DbError } from "@/lib/records";
+import { accountWorkout, isMissing, RUNNING_COLUMNS, type DbError, type RunningRow } from "@/lib/records";
+import type { AccountWorkout } from "@/lib/workout-keep";
 import type { TrainedWorkout } from "@/lib/client-training";
 import { asExercises, type WorkoutLogEntry } from "@/lib/workout";
 
@@ -19,6 +20,7 @@ export interface KnownWorkout {
 }
 
 const WORKOUTS_MAX = 200;
+const RUNNING_MAX = 30;
 const REPORTS_MAX = 60;
 
 function noted(what: string, error: DbError | null): boolean {
@@ -66,6 +68,21 @@ export async function loadWorkouts(supabase: SupabaseClient, clientId: string): 
       },
     })),
   };
+}
+
+/**
+ * The unfinished workouts on the account, for the signed-in client's own pages
+ * only (RLS gives them to nobody else). `ready` is false before migration 0027.
+ */
+export async function loadRunning(supabase: SupabaseClient, clientId: string): Promise<{ ready: boolean; copies: AccountWorkout[] }> {
+  const { data, error } = await supabase
+    .from("running_workouts")
+    .select(RUNNING_COLUMNS)
+    .eq("client_id", clientId)
+    .order("changed_at", { ascending: false })
+    .limit(RUNNING_MAX)
+    .returns<RunningRow[]>();
+  return { ready: noted("unfinished workouts", error), copies: (data ?? []).map(accountWorkout) };
 }
 
 export interface TrainingRecords {

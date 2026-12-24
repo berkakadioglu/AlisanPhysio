@@ -14,7 +14,7 @@ import { t, type Lang } from "@/lib/i18n";
 import { closeForgotten } from "@/lib/workout-keep";
 import { recordWorkout, sendRecords } from "./outbox";
 import { recordId } from "./record-id";
-import { forgetWorkouts, readStoredWorkouts } from "./workout-storage";
+import { forgetWorkouts, readStoredWorkouts, writeCopies } from "./workout-storage";
 
 const WAIT_MS = 4000;
 
@@ -58,6 +58,7 @@ export default function SignOutForm({
                 for (const entry of closed) recordWorkout(client!, program, entry, true);
               }
               forgetWorkouts(forget);
+              if (client) writeCopies(client, null);
               throw redirect;
             }
             toast.error(t(lang, "account.failed"));

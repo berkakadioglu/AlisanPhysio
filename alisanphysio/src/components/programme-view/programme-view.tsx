@@ -57,7 +57,8 @@ export default function ProgrammeView({
           warmId={warmId}
           workouts={workouts}
           log={workouts.log}
-          saved={workoutScope !== null}
+          preview={false}
+          account={null}
           onClose={closeDay}
         />
       )}

@@ -73,8 +73,8 @@ subdirectory — run all commands from there.
     in, and staff only for `/admin`.
   - `app/globals.css` — design tokens (CSS variables) that are the single source
     of truth for all colors and drive both light and dark modes.
-- `supabase/migrations` holds `0001`–`0026` (0024 usernames, 0025 training
-  records, pain reports, adjustments); `supabase/seed_*.sql` are manual
+- `supabase/migrations` holds `0001`–`0027` (0024 usernames, 0025 training
+  records, pain reports, adjustments, 0027 the copy of an unfinished workout); `supabase/seed_*.sql` are manual
   seed files. **Migrations are hand-run in order** by the maintainer in the
   Supabase SQL editor. Write new ones as numbered files and say exactly what to
   run — do not attempt to apply them yourself.
@@ -163,6 +163,17 @@ subdirectory — run all commands from there.
   workout waits in the outbox until the server has it and carries its own id, so
   sending it twice is harmless. What was ticked is never thrown away, also not
   when Alişan changed the day meanwhile (`lib/workout-keep.ts`).
+- **The account has a copy of the unfinished workout** (0027), sent with every
+  change. `meet()` in `lib/workout-keep.ts` alone decides what counts when phone
+  and account differ. A copy in the outbox says which versions on the account
+  are in it (`known`: up to the last confirmed one, plus those sent since), and
+  the route hands any other version back instead of writing over it. Only the
+  signed-in client's own pages read or write it: not staff, not `/p`.
+- **The screen says "Saved" only for a change the account confirmed**
+  (`lib/save-state.ts`); everything else says where it really is.
+- **The staff preview remembers** its running workout on that device under
+  `previewScope(programId)`, and nothing of it reaches the server, the log, the
+  week or "Last done".
 - **One player.** A workout has a single YouTube iframe that changes its video;
   never one per exercise. A video plays only from the client's tap until the next
   thing happens (swipe, sheet, days, background), and every start is muted, so

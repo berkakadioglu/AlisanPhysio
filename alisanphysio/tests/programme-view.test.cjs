@@ -38,11 +38,11 @@ test("no total exercise count anywhere in the view; days by number, never by id"
     assert.doesNotMatch(read(`components/programme-view/${rel}`), /day\.id|exercises\.length\}/, rel);
   }
   const hook = read("components/workout/use-day-workouts.ts");
-  assert.match(hook, /takeUp\(.*daysNow, now, recordId\)/);
+  assert.match(hook, /takeUp\(workouts, daysNow, now, recordId\)/);
   assert.match(hook, /dayNumber: /);
   assert.doesNotMatch(hook, /day\.id|exercise\.id/);
-  assert.match(read("components/programme-view/use-programme.ts"), /useDayWorkouts\(\{ days, scope: workoutScope, known, onRecord \}\)/, "the storage scope reaches the hook");
-  assert.match(read("components/client-home/client-home.tsx"), /saved=\{!readOnly\}/, "the staff preview never says that something was saved");
+  assert.match(read("components/programme-view/use-programme.ts"), /useDayWorkouts\(\{ days, scope: workoutScope, preview, known, account, onRecord, asOf, onBehind \}\)/, "the storage scope reaches the hook");
+  assert.match(read("components/client-home/client-home.tsx"), /preview=\{readOnly\}/, "the staff preview never says that something was saved");
 });
 
 test("iPhone plays the video inline: playsinline=1 on every YouTube embed, click-to-load kept", () => {

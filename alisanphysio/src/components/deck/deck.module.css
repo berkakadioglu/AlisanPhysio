@@ -7,7 +7,7 @@
   --e: cubic-bezier(0.2, 0.8, 0.2, 1);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
-  --bar: 56px;
+  --bar: 60px;
   --rail: 88px;
   --head: calc(var(--safe-t) + var(--bar) + var(--rail));
   /* A wide video: edge to edge, never more than about half of the screen. */
@@ -124,14 +124,56 @@
   width: 22px;
   height: 22px;
 }
-.title {
+.titles {
   flex: 1;
   min-width: 0;
+  line-height: 1.2;
+}
+.title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 16px;
   font-weight: 700;
+}
+/* What became of the last tick. */
+.save {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 17px;
+  animation: save 0.5s var(--e);
+}
+.save svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--brand);
+}
+.save span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.save[data-twa-save="back"],
+.save[data-twa-save="none"] {
+  color: var(--text);
+  font-weight: 700;
+}
+/* The one that must be read whole. */
+.save[data-twa-save="none"] span {
+  font-size: 12.5px;
+  line-height: 14px;
+  white-space: normal;
+}
+@keyframes save {
+  40% {
+    color: var(--text);
+    transform: translateX(2px);
+  }
 }
 .watch {
   flex: none;
@@ -1196,6 +1238,27 @@
   }
   .arrow {
     width: 44px;
+  }
+  /* Room for "Saved on this phone" beside the stopwatch. */
+  .bar {
+    gap: 2px;
+    padding: 0 4px 0 2px;
+  }
+  .watch {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .finish {
+    padding: 0 6px;
+  }
+  .save {
+    font-size: 12px;
+  }
+}
+@media (max-width: 345px) {
+  .save span {
+    line-height: 13px;
+    white-space: normal;
   }
 }
 

@@ -7,6 +7,7 @@
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import Deck from "@/components/deck/deck";
 import { usePain } from "@/components/pain/use-pain";
@@ -14,15 +15,16 @@ import DayCards from "@/components/programme-view/day-cards";
 import { useProgramme } from "@/components/programme-view/use-programme";
 import WeekDots from "@/components/week-dots";
 import WhatsAppIcon from "@/components/whatsapp-icon";
-import { record, recordWorkout, useOutbox } from "@/components/workout/outbox";
-import { usePhoneLogs } from "@/components/workout/use-phone-logs";
+import { accountCopies, dropCopy, record, recordWorkout, unsentCopies, useOutbox } from "@/components/workout/outbox";
+import { useAccountSide } from "@/components/workout/use-account-side";
+import { usePhoneLogs, type OtherCopies } from "@/components/workout/use-phone-logs";
 import { BRAND, coachWhatsAppUrl, pageTitle } from "@/lib/brand";
 import { formatMonth, t, type Lang } from "@/lib/i18n";
 import { programName, untilText } from "@/lib/month-programs";
 import type { PainReport } from "@/lib/pain";
 import type { ProgramPage } from "@/lib/program-home-data";
 import { localDay, monthName, trainingWeek, weekCountText } from "@/lib/week";
-import { mergeLogs, type WorkoutLogEntry } from "@/lib/workout";
+import { mergeLogs, previewScope, type WorkoutLogEntry } from "@/lib/workout";
 import AccountMenu from "./account-menu";
 import { AboutBubble, Bubble, DayChip, LineBubble, MessageBubble, NoteBubble, PainBubble } from "./bubbles";
 import CoachAvatar from "./coach-avatar";
@@ -32,6 +34,8 @@ import styles from "./client-home.module.css";
 
 const NOTHING: readonly string[] = [];
 const NO_DAYS: never[] = [];
+/** The program is asked for again at most this often. */
+const REFRESH_PAUSE_MS = 5000;
 const COACH_NAME = BRAND.trainerName.split(" ")[0];
 const ROUND = "grid size-[46px] flex-none place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand";
 const PILL =
@@ -55,7 +59,7 @@ export default function ClientHome({
   /** Who built the site, at the foot of the menu. */
   credit?: ReactNode;
 }) {
-  const { program, client, records } = page;
+  const { program, client, records, running: onAccount } = page;
   const days = program?.days ?? NO_DAYS;
   const programId = program?.id ?? null;
   /** Whose records go to the server: a client's own. Nothing of staff is recorded. */
@@ -73,12 +77,29 @@ export default function ClientHome({
     [recorder],
   );
   const onRecord = useCallback((entry: WorkoutLogEntry) => programId && onRecordOf(programId, entry), [onRecordOf, programId]);
+  // The unfinished workouts on the account: only for the client's own pages, and once the database has a place for them.
+  const copies = recorder && records.ready && onAccount.ready ? onAccount.copies : null;
+  const { saved, stuck, noPlace, news } = outbox;
+  const account = useAccountSide({ client: recorder, program: programId, loaded: copies, news });
+  const accountNews = useMemo(() => (account && !noPlace ? { saved, trouble: stuck } : null), [account, noPlace, saved, stuck]);
+  const router = useRouter();
+  const asked = useRef(0);
+  const onBehind = useCallback(() => {
+    if (Date.now() - asked.current < REFRESH_PAUSE_MS) return;
+    asked.current = Date.now();
+    router.refresh();
+  }, [router]);
   const { open, openDay, closeDay, workouts, states, today, warmId } = useProgramme({
     title: pageTitle(t(lang, "dash.tab.programme")),
     days,
-    workoutScope: readOnly ? null : programId,
+    // The staff preview remembers its workout too, in a place where it never meets the client's.
+    workoutScope: readOnly ? programId && previewScope(programId) : programId,
+    preview: readOnly,
     known,
+    account,
     onRecord,
+    asOf: page.loadedAt,
+    onBehind,
   });
   const pain = usePain({
     client: recorder,
@@ -93,7 +114,16 @@ export default function ClientHome({
   const isOpen = open !== null;
   // The week counts every program: this one, the others on this phone, and the server's.
   const otherIds = useMemo(() => (readOnly ? NOTHING : page.programIds.filter((id) => id !== programId)), [readOnly, page.programIds, programId]);
-  const others = usePhoneLogs(otherIds, onRecordOf);
+  const otherCopies = useMemo<OtherCopies | null>(() => {
+    if (!recorder || !copies) return null;
+    return {
+      copies: () => accountCopies(recorder, copies),
+      unsent: () => unsentCopies(recorder),
+      finished: new Set(records.workouts.map((w) => w.entry.id ?? "")),
+      drop: ({ id, program, dayNumber, changedAt }) => dropCopy(recorder, program, { id, dayNumber, changedAt }),
+    };
+  }, [recorder, copies, records.workouts]);
+  const others = usePhoneLogs(otherIds, onRecordOf, otherCopies);
   const everything = useMemo(
     () => mergeLogs([...workouts.log, ...others.map((o) => o.entry)], records.workouts.map((w) => w.entry)),
     [workouts.log, others, records.workouts],
@@ -315,7 +345,7 @@ export default function ClientHome({
       )}
 
       {days.length > 0 && (
-        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} log={everything} saved={!readOnly} pain={pain} onClose={closeDay} />
+        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} log={everything} preview={readOnly} account={accountNews} pain={pain} onClose={closeDay} />
       )}
     </main>
   );

@@ -1,15 +1,17 @@
 /**
- * What a client's phone sends to the server: finished workouts, opened days,
- * pain reports. Every item can be sent twice without harm. Both sides use this
+ * What a client's phone sends to the server: finished workouts, a copy of the
+ * unfinished one, opened days, pain reports. Every item can be sent twice without harm. Both sides use this
  * file: the phone reads its waiting list with it, the server (route
  * dashboard/records) checks what arrived before any of it becomes a row. Pure.
  */
 import { isPainLevel, type PainDraft } from "@/lib/pain";
 import { localDay } from "@/lib/week";
-import { parseLogEntry, type WorkoutLogEntry } from "@/lib/workout";
+import { isEmptied, parseLogEntry, serializeSession, type WorkoutLogEntry } from "@/lib/workout";
+import { readKept, type AccountWorkout, type KnownVersions, type StoredWorkout } from "@/lib/workout-keep";
 
 export type RecordItem =
   | { kind: "workout"; id: string; program: string; day: string; entry: WorkoutLogEntry }
+  | RunningItem
   | { kind: "open"; id: string; program: string; day: string }
   | { kind: "pain"; id: string; report: PainDraft }
   /** "Fine today" on an earlier report. */
@@ -17,11 +19,43 @@ export type RecordItem =
   /** The client removed a report. */
   | { kind: "gone"; id: string };
 
+/**
+ * The copy of an unfinished workout for the account (migration 0027): the
+ * newest state replaces the one that waits.
+ */
+export interface RunningItem {
+  kind: "running";
+  /** The workout's own id, which its record will have too. */
+  id: string;
+  program: string;
+  dayNumber: number;
+  /** Its last change (WorkoutSession.changedAt). */
+  at: number;
+  /** As the phone keeps it (serializeSession); null when everything was unticked: the copy goes. */
+  state: object | null;
+  /** The versions on the account that are in it. Any other one is another phone's work and is not written over. */
+  known: KnownVersions;
+}
+
+/** What became of a copy. Only "saved" lets the screen say so. */
+export type CopyAnswer =
+  | { is: "saved" }
+  /** The database has no place for it (yet), or never takes it: the phone alone keeps it. */
+  | { is: "none" }
+  /** Finished meanwhile, on another phone or in another tab. */
+  | { is: "finished" }
+  /** Another phone went on with it: its version, to be put together with this one. */
+  | { is: "other"; copy: AccountWorkout };
+
 /** Items in one request. */
 export const RECORDS_PER_SEND = 25;
 export const WORDS_MAX = 1000;
 const NAME_MAX = 300;
 const EXERCISES_MAX = 200;
+/** The table takes 100 KB, written out with spaces. */
+const STATE_MAX = 60_000;
+/** So many changes may wait for an answer; of more, the last ones count. */
+const SENT_MAX = 100;
 const DAY_MS = 86_400_000;
 
 export const recordKey = (item: Pick<RecordItem, "kind" | "id">): string => `${item.kind}:${item.id}`;
@@ -59,6 +93,60 @@ export const isSendable = (entry: WorkoutLogEntry): boolean =>
 export const workoutItem = (program: string, entry: WorkoutLogEntry): RecordItem | null =>
   isSendable(entry) ? { kind: "workout", id: entry.id!, program, day: localDay(entry.finishedAt), entry } : null;
 
+/** A running workout as the phone keeps it, on its way to the account; null for one without an id (only looked at). */
+export function runningItem(program: string, { dayNumber, raw }: StoredWorkout, upTo = 0): RunningItem | null {
+  const session = readKept(raw)?.session;
+  if (!session?.id || session.changedAt === null) return null;
+  const state = isEmptied(session) ? null : (JSON.parse(raw) as object);
+  return { kind: "running", id: session.id, program, dayNumber, at: session.changedAt, state, known: { upTo, sent: [] } };
+}
+
+/** What the next state of a waiting copy knows: the waiting one may have reached the account without this phone hearing of it. */
+export function knownBy(waiting: Pick<RunningItem, "at" | "known">, upTo = 0): KnownVersions {
+  const base = Math.max(waiting.known.upTo, upTo);
+  return { upTo: base, sent: [...new Set([...waiting.known.sent, waiting.at])].filter((at) => at > base).slice(-SENT_MAX) };
+}
+
+/** Checked by reading it as the phone would, and written anew from that: nothing else gets in. */
+function runningFrom(o: Record<string, unknown>): RunningItem | null {
+  if (!isUuid(o.id) || !isUuid(o.program) || !isDayNumber(o.dayNumber) || !isTime(o.at)) return null;
+  const { upTo, sent } = (o.known ?? {}) as Record<string, unknown>;
+  if (!(upTo === 0 || isTime(upTo)) || !Array.isArray(sent) || sent.length > SENT_MAX || !sent.every(isTime)) return null;
+  const item = { kind: "running" as const, id: o.id, program: o.program, dayNumber: o.dayNumber, at: o.at, known: { upTo, sent } };
+  if (o.state === null) return { ...item, state: null };
+  const raw = o.state && typeof o.state === "object" ? JSON.stringify(o.state) : "";
+  const kept = raw.length <= STATE_MAX ? readKept(raw) : null;
+  if (!kept || kept.session.id !== o.id || kept.session.changedAt !== o.at || kept.day.asks.length > EXERCISES_MAX) return null;
+  return { ...item, state: JSON.parse(serializeSession(kept.session, kept.day.fingerprint, kept.day)) as object };
+}
+
+export const runningRow = (clientId: string, item: RunningItem) => ({
+  id: item.id,
+  client_id: clientId,
+  program_id: item.program,
+  day_number: item.dayNumber,
+  state: item.state,
+  changed_at: iso(item.at),
+});
+
+export const RUNNING_COLUMNS = "id, program_id, day_number, state, changed_at";
+
+export interface RunningRow {
+  id: string;
+  program_id: string;
+  day_number: number;
+  state: unknown;
+  changed_at: string;
+}
+
+export const accountWorkout = (row: RunningRow): AccountWorkout => ({
+  id: row.id,
+  program: row.program_id,
+  dayNumber: row.day_number,
+  raw: JSON.stringify(row.state),
+  changedAt: Date.parse(row.changed_at),
+});
+
 function painFrom(v: unknown): PainDraft | null {
   if (!v || typeof v !== "object") return null;
   const r = v as Record<string, unknown>;
@@ -91,6 +179,8 @@ export function recordFrom(v: unknown): RecordItem | null {
       if (!entry || !isSendable(entry) || entry.id !== o.id || !isUuid(o.program) || !isDay(o.day)) return null;
       return { kind: "workout", id: entry.id!, program: o.program, day: o.day, entry };
     }
+    case "running":
+      return runningFrom(o);
     case "open":
       if (!isUuid(o.program) || !isDay(o.day)) return null;
       return { kind: "open", id: `${o.program}:${o.day}`, program: o.program, day: o.day };
@@ -147,7 +237,8 @@ export function painInsert(clientId: string, r: PainDraft) {
 
 /** A time from a phone whose clock is wrong by more than a day is not written down. */
 export const isFuture = (item: RecordItem, now: number): boolean => {
-  const at = item.kind === "workout" ? item.entry.finishedAt : item.kind === "pain" ? item.report.at : item.kind === "fine" ? item.at : 0;
+  const at =
+    item.kind === "workout" ? item.entry.finishedAt : item.kind === "pain" ? item.report.at : item.kind === "fine" || item.kind === "running" ? item.at : 0;
   return at > now + DAY_MS;
 };
 
@@ -166,6 +257,6 @@ export function refusal(error: DbError): "later" | "never" {
   return /^(22|23|42501$)/.test(code) ? "never" : "later";
 }
 
-/** The table or a column of migration 0025 is missing. */
+/** The table or a column is missing: its migration has not run yet. */
 export const isMissing = (error: DbError | null | undefined): boolean =>
   ["PGRST205", "PGRST204", "PGRST202", "PGRST200", "42P01", "42703"].includes(error?.code ?? "");

@@ -178,6 +178,7 @@ test("a new session: nothing started, nothing ticked, the first exercise", () =>
     baseMs: 0,
     since: null,
     lastTickAt: null,
+    changedAt: null,
     ticks: [0, 0, 0, 0, 0, 0],
     skipped: [false, false, false, false, false, false],
     at: 0,
