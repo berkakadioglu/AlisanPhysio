@@ -69,7 +69,7 @@ test("Turkish on the public funnel speaks as 'sen' (home, booking, assessment fo
   // Spot checks of the given copy.
   assert.equal(hero.headline.tr[1], "Fizyoterapist koçluğunda.");
   assert.equal(fmsCopy("tr").book.confirm, "Görüşmemi onayla");
-  assert.equal(fmsCopy("tr").book.booked, "Görüşmen alındı ✓");
+  assert.equal(fmsCopy("tr").book.booked, "Görüşmen alındı");
 });
 
 test("the amount is written once, in the pricing config", () => {

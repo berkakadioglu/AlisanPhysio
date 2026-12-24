@@ -693,6 +693,8 @@ const en: Dict = {
   "notif.cat.feedback": "Feedback request",
   "notif.cat.pain": "Pain report",
   "notif.pain": "{name} reported pain",
+  "notif.cat.call": "Free call",
+  "notif.call": "{name} booked a free call",
   "notif.cat.other": "Other",
 
   // Toasts
@@ -2137,6 +2139,8 @@ const tr: Dict = {
   "notif.cat.feedback": "Değerlendirme talebi",
   "notif.cat.pain": "Ağrı bildirimi",
   "notif.pain": "{name} ağrı bildirdi",
+  "notif.cat.call": "Ücretsiz görüşme",
+  "notif.call": "{name} ücretsiz görüşme aldı",
   "notif.cat.other": "Diğer",
 
   // Toasts

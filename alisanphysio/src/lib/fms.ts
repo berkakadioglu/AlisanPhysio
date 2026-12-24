@@ -29,17 +29,20 @@ function minutes(value: string) {
   if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(value)) return NaN;
   return Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 }
-export function validFmsSettings(s: FmsSettings): boolean {
-  if (!s || typeof s.timezone !== "string" || !isValidTimeZone(s.timezone) || typeof s.fms_enabled !== "boolean" || !Array.isArray(s.fms_days)) return false;
+const isWhole = (n: unknown, from: number, to: number): boolean => Number.isInteger(n) && (n as number) >= from && (n as number) <= to;
+/** What is wrong with the settings, so that the page can say it; null when they can be saved. */
+export type FmsProblem = "timezone" | "days" | "length" | "order" | "fit" | "notice" | "ahead";
+export function fmsSettingsProblem(s: FmsSettings): FmsProblem | null {
+  if (!s || typeof s.timezone !== "string" || !isValidTimeZone(s.timezone) || typeof s.fms_enabled !== "boolean") return "timezone";
+  if (!Array.isArray(s.fms_days) || s.fms_days.length === 0 || !s.fms_days.every(d => isWhole(d, 1, 7)) || new Set(s.fms_days).size !== s.fms_days.length) return "days";
+  if (!isWhole(s.fms_slot_min, 5, 180) || s.fms_slot_min % 5 !== 0) return "length";
   const span = minutes(s.fms_window_end) - minutes(s.fms_window_start);
-  return s.fms_days.length > 0 && s.fms_days.length <= 7
-    && s.fms_days.every(d => Number.isInteger(d) && d >= 1 && d <= 7)
-    && new Set(s.fms_days).size === s.fms_days.length
-    && Number.isInteger(s.fms_slot_min) && s.fms_slot_min >= 5 && s.fms_slot_min <= 180 && s.fms_slot_min % 5 === 0
-    && span > 0 && span % s.fms_slot_min === 0
-    && Number.isInteger(s.fms_min_notice_hours) && s.fms_min_notice_hours >= 0 && s.fms_min_notice_hours <= 720
-    && Number.isInteger(s.fms_horizon_days) && s.fms_horizon_days >= 1 && s.fms_horizon_days <= 90;
+  if (!(span > 0)) return "order";
+  if (span % s.fms_slot_min !== 0) return "fit";
+  if (!isWhole(s.fms_min_notice_hours, 0, 720)) return "notice";
+  return isWhole(s.fms_horizon_days, 1, 90) ? null : "ahead";
 }
+export const validFmsSettings = (s: FmsSettings): boolean => fmsSettingsProblem(s) === null;
 
 /** Resolve each day's wall-clock slot independently; never add 24h to UTC. */
 export function generateFmsSlots(settings: FmsSettings, booked: Pick<FmsBooking, "starts_at" | "duration_min">[], now = new Date()): FmsSlot[] {
@@ -65,14 +68,6 @@ export function generateFmsSlots(settings: FmsSettings, booked: Pick<FmsBooking,
     }
   }
   return result;
-}
-
-/** How many open days the home page shows before "More days": two rows of four. */
-export const FIRST_DAYS = 8;
-
-/** The days to show, and whether "More days" still has some to add. */
-export function firstDays<T>(days: readonly T[], all: boolean): { shown: readonly T[]; more: boolean } {
-  return all || days.length <= FIRST_DAYS ? { shown: days, more: false } : { shown: days.slice(0, FIRST_DAYS), more: true };
 }
 
 export function validFmsSubmission(input: FmsSubmission, now = Date.now()): boolean {
@@ -123,6 +118,35 @@ export function bookingWhen(
   const date = bookingDateLabel(instant, timeZone, lang, style);
   const time = bookingTimeLabel(instant, timeZone, lang);
   return style === "long" ? `${date}, ${time}` : `${date} · ${time}`;
+}
+
+export type DayPart = "morning" | "afternoon" | "evening";
+/** One open day in the visitor's own zone: "Fri", "25", "Dec", and its times by the part of the day. */
+export interface BookingDay {
+  date: string;
+  weekday: string;
+  day: string;
+  month: string;
+  parts: { part: DayPart; slots: FmsSlot[] }[];
+}
+
+/** Only days with a free time; a part of the day without one is left out. Every slot is on the visitor's own day. */
+export function bookingDays(slots: readonly FmsSlot[], timeZone: string, lang: Lang): BookingDay[] {
+  const write = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang, { timeZone, ...options });
+  const [weekday, day, month] = [write({ weekday: "short" }), write({ day: "numeric" }), write({ month: "short" })];
+  const days = new Map<string, BookingDay>();
+  for (const slot of slots) {
+    const at = new Date(slot.startsAt);
+    const { date, time } = zonedDateTimeParts(at, timeZone);
+    let one = days.get(date);
+    if (!one) days.set(date, (one = { date, weekday: weekday.format(at), day: day.format(at), month: month.format(at), parts: [] }));
+    const hour = Number(time.slice(0, 2));
+    const part: DayPart = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+    const here = one.parts.find((p) => p.part === part);
+    if (here) here.slots.push(slot);
+    else one.parts.push({ part, slots: [slot] });
+  }
+  return [...days.values()];
 }
 
 const CALENDAR_TEXT = {

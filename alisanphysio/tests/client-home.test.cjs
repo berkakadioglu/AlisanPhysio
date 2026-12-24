@@ -388,7 +388,7 @@ test("scheduling is gone from both sides; the free call keeps its settings and i
     assert.doesNotMatch(read(rel), /appointment|availability|schedul/i, rel);
   }
   assert.match(read("app/admin/fms/actions.ts"), /timezone: input\.timezone/);
-  assert.match(read("app/admin/fms/actions.ts"), /validFmsSettings\(input\)/);
+  assert.match(read("app/admin/fms/actions.ts"), /fmsSettingsProblem\(input\)/);
 });
 
 test("staff get to their own program and back", () => {

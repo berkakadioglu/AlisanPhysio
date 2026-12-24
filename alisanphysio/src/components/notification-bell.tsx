@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, Bell, Megaphone, MessageSquareText } from "lucide-react";
+import { Activity, Bell, Megaphone, MessageSquareText, Video } from "lucide-react";
 import { loadOwnNotifications, markNotificationsRead } from "@/app/dashboard/actions";
 import { notificationLink, notificationText } from "@/lib/notification-text";
 import type { Notification } from "@/lib/types";
@@ -23,6 +23,7 @@ function categoryOf(type: string): {
       chip: "bg-[var(--warning-tint)] text-[var(--warning)]",
     };
   if (type === "pain_report") return { labelKey: "notif.cat.pain", Icon: Activity, chip: "bg-brand-tint text-brand" };
+  if (type === "free_call") return { labelKey: "notif.cat.call", Icon: Video, chip: "bg-brand-tint text-brand" };
   return { labelKey: "notif.cat.other", Icon: Megaphone, chip: "bg-pill text-muted-foreground" };
 }
 

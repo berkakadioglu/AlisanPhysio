@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Uses the existing dependency-free Node test loader. */
 // The home page's own logic: the drawn exercises, the phone to try, the
-// WhatsApp message of the month and "More days" in the booking.
+// WhatsApp message of the month.
 require("./load-ts.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -10,7 +10,6 @@ const F = require("../src/lib/figure.ts");
 const P = require("../src/lib/home-phone.ts");
 const { monthMessage } = require("../src/lib/home-month.ts");
 const { monthPicture } = require("../src/lib/share-picture.ts");
-const { firstDays, FIRST_DAYS } = require("../src/lib/fms.ts");
 const { MARKETING } = require("../src/lib/marketing-content.ts");
 
 const HOME = path.join(__dirname, "../src/components/home");
@@ -164,21 +163,6 @@ test("the WhatsApp card shows this month as it is in Istanbul, in both languages
   assert.deepEqual(at("tr", "2027-05-10T00:00:00Z").picture, monthPicture("2027-05-01", "tr"));
 });
 
-// ---- "More days" -----------------------------------------------------------
-
-test("the booking shows the first eight open days, and the rest behind 'More days'", () => {
-  const days = (count) => Array.from({ length: count }, (_, i) => i);
-  assert.equal(FIRST_DAYS, 8);
-  assert.deepEqual(firstDays(days(10), false), { shown: days(8), more: true });
-  assert.deepEqual(firstDays(days(10), true), { shown: days(10), more: false });
-  assert.deepEqual(firstDays(days(8), false), { shown: days(8), more: false });
-  assert.deepEqual(firstDays([], false), { shown: [], more: false });
-  // /fms keeps its row with every day.
-  const booking = fs.readFileSync(path.join(__dirname, "../src/components/free-call-booking.tsx"), "utf8");
-  assert.match(booking, /useState\(variant === "page"\)/);
-  assert.match(booking, /firstDays\(days, allDays\)/);
-});
-
 // ---- Styles ----------------------------------------------------------------
 
 test("the home page's styles use tokens only, and every class exists", () => {
@@ -206,7 +190,7 @@ test("a select of the public pages has its own look, readable in both themes", (
   }
   assert.match(block(".twa select:not([multiple])"), /appearance: none;\n\s*background-image: var\(--twa-chevron\);/);
   // "background:" on a field would wipe out the arrow.
-  for (const [name, styles] of [["globals.css", css], ["booking.module.css", read("booking.module.css")]]) {
+  for (const [name, styles] of [["globals.css", css], ["free-call-booking.module.css", fs.readFileSync(path.join(__dirname, "../src/components/free-call-booking.module.css"), "utf8")]]) {
     for (const [rule, selectors] of styles.matchAll(/([^{}]*\bselect\b[^{}]*)\{[^}]*\}/g)) assert.doesNotMatch(rule, /\sbackground:/, `${name}: ${selectors.trim()}`);
   }
 });

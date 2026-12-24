@@ -3,6 +3,7 @@ import { getLang } from "@/lib/i18n-server";
 import { fmsCopy } from "@/lib/fms-copy";
 import { pageTitle } from "@/lib/marketing-content";
 import FreeCallBooking from "@/components/free-call-booking";
+import styles from "./fms.module.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
@@ -17,8 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function FmsPage() {
   const lang = await getLang();
   return (
-    <main id="main-content" className="twa-book-page">
-      <div className="twa-container twa-book-page__inner">
+    <main id="main-content" className={styles.page}>
+      <div className={`twa-container ${styles.inner}`}>
         <FreeCallBooking lang={lang} variant="page" />
       </div>
     </main>

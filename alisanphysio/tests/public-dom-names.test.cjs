@@ -233,7 +233,7 @@ test("server HTML never hides content: reveal styles apply only once the runtime
   }
   assert.deepEqual(hiding, []);
   // The home page reveals nothing on scroll: the only words it hides are the
-  // other sample answers and "More days" while the times load; both hold room.
+  // other sample answers, which hold room.
   const home = path.join(SRC, "components/home");
   const hidden = [];
   for (const file of fs.readdirSync(home).filter((name) => name.endsWith(".css"))) {
@@ -242,7 +242,7 @@ test("server HTML never hides content: reveal styles apply only once the runtime
       if (/opacity:\s*0(?![.\d])|visibility:\s*hidden/.test(body)) hidden.push(selector.trim());
     }
   }
-  assert.deepEqual(hidden, [".book :global(.twa-book__skeleton) :global(.twa-book__more)", ".answer p[aria-hidden]"]);
+  assert.deepEqual(hidden, [".answer p[aria-hidden]"]);
 });
 
 /** The first element with this id, with everything up to its closing tag (same-tag depth counted). */
@@ -332,7 +332,7 @@ test("the two price facts and the plan read the pricing config", async () => {
   });
 });
 
-test("everything on the home page is in the server's HTML: the phone, the figures, the message, the booking says it loads", async () => {
+test("everything on the home page is in the server's HTML: the phone, the figures, the message, the booking's first question", async () => {
   for (const lang of ["en", "tr"]) {
     const html = await renderRoute("/", lang);
     const text = decode(html);
@@ -343,7 +343,7 @@ test("everything on the home page is in the server's HTML: the phone, the figure
     // Four small pictures, the large one, three days, the swapped exercise, the closing figure.
     assert.equal((html.match(/class="figure-module__figure"/g) ?? []).length, 10);
     assert.doesNotMatch(html, /NaN|undefined/);
-    assert.match(sectionById(html, "book"), /role="status"[^>]*>(Loading open times…|Uygun saatler yükleniyor…)</);
+    assert.match(sectionById(html, "book"), />(Where are you\?|Nereden bağlanıyorsun\?)</);
     // The app's own words for the three levels.
     const { t } = require(path.join(SRC, "lib/i18n.ts"));
     const levels = sectionById(html, "month").match(/<div role="group"[\s\S]*?<\/div>/)[0];

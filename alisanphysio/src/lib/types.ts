@@ -274,7 +274,8 @@ export type NotificationType =
   | "availability"
   | "appointment_reminder"
   | "appointment_cancelled"
-  | "pain_report";
+  | "pain_report"
+  | "free_call";
 
 /** An in-app notification. A user only ever sees their own. */
 export interface Notification {

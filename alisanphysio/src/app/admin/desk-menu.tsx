@@ -19,9 +19,9 @@ export default function DeskMenu({
   /** The menu's name for a screen reader. */
   name: string;
   className?: string;
-  buttonProps?: Record<`data-twa-${string}`, string | boolean | undefined> & { "aria-pressed"?: boolean; "aria-busy"?: boolean };
+  buttonProps?: Record<`data-twa-${string}`, string | boolean | undefined> & { "aria-pressed"?: boolean; "aria-busy"?: boolean; "aria-label"?: string };
   onOpen?: () => void;
-  /** A tap on one of its buttons closes it; a link stays to be seen until the next page is there. */
+  /** A tap on one of its buttons closes it; a link to a page stays to be seen until that page is there. */
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -81,7 +81,7 @@ export default function DeskMenu({
           aria-label={name}
           className={`absolute top-full z-30 ${toLeft ? "right-0" : "left-0"} mt-1.5 max-h-[min(420px,70dvh)] w-max min-w-[236px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[18px] bg-surface p-1.5 shadow-lift`}
           onClick={(event) => {
-            if (!(event.target as Element).closest("button")) return;
+            if (!(event.target as Element).closest("button, a[href^='mailto:']")) return;
             setOpen(false);
             button.current?.focus();
           }}

@@ -1,0 +1,7 @@
+/* The standalone free-call page. */
+.page {
+  padding: clamp(2rem, 7vw, 4rem) 0 clamp(4rem, 8vw, 6rem);
+}
+.inner {
+  max-width: 44rem;
+}
