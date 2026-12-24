@@ -7,7 +7,7 @@
  * X stays at the top, however long the sheet is, and so does `foot` at the
  * bottom; only what is between them scrolls.
  */
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 import { endSpeed, pullCloses, sampled, type Sample } from "@/lib/pager";
 
@@ -46,6 +46,8 @@ export default function Sheet({
   const ref = useRef<HTMLDialogElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  // Two can be open at once ("Hurts?" over the daily routine).
+  const titleId = useId();
   usePull(ref, headRef, pull && !keepOpen, onClose);
 
   // Before React takes the dialog away: one that is closed too late gives the
@@ -66,7 +68,7 @@ export default function Sheet({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="twa-sheet-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -83,7 +85,7 @@ export default function Sheet({
         <div className="min-w-0 flex-1">
           <h2
             ref={titleRef}
-            id="twa-sheet-title"
+            id={titleId}
             tabIndex={-1}
             className="font-display text-[23px] font-extrabold leading-[1.12] tracking-[-0.015em] text-foreground outline-none [overflow-wrap:anywhere]"
           >

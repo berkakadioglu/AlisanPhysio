@@ -97,8 +97,8 @@ test("the loader only reads, and only this client's rows", async () => {
   assert.equal(calls.find((c) => c.table === "notifications").filters.type, "manual");
   assert.equal(page.program.id, DEC);
   assert.equal(page.isHome, true);
-  assert.deepEqual(page.earlier.map((p) => p.id), [NOV]);
-  assert.equal(page.earlier[0].picture, V);
+  assert.deepEqual(page.programs.map((p) => [p.id, p.now]), [[DEC, true], [NOV, false]], "every program, newest first");
+  assert.deepEqual([page.programs[1].picture, page.programs[1].workouts, page.programs[1].days], [V, 0, [{ title: "Upper body" }]]);
   assert.equal(page.client.initials, "DÇ");
   assert.equal(page.client.since, "November 2026", "the first program is older than the account");
 });
@@ -108,7 +108,7 @@ test("a month that is not this client's is not found; an earlier one leads back"
   const { page } = await loadWith(TABLES, { programId: NOV });
   assert.equal(page.isHome, false);
   assert.equal(page.homeMonth, "2026-12-01");
-  assert.deepEqual(page.earlier, []);
+  assert.deepEqual(page.programs.map((p) => [p.id, p.now]), [[DEC, true], [NOV, false]], "from every month to every other");
 });
 
 test("two programs in December: the newer one is the home, the older one says until when, one review for both", async () => {
@@ -119,7 +119,7 @@ test("two programs in December: the newer one is the home, the older one says un
   const { page } = await loadWith(tables(), { now });
   assert.equal(page.program.id, DEC2);
   assert.equal(page.program.until, null);
-  assert.deepEqual(page.earlier.map((p) => [p.id, p.until]), [[DEC, "2026-12-24"], [NOV, null]], "the day in Istanbul");
+  assert.deepEqual(page.programs.map((p) => [p.id, p.until]), [[DEC2, null], [DEC, "2026-12-24"], [NOV, null]], "the day in Istanbul");
   assert.equal(page.items.find((i) => i.key === "review").action.href, `/dashboard/review?program=${DEC2}`);
   assert.deepEqual(page.items.map((i) => i.key), ["day-0", "message-n1", "day-2", "note", "day-4", "review"], "the note stands on the day it was written");
 
@@ -209,9 +209,9 @@ test("the home: Alişan, the month, his note and message, the question, the day,
   const { page } = await loadWith(TABLES);
   const out = html(page);
   assert.match(out, /<h1[^>]*>December 2026<\/h1>/);
-  for (const text of ["Alişan", "1 December", "Train twice a week.", "Holiday hours", "Which day today?", "Upper body", "Earlier programs"]) assert.ok(out.includes(text), text);
+  for (const text of ["Alişan", "1 December", "Train twice a week.", "Holiday hours", "Which day today?", "Upper body", "Programs"]) assert.ok(out.includes(text), text);
   assert.match(out, /<a [^>]*href="\/dashboard\/progress"[^>]*data-twa-week-strip|data-twa-week-strip[^>]*href="\/dashboard\/progress"/);
-  assert.match(out, /<button[^>]*data-twa-me/);
+  assert.doesNotMatch(out, /DÇ/, "the initials are in the menu's tab now, on every page (client-shell)");
   assert.match(out, /<a href="https:\/\/wa\.me\/\d{8,15}"/, "the button to Alişan's chat");
   assert.doesNotMatch(out, /Not done yet/, "nothing is claimed before the phone was read");
 });
@@ -221,7 +221,7 @@ test("the staff preview: no menu, no links into the client's own pages, the week
   const { page } = await loadWith(TABLES, { readOnly: true, base });
   const out = html(page, { readOnly: true, base });
   assert.ok(out.includes("Upper body"));
-  assert.doesNotMatch(out, /data-twa-me|href="\/dashboard/);
+  assert.doesNotMatch(out, /DÇ|href="\/dashboard/);
   assert.match(out, new RegExp(`href="${base}/progress"`));
   const before = html({ ...page, records: { ...page.records, ready: false } }, { readOnly: true, base });
   assert.doesNotMatch(before, /data-twa-week-strip/, "nothing is known: nothing is claimed");
@@ -285,7 +285,7 @@ test("before 0025 the page is as it was; a failed read only leaves the records o
   console.error = (...args) => written.push(args);
   try {
     const missing = await load("PGRST205");
-    assert.deepEqual(missing.records, { ready: false, workouts: [], pain: [] });
+    assert.deepEqual(missing.records, { ready: false, workouts: [], pain: [], daily: [] });
     assert.equal(missing.program.days[0].exercises.length, 1);
     assert.deepEqual(written, [], "a database without 0025 is normal");
     assert.equal((await load("57014")).records.ready, true);
@@ -300,14 +300,56 @@ test("another month, and no program at all", async () => {
   assert.ok(november.includes("This is your November program."));
   assert.match(november, /href="\/dashboard"[^>]*data-twa-back|data-twa-back[^>]*href="\/dashboard"/);
   assert.ok(november.includes("Back to December"));
+  assert.match(november, /data-twa-programs-open/, "and the way to every other month");
+  const single = html((await loadWith({ ...TABLES, programs: [TABLES.programs[0]] })).page);
+  assert.doesNotMatch(single, /data-twa-programs-open|data-twa-back/, "one program: nothing to choose");
 
   const empty = { ...TABLES, programs: [], notifications: [] };
   const none = html((await loadWith(empty)).page);
   assert.ok(none.includes("Hi Deniz."));
-  assert.doesNotMatch(none, /data-twa-day=|data-twa-earlier-open|data-twa-week-strip/);
+  assert.doesNotMatch(none, /data-twa-day=|data-twa-programs-open|data-twa-week-strip/);
 
   const staff = html((await loadWith({ ...empty, profiles: [{ ...TABLES.profiles[0], role: "admin" }] })).page, { lang: "tr" });
   assert.match(staff, new RegExp(`href="/admin/clients/${CLIENT}/programs/new"`));
+});
+
+// ---------------------------------------------------------------------------
+// The menu: the last tab, on every client page
+
+test("the menu is the last tab, with the initials as its icon; the staff preview has none", async () => {
+  const original = Module._load;
+  Module._load = function (request, parent, main) {
+    if (request === "next/navigation") return { usePathname: () => "/dashboard/progress", useRouter: () => ({}) };
+    if (request === "next/link") return { __esModule: true, default: ({ prefetch, ...rest }) => (void prefetch, React.createElement("a", rest)), useLinkStatus: () => ({ pending: false }) };
+    if (request === "@/app/dashboard/actions") return {};
+    return original.call(this, request, parent, main);
+  };
+  const file = require.resolve("../src/components/client-home/client-shell.tsx");
+  delete require.cache[file];
+  let Shell;
+  try {
+    Shell = require(file).default;
+  } finally {
+    Module._load = original;
+  }
+  const { loadClientMenu } = require("../src/lib/program-home-data.ts");
+  const db = recorder(TABLES);
+  const menu = await loadClientMenu(db, CLIENT, "en", TABLES.profiles[0], "deniz", NOW);
+  assert.deepEqual([menu.client.name, menu.client.initials, menu.client.since, menu.client.staff], ["Deniz Çelik", "DÇ", "November 2026", false]);
+  assert.deepEqual(menu.programs.map((p) => [p.id, p.now, p.workouts]), [[DEC, true, 0], [NOV, false, 0]]);
+  assert.deepEqual(menu.forget, [DEC, NOV]);
+  for (const call of db.calls) assert.equal(call.filters.client_id, CLIENT, call.table);
+  const tabs = ["program", "progress", "nutrition"].map((id) => ({ id, href: `/dashboard/${id}`, label: id }));
+  const shell = (props) => renderToStaticMarkup(React.createElement(ToastProvider, null, React.createElement(Shell, { base: "/dashboard", tabs, label: "Pages", lang: "en", ...props }, "page")));
+  const out = shell({ menu });
+  assert.match(out, /data-twa-tabs="4"/);
+  assert.match(out, /<button[^>]*aria-haspopup="dialog"[^>]*data-twa-menu[^>]*>[\s\S]*DÇ[\s\S]*Menu<\/span><\/span><\/button><\/div><\/nav>/, "the last one in the row");
+  const preview = shell({ preview: true });
+  assert.doesNotMatch(preview, /data-twa-menu|DÇ/);
+  assert.match(preview, /data-twa-tabs="3"/);
+  // Nothing is recorded for staff, and nothing of theirs leaves a phone.
+  const staff = await loadClientMenu(recorder(TABLES), CLIENT, "en", { ...TABLES.profiles[0], role: "admin" }, "x", NOW);
+  assert.deepEqual([staff.programs[0].workouts, staff.forget], [null, []]);
 });
 
 // ---------------------------------------------------------------------------

@@ -1,17 +1,20 @@
 /** Everything the Progress page shows, for the signed-in client and for the staff preview. */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadClientPrograms, type ProgramOnPage } from "@/lib/client-page-data";
+import { daysByProgram, loadClientPrograms, type ProgramOnPage } from "@/lib/client-page-data";
 import type { Lang } from "@/lib/i18n";
 import { localToday } from "@/lib/month";
 import { programInUse } from "@/lib/month-programs";
 import { loadTraining, type TrainingRecords } from "@/lib/records-data";
 import type { Measurement, Role } from "@/lib/types";
+import { countedWorkouts, type DaysByProgram } from "@/lib/workout-days";
 
 export interface ProgressPageData {
   training: TrainingRecords;
   /** The program in use and all others: the phone keeps its workouts by program. */
   program: ProgramOnPage | null;
   programIds: string[];
+  /** Which of their days are workouts, for what only the phone knows. */
+  days: DaysByProgram;
   /** Newest first. */
   measurements: Measurement[];
   heightCm: number | null;
@@ -41,10 +44,13 @@ export async function loadProgress(supabase: SupabaseClient, clientId: string, l
   ]);
   if (measurements.error) throw new Error("Could not load the measurements");
   const today = localToday(new Date(), profile?.timezone);
+  const days = daysByProgram(programs);
   return {
-    training,
+    // The daily routine counts nowhere here, also not what was once recorded for it.
+    training: { ...training, workouts: countedWorkouts(training.workouts, days) },
     program: programInUse(programs, today),
     programIds: programs.map((p) => p.id),
+    days,
     measurements: measurements.data,
     heightCm: profile?.height_cm ?? null,
     staff: profile?.role === "admin" || profile?.role === "manager",

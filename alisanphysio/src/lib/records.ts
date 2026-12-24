@@ -1,9 +1,10 @@
 /**
  * What a client's phone sends to the server: finished workouts, a copy of the
- * unfinished one, opened days, pain reports. Every item can be sent twice without harm. Both sides use this
+ * unfinished one, opened days, pain reports, the ticks of the daily routine. Every item can be sent twice without harm. Both sides use this
  * file: the phone reads its waiting list with it, the server (route
  * dashboard/records) checks what arrived before any of it becomes a row. Pure.
  */
+import { asCheck, type DailyCheck } from "@/lib/daily";
 import { isPainLevel, type PainDraft } from "@/lib/pain";
 import { localDay } from "@/lib/week";
 import { isEmptied, parseLogEntry, serializeSession, type WorkoutLogEntry } from "@/lib/workout";
@@ -13,6 +14,8 @@ export type RecordItem =
   | { kind: "workout"; id: string; program: string; day: string; entry: WorkoutLogEntry }
   | RunningItem
   | { kind: "open"; id: string; program: string; day: string }
+  /** One day of the daily routine; its id is the day, so the newest state of a day replaces the one that waits. */
+  | { kind: "daily"; id: string; check: DailyCheck }
   | { kind: "pain"; id: string; report: PainDraft }
   /** "Fine today" on an earlier report. */
   | { kind: "fine"; id: string; at: number }
@@ -52,6 +55,8 @@ export const RECORDS_PER_SEND = 25;
 export const WORDS_MAX = 1000;
 const NAME_MAX = 300;
 const EXERCISES_MAX = 200;
+/** A key with the number of a second one of its kind. */
+const KEY_MAX = NAME_MAX + 4;
 /** The table takes 100 KB, written out with spaces. */
 const STATE_MAX = 60_000;
 /** So many changes may wait for an answer; of more, the last ones count. */
@@ -100,6 +105,27 @@ export function runningItem(program: string, { dayNumber, raw }: StoredWorkout, 
   const state = isEmptied(session) ? null : (JSON.parse(raw) as object);
   return { kind: "running", id: session.id, program, dayNumber, at: session.changedAt, state, known: { upTo, sent: [] } };
 }
+
+export const dailyItem = (check: DailyCheck): RecordItem => ({ kind: "daily", id: check.day, check });
+
+/** A day of the routine as the table takes it: the phone's calendar can only be a day beside its clock. */
+function dailyFrom(v: unknown): DailyCheck | null {
+  const check = asCheck(v);
+  if (!check || !isDay(check.day) || !isUuid(check.program) || !isTime(check.at)) return null;
+  if (check.total > EXERCISES_MAX || check.done.length > EXERCISES_MAX || !check.done.every((key) => isText(key, KEY_MAX))) return null;
+  if ((check.all && check.done.length === 0) || Math.abs(Date.parse(`${check.day}T12:00:00Z`) - check.at) > 2 * DAY_MS) return null;
+  return check;
+}
+
+export const dailyRow = (clientId: string, check: DailyCheck) => ({
+  client_id: clientId,
+  local_date: check.day,
+  program_id: check.program,
+  done: check.done,
+  total: check.total,
+  all_done: check.all,
+  changed_at: iso(check.at),
+});
 
 /** What the next state of a waiting copy knows: the waiting one may have reached the account without this phone hearing of it. */
 export function knownBy(waiting: Pick<RunningItem, "at" | "known">, upTo = 0): KnownVersions {
@@ -184,6 +210,10 @@ export function recordFrom(v: unknown): RecordItem | null {
     case "open":
       if (!isUuid(o.program) || !isDay(o.day)) return null;
       return { kind: "open", id: `${o.program}:${o.day}`, program: o.program, day: o.day };
+    case "daily": {
+      const check = dailyFrom(o.check);
+      return check && check.day === o.id ? { kind: "daily", id: check.day, check } : null;
+    }
     case "pain": {
       const report = painFrom(o.report);
       return report && report.id === o.id ? { kind: "pain", id: report.id, report } : null;
@@ -238,7 +268,7 @@ export function painInsert(clientId: string, r: PainDraft) {
 /** A time from a phone whose clock is wrong by more than a day is not written down. */
 export const isFuture = (item: RecordItem, now: number): boolean => {
   const at =
-    item.kind === "workout" ? item.entry.finishedAt : item.kind === "pain" ? item.report.at : item.kind === "fine" || item.kind === "running" ? item.at : 0;
+    item.kind === "workout" ? item.entry.finishedAt : item.kind === "daily" ? item.check.at : item.kind === "pain" ? item.report.at : item.kind === "fine" || item.kind === "running" ? item.at : 0;
   return at > now + DAY_MS;
 };
 

@@ -57,7 +57,7 @@ export default function SignOutForm({
                 const { closed } = closeForgotten(readStoredWorkouts(program), Date.now(), recordId, true);
                 for (const entry of closed) recordWorkout(client!, program, entry, true);
               }
-              forgetWorkouts(forget);
+              forgetWorkouts(forget, client);
               if (client) writeCopies(client, null);
               throw redirect;
             }

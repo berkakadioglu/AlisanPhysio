@@ -6,6 +6,7 @@
  */
 import { t, type Lang } from "@/lib/i18n";
 import { exerciseEffort, type TrainingDay } from "@/lib/program-detail";
+import { dailyLast } from "@/lib/workout-days";
 import { effectiveVideo, externalVideoUrl } from "@/lib/youtube";
 
 export interface ViewExercise {
@@ -36,6 +37,8 @@ export interface ViewExercise {
 
 export interface ViewDay {
   title: string;
+  /** The daily routine: the last day, not a workout, without a number (lib/workout-days). */
+  daily?: boolean;
   exercises: ViewExercise[];
 }
 
@@ -67,10 +70,11 @@ export function viewExercise(raw: RawViewExercise, key: string, lang: Lang): Vie
 }
 
 /** Days for the view; an untitled day is "Day N" in the viewer's language. */
-export function viewDays(days: { title: string | null; exercises: RawViewExercise[] }[], lang: Lang): ViewDay[] {
-  return days
+export function viewDays(days: { title: string | null; daily?: boolean; exercises: RawViewExercise[] }[], lang: Lang): ViewDay[] {
+  return dailyLast(days)
     .map((day, index) => ({
-      title: day.title?.trim() || t(lang, "prog.day", { n: index + 1 }),
+      title: day.title?.trim() || (day.daily ? t(lang, "daily.title") : t(lang, "prog.day", { n: index + 1 })),
+      ...(day.daily && { daily: true }),
       exercises: day.exercises.map((exercise, position) => viewExercise(exercise, `${index + 1}-${position + 1}`, lang)),
     }));
 }
@@ -79,6 +83,7 @@ export function viewDays(days: { title: string | null; exercises: RawViewExercis
 export function viewDaysFromTraining(days: TrainingDay[], lang: Lang): ViewDay[] {
   return days.map((day, index) => ({
     title: day.title,
+    ...(day.daily && { daily: true }),
     exercises: day.exercises.map((exercise, position) =>
       viewExercise(
         {

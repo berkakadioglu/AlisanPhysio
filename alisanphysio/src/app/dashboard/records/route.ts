@@ -1,5 +1,6 @@
 import {
   accountWorkout,
+  dailyRow,
   isFuture,
   isMissing,
   isUuid,
@@ -39,6 +40,9 @@ async function write(db: Db, clientId: string, item: Exclude<RecordItem, Running
       const { error } = await db.from("program_opens").insert({ client_id: clientId, program_id: item.program, local_date: item.day });
       return error?.code === DUPLICATE ? null : error;
     }
+    case "daily":
+      // An older change is passed over by the database itself, without an error.
+      return (await db.from("daily_checks").upsert(dailyRow(clientId, item.check), { onConflict: "client_id,local_date" })).error;
     case "pain": {
       // The change first: once the program is gone a new row is refused, but the old report still takes it.
       const change = await db.from("pain_reports").update(painChanges(item.report)).eq("id", item.id).eq("client_id", clientId).select("id");

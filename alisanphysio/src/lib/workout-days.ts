@@ -44,3 +44,9 @@ export function counts(workout: Pick<TrainedWorkout, "program" | "dayNumber" | "
 
 export const countedWorkouts = <W extends Pick<TrainedWorkout, "program" | "dayNumber" | "dayTitle">>(workouts: readonly W[], days: DaysByProgram): W[] =>
   workouts.filter((workout) => counts(workout, days));
+
+/** The same for the records of one program. */
+export const countsIn =
+  (days: readonly CountedDay[]) =>
+  (workout: Pick<TrainedWorkout, "dayNumber" | "dayTitle">): boolean =>
+    counts({ ...workout, program: "this" }, { this: days });

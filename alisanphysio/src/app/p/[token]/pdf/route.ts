@@ -32,6 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
 
   const days: PdfDay[] = program.days.map((day) => ({
     title: day.title,
+    ...(day.daily && { daily: true }),
     // What Alişan skipped is not on paper.
     exercises: day.exercises.filter((exercise) => !exercise.off).map((exercise) => ({
       name: exercise.name,

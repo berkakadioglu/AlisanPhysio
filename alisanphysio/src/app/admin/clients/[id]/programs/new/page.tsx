@@ -25,7 +25,7 @@ type ProgramRow = {
   month_start_date: string;
   created_at: string;
   exercises: { count: number }[];
-  program_days: { title: string | null; order_index: number }[];
+  program_days: { title: string | null; order_index: number; is_daily?: boolean }[];
 };
 
 /** "November" (the month alone, in the UI language). */
@@ -33,10 +33,12 @@ function monthName(iso: string, lang: Lang): string {
   return new Intl.DateTimeFormat(lang, { month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 }
 
-/** "3 days · Upper body · Lower body · 49 exercises" */
+/** "2 days · Upper body · Lower body · Daily routine · 49 exercises" */
 function programmeSummary(p: ProgramRow, lang: Lang): string {
-  const days = [...(p.program_days ?? [])].sort((a, b) => a.order_index - b.order_index);
+  const all = [...(p.program_days ?? [])].sort((a, b) => a.order_index - b.order_index);
+  const days = all.filter((d) => !d.is_daily);
   const titled = days.map((d) => d.title?.trim() ?? "").filter(Boolean);
+  if (days.length < all.length) titled.push(t(lang, "daily.title"));
   return [daysCount(lang, days.length), ...titled, exercisesCount(lang, p.exercises?.[0]?.count ?? 0)].join(" · ");
 }
 
@@ -75,7 +77,7 @@ export default async function NewProgramPage({
       loadSavedDaysForEditor(supabase),
       supabase
         .from("programs")
-        .select("id, title, month_start_date, created_at, exercises(count), program_days(title, order_index)")
+        .select("id, title, month_start_date, created_at, exercises(count), program_days(*)")
         .eq("kind", "client")
         .eq("client_id", id)
         .order("month_start_date", { ascending: false })

@@ -10,7 +10,11 @@ import { useId, useMemo, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import type { ViewDay } from "@/lib/programme-view";
 import { isRichTextEmpty, richTextToPlain } from "@/lib/rich-text";
+import { localDay } from "@/lib/week";
+import { dailyDay, workoutDays } from "@/lib/workout-days";
 import RichText from "@/components/rich-text";
+import DailyRoutine from "@/components/daily/daily-routine";
+import { useDaily } from "@/components/daily/use-daily";
 import Deck from "@/components/deck/deck";
 import DayCards from "./day-cards";
 import { useProgramme } from "./use-programme";
@@ -31,7 +35,10 @@ export default function ProgrammeView({
   days: ViewDay[];
   workoutScope: string | null;
 }) {
-  const { open, openDay, closeDay, workouts, states, today, warmId } = useProgramme({ title, days, workoutScope });
+  const training = useMemo(() => workoutDays(days), [days]);
+  const daily = useMemo(() => dailyDay(days), [days]);
+  const { open, openDay, closeDay, workouts, states, today, warmId } = useProgramme({ title, days: training, allDays: days, workoutScope });
+  const [routine, setRoutine] = useState(false);
 
   return (
     <div className="min-w-0" data-twa-programme>
@@ -45,25 +52,48 @@ export default function ProgrammeView({
         </p>
       ) : (
         <div className="mt-6">
-          <DayCards lang={lang} days={days} states={states} today={today} onOpen={openDay} />
+          {training.length > 0 && <DayCards lang={lang} days={training} states={states} today={today} onOpen={openDay} />}
+          {daily && <LinkDaily lang={lang} day={daily} dayNumber={training.length + 1} scope={workoutScope} today={states ? today : null} onSheet={setRoutine} />}
         </div>
       )}
 
-      {days.length > 0 && (
+      {training.length > 0 && (
         <Deck
           lang={lang}
-          days={days}
+          days={training}
           open={open}
           warmId={warmId}
           workouts={workouts}
           log={workouts.log}
           preview={false}
           account={null}
+          resting={routine}
           onClose={closeDay}
         />
       )}
     </div>
   );
+}
+
+/** The daily routine after the days: ticked on this phone only. */
+function LinkDaily({
+  lang,
+  day,
+  dayNumber,
+  scope,
+  today,
+  onSheet,
+}: {
+  lang: Lang;
+  day: ViewDay;
+  dayNumber: number;
+  scope: string | null;
+  /** Null until the phone was read. */
+  today: string | null;
+  onSheet: (open: boolean) => void;
+}) {
+  const desk = useDaily({ day, program: scope ?? "", scope, today: today ?? localDay(0) });
+  return <DailyRoutine lang={lang} day={day} dayNumber={dayNumber} desk={desk} className="mt-3 rounded-[18px] border border-border bg-brand-tint px-3" onSheet={onSheet} />;
 }
 
 /** Notes from Alişan. */

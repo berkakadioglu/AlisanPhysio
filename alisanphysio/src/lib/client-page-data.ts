@@ -15,6 +15,7 @@ import { dayPicture } from "@/lib/programme-view";
 import { loadAdjustments, loadProgramWorkouts } from "@/lib/records-data";
 import { firstPicture, programDays } from "@/lib/shelf-data";
 import type { ProgramDay } from "@/lib/types";
+import { countedWorkouts, workoutDays, type DaysByProgram } from "@/lib/workout-days";
 
 export interface ProgramOnPage {
   id: string;
@@ -23,8 +24,8 @@ export interface ProgramOnPage {
   monthStart: string;
   createdAt: string;
   picture: string | null;
-  /** The days with exercises, as the client sees them. */
-  days: { title: string; picture: string | null }[];
+  /** The days with exercises, as the client sees them; the daily routine is the last. */
+  days: { title: string; picture: string | null; daily?: boolean }[];
 }
 
 /** All programs of one person, oldest first; two of one month in the order they were written. */
@@ -32,7 +33,7 @@ export async function loadClientPrograms(supabase: SupabaseClient, clientId: str
   const { data, error } = await supabase
     .from("programs")
     .select(
-      "id, title, month_start_date, created_at, program_days(id, title, order_index), exercises(id, name, sets, reps, media_url, library_id, order_index, day_id, exercise_library(youtube_url))",
+      "id, title, month_start_date, created_at, program_days(*), exercises(id, name, sets, reps, media_url, library_id, order_index, day_id, exercise_library(youtube_url))",
     )
     .eq("kind", "client")
     .eq("client_id", clientId)
@@ -48,10 +49,14 @@ export async function loadClientPrograms(supabase: SupabaseClient, clientId: str
       monthStart: row.month_start_date,
       createdAt: row.created_at,
       picture: firstPicture(days),
-      days: days.map((day) => ({ title: day.title, picture: dayPicture(day) })),
+      days: days.map((day) => ({ title: day.title, picture: dayPicture(day), ...(day.daily && { daily: true }) })),
     };
   });
 }
+
+/** What the counting needs to know of these programs (lib/workout-days). */
+export const daysByProgram = (programs: readonly Pick<ProgramOnPage, "id" | "days">[]): DaysByProgram =>
+  Object.fromEntries(programs.map((p) => [p.id, p.days.map(({ title, daily }) => ({ title, ...(daily && { daily }) }))]));
 
 export interface LeftOutRow {
   key: string;
@@ -71,13 +76,16 @@ export async function loadLeftOut(supabase: SupabaseClient, programId: string, l
     supabase
       .from("programs")
       .select(
-        "program_days(id, title, order_index), exercises(id, name, sets, reps, instructions, media_url, library_id, order_index, day_id, exercise_library(youtube_url))",
+        "program_days(*), exercises(id, name, sets, reps, instructions, media_url, library_id, order_index, day_id, exercise_library(youtube_url))",
       )
       .eq("id", programId)
       .maybeSingle<{ program_days: ProgramDay[]; exercises: ExerciseWithVideo[] }>(),
     loadAdjustments(supabase, programId),
   ]);
-  const days = programDays(data?.program_days ?? [], data?.exercises ?? [], lang).map((day) => ({
+  // The daily routine is not a workout: nothing in it is "often left out".
+  const all = programDays(data?.program_days ?? [], data?.exercises ?? [], lang);
+  const counted = countedWorkouts(workouts, { [programId]: all });
+  const days = workoutDays(all).map((day) => ({
     title: day.title,
     exercises: day.exercises.map((e) => ({
       name: e.name,
@@ -86,7 +94,7 @@ export async function loadLeftOut(supabase: SupabaseClient, programId: string, l
       optional: withoutOptional(e.instructions).optional,
     })),
   }));
-  return oftenLeftOut(workouts, programId, days).map(({ exercise, n, of }) => {
+  return oftenLeftOut(counted, programId, days).map(({ exercise, n, of }) => {
     const key = exerciseKey(exercise.libraryId, exercise.name);
     return { key, name: exercise.name, picture: exercise.picture, n, of, adjustment: adjustmentOf({ key, name: exercise.name }, active) };
   });

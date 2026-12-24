@@ -10,6 +10,7 @@ import { pageTitle } from "@/lib/brand";
 import type { ViewDay } from "@/lib/programme-view";
 import { localDay } from "@/lib/week";
 import { dayOfWorkout } from "@/lib/client-training";
+import { countsIn, type CountedDay } from "@/lib/workout-days";
 import { isStarted, type WorkoutLogEntry } from "@/lib/workout";
 import { useNow } from "@/components/deck/use-now";
 import type { AccountSide } from "@/components/workout/use-account-side";
@@ -20,6 +21,7 @@ import { useOpenDay } from "./use-open-day";
 export function useProgramme({
   title,
   days,
+  allDays,
   workoutScope,
   preview,
   known,
@@ -30,7 +32,10 @@ export function useProgramme({
 }: {
   /** The page's own title: back on the days, the tab says it again. */
   title: string;
+  /** The workouts: the daily routine is not one of them (lib/workout-days). */
   days: ViewDay[];
+  /** All days of the program, the daily routine too: what was recorded for it counts nowhere. */
+  allDays: readonly CountedDay[];
   /**
    * Where the workouts are kept on this device: the program id on the client's
    * pages, a hash of the link token on the link page, a place of its own for
@@ -56,15 +61,17 @@ export function useProgramme({
   const states = useMemo<DayState[] | null>(() => {
     if (!workouts.ready || !now) return null;
     const titles = days.map((day) => day.title);
+    const isOurs = countsIn(allDays);
+    const log = workouts.log.filter(isOurs);
     return days.map((_, i) => {
       // By title first: Alişan may have put another day in front.
-      const last = workouts.log.find((entry) => dayOfWorkout(entry, titles) === i) ?? null;
+      const last = log.find((entry) => dayOfWorkout(entry, titles) === i) ?? null;
       return {
         running: isStarted(workouts.sessionFor(i)),
         last: last && { day: localDay(last.finishedAt), seconds: last.seconds },
       };
     });
-  }, [workouts, days, now]);
+  }, [workouts, days, allDays, now]);
 
   // The running day, else the first one: its first video is made ready.
   const likely = Math.max(0, days.findIndex((_, i) => isStarted(workouts.sessionFor(i))));

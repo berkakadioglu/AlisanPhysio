@@ -1,6 +1,6 @@
 "use client";
 
-/** Behind the client's initials: language, appearance, password, signing out; for staff the way back. */
+/** The tab "Menu": their programs, language, appearance, password, signing out; for staff the way back. */
 import { useId, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
@@ -10,21 +10,30 @@ import { AppearanceRow, LanguageRow, MENU_ROW, MENU_TAP } from "@/components/men
 import Sheet, { SHEET_BUTTON_MAIN } from "@/components/sheet";
 import SignOutForm from "@/components/workout/sign-out-form";
 import { t, type Lang } from "@/lib/i18n";
-import type { ProgramPage } from "@/lib/program-home-data";
+import type { ProgramListItem, ProgramPage } from "@/lib/program-home-data";
+import { monthName } from "@/lib/week";
 import LinkPulse from "./link-pulse";
+import { ProgramPicture } from "./programs-sheet";
+
+/** So many months and pictures stand on the row. */
+const SHOWN = 3;
 
 export default function AccountMenu({
   lang,
   client,
   forget,
+  programs,
   credit,
+  onPrograms,
   onClose,
 }: {
   lang: Lang;
   client: ProgramPage["client"];
+  programs: readonly ProgramListItem[];
   /** The programs whose workouts leave the phone with the client. */
   forget: readonly string[];
   credit?: ReactNode;
+  onPrograms: () => void;
   onClose: () => void;
 }) {
   const [password, setPassword] = useState(false);
@@ -63,6 +72,27 @@ export default function AccountMenu({
       onClose={onClose}
     >
       <div data-twa-account>
+        {programs.length > 0 && (
+          <button
+            type="button"
+            onClick={onPrograms}
+            className={`-mx-2 mb-2 flex min-h-[70px] w-[calc(100%+16px)] items-center gap-3 rounded-[18px] bg-brand-tint p-3 text-left ${MENU_TAP}`}
+            data-twa-my-programs
+          >
+            <span className="min-w-0 flex-1">
+              <b className="block text-[16.5px] leading-tight text-foreground">{t(lang, "programs.mine")}</b>
+              <span className="block truncate text-[14.5px] text-muted-foreground">
+                {[...new Set(programs.map((p) => monthName(lang, p.monthStart)))].slice(0, SHOWN).join(", ")}
+              </span>
+            </span>
+            <span aria-hidden className="flex flex-none">
+              {programs.slice(0, SHOWN).map((p) => (
+                <ProgramPicture key={p.id} videoId={p.picture} className="-ml-[17px] size-[46px] rounded-xl ring-[2.5px] ring-brand-tint first:ml-0" />
+              ))}
+            </span>
+            <ChevronRight aria-hidden className="size-5 flex-none text-muted-foreground" />
+          </button>
+        )}
         <LanguageRow lang={lang} />
         <AppearanceRow lang={lang} />
         <button type="button" onClick={() => setPassword(true)} className={`${MENU_ROW} ${MENU_TAP}`}>

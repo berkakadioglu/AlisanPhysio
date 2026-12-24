@@ -24,6 +24,7 @@ const client = {
       }, eq: (k, v) => ((call.filters[k] = v), done), select: () => ((call.selects = true), done) };
     return {
       insert: (row) => ((call.does = "insert"), (call.row = row), done),
+      upsert: (row, options) => ((call.does = "upsert"), (call.row = row), (call.on = options.onConflict), done),
       update: (row) => ((call.does = "update"), (call.row = row), done),
       delete: () => ((call.does = "delete"), done),
     };
@@ -73,6 +74,28 @@ test("every row carries the signed-in client's id, whatever the phone says", asy
   assert.deepEqual(calls.map((c) => [c.table, c.does]), [["workouts", "insert"], ["pain_reports", "update"], ["pain_reports", "insert"], ["program_opens", "insert"], ["pain_reports", "update"], ["pain_reports", "delete"]]);
   for (const call of calls) assert.equal(call.does === "insert" ? call.row.client_id : call.filters.client_id, ME);
   for (const call of calls.slice(1, 3)) assert.equal("seen_at" in call.row || "answer" in call.row, false);
+});
+
+test("a day of the daily routine: one row per day, by the client's own calendar; without the table it waits", async () => {
+  const check = (over = {}) => ({ day: today, program: PROGRAM, done: ["press", "row"], total: 7, all: false, at: NOW, ...over });
+  const item = (over) => ({ kind: "daily", id: check(over).day, check: check(over) });
+  const { body } = await send({ client: ME, items: [item()] });
+  assert.deepEqual(body.arrived, [`daily:${today}`]);
+  assert.deepEqual([calls[0].table, calls[0].does, calls[0].on], ["daily_checks", "upsert", "client_id,local_date"]);
+  assert.deepEqual(calls[0].row, { client_id: ME, local_date: today, program_id: PROGRAM, done: ["press", "row"], total: 7, all_done: false, changed_at: new Date(NOW).toISOString() });
+
+  // The database passes an older change over without an error: for the phone it arrived.
+  assert.deepEqual((await send({ client: ME, items: [item({ at: NOW - 60_000 })] })).body.arrived, [`daily:${today}`]);
+  // Broken ones never reach the table, and are not sent again.
+  calls = [];
+  const broken = [{ all: true, done: [] }, { total: 0 }, { total: 201 }, { done: [1] }, { done: Array(201).fill("x") }, { program: "x" }, { at: NOW + 3 * 86_400_000 }, { at: NOW - 5 * 86_400_000 }];
+  for (const over of broken) assert.deepEqual((await send({ client: ME, items: [item(over)] })).body.arrived, [`daily:${today}`], JSON.stringify(over).slice(0, 40));
+  assert.deepEqual(calls, []);
+
+  refuse = () => ({ code: "PGRST205" });
+  assert.deepEqual((await send({ client: ME, items: [item()] })).body.arrived, [], "before 0028 it waits on the phone");
+  refuse = () => ({ code: "42501" });
+  assert.deepEqual(await quiet(async () => assert.deepEqual((await send({ client: ME, items: [item()] })).body.arrived, [`daily:${today}`])), ["[records] refused daily 42501"]);
 });
 
 test("a repeat changes nothing; a report that is there already is changed", async () => {

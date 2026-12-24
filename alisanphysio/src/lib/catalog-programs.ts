@@ -21,7 +21,7 @@ export function isProgramId(value: unknown): value is string {
 }
 
 type CatalogRow = Pick<CatalogListItem, "id" | "title" | "updated_at"> & {
-  program_days: { count: number }[];
+  program_days: { is_daily?: boolean }[];
   exercises: { count: number }[];
 };
 type AssignmentRow = { source_program_id: string; client_id: string };
@@ -36,7 +36,8 @@ export function catalogListItems(rows: CatalogRow[], assignments: AssignmentRow[
   }
   return rows.map((row) => ({
     id: row.id, title: row.title, updated_at: row.updated_at,
-    dayCount: row.program_days[0]?.count ?? 0,
+    // The daily routine is not one of the days that are counted.
+    dayCount: row.program_days.filter((day) => !day.is_daily).length,
     exerciseCount: row.exercises[0]?.count ?? 0,
     clientCount: assignments === null ? null : counts.get(row.id)?.clients.size ?? 0,
     assignmentCount: assignments === null ? null : counts.get(row.id)?.total ?? 0,
@@ -51,7 +52,7 @@ export async function loadCatalogPrograms(supabase: SupabaseClient) {
       let hasUpdatedAt = true;
       for (let offset = 0; ; offset += 1000) {
         const { data, error } = await supabase.from("programs")
-          .select(hasUpdatedAt ? "id, title, updated_at, program_days(count), exercises(count)" : "id, title, program_days(count), exercises(count)")
+          .select(hasUpdatedAt ? "id, title, updated_at, program_days(*), exercises(count)" : "id, title, program_days(*), exercises(count)")
           .eq("kind", "catalog").order(hasUpdatedAt ? "updated_at" : "created_at", { ascending: false }).order("id")
           .range(offset, offset + 999).returns<CatalogRow[]>();
         if (hasUpdatedAt && offset === 0 && missingCatalogColumn(error, "updated_at")) {

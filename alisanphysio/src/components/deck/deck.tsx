@@ -50,6 +50,7 @@ export default function Deck({
   preview,
   account,
   pain = null,
+  resting = false,
   onClose,
 }: {
   lang: Lang;
@@ -67,6 +68,8 @@ export default function Deck({
   account: AccountNews | null;
   /** "Hurts?"; null on the private link page. */
   pain?: PainDesk | null;
+  /** Something else on the page has the one video player for now (the daily routine). */
+  resting?: boolean;
   onClose: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -150,15 +153,17 @@ export default function Deck({
           onClose={onClose}
         />
       )}
-      <DeckPlayer
-        tap={tap}
-        // A day that is open already (a reload) most likely starts where it stands.
-        warmId={(open !== null && !exercise?.off && videoId) || warmId}
-        vertical={exercise?.vertical ?? false}
-        title={exercise?.name ?? ""}
-        onFailed={onFailed}
-        onGiveUp={onQuiet}
-      />
+      {!resting && (
+        <DeckPlayer
+          tap={tap}
+          // A day that is open already (a reload) most likely starts where it stands.
+          warmId={(open !== null && !exercise?.off && videoId) || warmId}
+          vertical={exercise?.vertical ?? false}
+          title={exercise?.name ?? ""}
+          onFailed={onFailed}
+          onGiveUp={onQuiet}
+        />
+      )}
     </div>
   );
 }

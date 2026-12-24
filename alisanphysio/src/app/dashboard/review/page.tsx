@@ -20,7 +20,7 @@ type ProgramRow = {
   id: string;
   title: string;
   month_start_date: string;
-  program_days: { id: string; title: string | null; order_index: number }[];
+  program_days: { id: string; title: string | null; order_index: number; is_daily?: boolean }[];
   exercises: { id: string; name: string; order_index: number; day_id: string | null }[];
 };
 
@@ -55,7 +55,7 @@ export default async function ProgramReviewPage({
     ? asked
     : reviewProgram(all, asked?.monthStart ?? thisMonthISO(context.now, context.timeZone), context.reviewedPrograms);
   const { data: rows, error } = target ? await supabase.from("programs")
-    .select("id, title, month_start_date, program_days(id, title, order_index), exercises(id, name, order_index, day_id)")
+    .select("id, title, month_start_date, program_days(*), exercises(id, name, order_index, day_id)")
     .eq("kind", "client").eq("client_id", user.id).eq("id", target.id).returns<ProgramRow[]>() : { data: [], error: null };
   if (error) throw new Error("Could not load review programme");
   const selected = rows?.[0];
@@ -67,7 +67,8 @@ export default async function ProgramReviewPage({
     );
     const byOrder = (a: { order_index: number }, b: { order_index: number }) =>
       a.order_index - b.order_index;
-    const dayList = days.map((d) => ({
+    // The daily routine is not a workout: the review does not ask about it.
+    const dayList: ReviewProgram["days"] = days.filter((d) => !d.is_daily).map((d) => ({
       title: d.title,
       exercises: p.exercises
         .filter((e) => e.day_id === d.id)

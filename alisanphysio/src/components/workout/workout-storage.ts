@@ -10,6 +10,9 @@
  *   link token (lib/workout-scope), never the token itself.
  * - `twa-outbox:v1:<client>` is what the server does not have yet (lib/outbox),
  *   `twa-copies:v1:<client>` which versions on the account this phone has.
+ * - `twa-daily:v1:<scope>` is the daily routine of the last days (lib/daily). The
+ *   scope is the client's id, because a day is a day in whichever program;
+ *   without an account it is the program's own place, as above.
  * - A session the old list left behind (v2) is read once and moves to v3 with
  *   its next save; round 1's `twa-workout:v1:` sessions are removed.
  * - Every call is wrapped: Safari private mode, a full quota or blocked site
@@ -17,6 +20,7 @@
  *   decided by lib/workout-keep.
  */
 import { copiesKey, outboxKey, parseCopies, parseOutbox, serializeOutbox, type KnownCopies } from "@/lib/outbox";
+import { mergeChecks, parseChecks, type DailyCheck } from "@/lib/daily";
 import type { RecordItem } from "@/lib/records";
 import {
   LEGACY_WORKOUT_PREFIX,
@@ -123,6 +127,33 @@ export function writeWorkoutLog(scope: string | null, log: readonly WorkoutLogEn
   }
 }
 
+export const dailyKey = (scope: string): string => `twa-daily:v1:${scope}`;
+
+/** The page with the routine is open (again): it may be written once more. */
+export const openDaily = (scope: string | null): void => void (scope && forgotten.delete(scope));
+
+/** The days of the routine on this phone, newest first ([] when there are none). Never throws. */
+export function readDaily(scope: string | null): DailyCheck[] {
+  if (!scope) return [];
+  try {
+    return parseChecks(storage()?.getItem(dailyKey(scope)));
+  } catch {
+    return [];
+  }
+}
+
+/** Puts these days with those on the phone, where another tab may have a later one. Gives back what stands there now. Never throws. */
+export function writeDaily(scope: string | null, checks: readonly DailyCheck[]): DailyCheck[] {
+  const all = mergeChecks(checks, readDaily(scope));
+  if (!scope || forgotten.has(scope)) return all;
+  try {
+    storage()?.setItem(dailyKey(scope), JSON.stringify(all));
+  } catch {
+    /* private mode, full: the page alone knows it */
+  }
+  return all;
+}
+
 /** Signed out: the page on its way out must not save its running workout once more. */
 const forgotten = new Set<string>();
 
@@ -174,10 +205,19 @@ export function writeCopies(clientId: string, copies: KnownCopies | null): void 
  * programs). What could not be sent stays in the waiting list, under their own
  * name, and goes out when they sign in again. Never throws.
  */
-export function forgetWorkouts(scopes: readonly string[]): void {
+export function forgetWorkouts(scopes: readonly string[], client: string | null = null): void {
   const store = storage();
   if (!store) return;
   for (const scope of scopes) forgotten.add(scope);
+  if (client) {
+    // Their daily routine too: what was not sent waits in the list under their name.
+    forgotten.add(client);
+    try {
+      store.removeItem(dailyKey(client));
+    } catch {
+      /* nothing to do */
+    }
+  }
   try {
     const keys = Array.from({ length: store.length }, (_, i) => store.key(i)).filter((key): key is string => key !== null);
     for (const scope of scopes) {

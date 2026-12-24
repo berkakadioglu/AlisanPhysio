@@ -24,8 +24,10 @@ export interface ShelfProgram {
   clientId: string;
   monthStart: string;
   createdAt: string;
-  /** Days with at least one exercise. */
+  /** Days with at least one exercise, the daily routine too: is there anything to do at all. */
   days: number;
+  /** The ones that are workouts: what is said. */
+  workouts?: number;
 }
 
 export interface Cover {
@@ -150,8 +152,8 @@ export function buildShelf({
       initials: initialsOf(person.name, lang),
       picture: pictures.get(person.id) ?? null,
       programId: written?.id ?? null,
-      days: written?.days ?? null,
-      before: before ? { month: before.monthStart, days: before.days } : null,
+      days: written ? (written.workouts ?? written.days) : null,
+      before: before ? { month: before.monthStart, days: before.workouts ?? before.days } : null,
     });
   }
   return shelf;

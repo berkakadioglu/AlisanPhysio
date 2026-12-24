@@ -13,6 +13,7 @@ import { dayPicture, viewDaysFromTraining, type ViewDay } from "@/lib/programme-
 import { isMissing } from "@/lib/records";
 import { buildShelf, newestPrograms, openMonth, quietClients, shelfMonths, type Shelf, type ShelfPerson, type ShelfProgram } from "@/lib/shelf";
 import type { ProgramDay, Role } from "@/lib/types";
+import { counts, dailyLast, type DaysByProgram } from "@/lib/workout-days";
 
 const PAGE = 1000;
 /** New reports on the strip; the header counts all of them. */
@@ -42,11 +43,17 @@ async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data
   }
 }
 
-/** Days with an exercise; exercises from before there were days are one more. */
-function countDays(days: { exercises: { count: number }[] }[], exercises: number): number {
-  const sizes = days.map((d) => d.exercises?.[0]?.count ?? 0).filter((n) => n > 0);
-  return sizes.length + (exercises > sizes.reduce((a, b) => a + b, 0) ? 1 : 0);
+/** Days with an exercise; exercises from before there were days are one more. The daily routine is a day, but no workout. */
+function countDays(days: { is_daily?: boolean; exercises: { count: number }[] }[], exercises: number): { days: number; workouts: number } {
+  const full = days.filter((d) => (d.exercises?.[0]?.count ?? 0) > 0);
+  const inDays = full.reduce((sum, d) => sum + d.exercises[0].count, 0);
+  const more = exercises > inDays ? 1 : 0;
+  return { days: full.length + more, workouts: full.filter((d) => !d.is_daily).length + more };
 }
+
+/** So many of a client's newest workouts are looked at to find the last one that counts. */
+const LAST_OF = 40;
+type LastRow = { program_id: string | null; day_number: number; day_title: string; local_date: string };
 
 /** The days as the client sees them: without exercises there is no day. */
 export function programDays(days: ProgramDay[], exercises: ExerciseWithVideo[], lang: Lang): ViewDay[] {
@@ -95,7 +102,7 @@ export async function loadShelf(
     allRows((from, to) =>
       supabase
         .from("programs")
-        .select("id, client_id, month_start_date, created_at, exercises(count), program_days(id, exercises(count))")
+        .select("id, client_id, month_start_date, created_at, exercises(count), program_days(*, exercises(count))")
         .eq("kind", "client")
         .order("month_start_date")
         .order("created_at")
@@ -108,7 +115,7 @@ export async function loadShelf(
             month_start_date: string;
             created_at: string;
             exercises: { count: number }[];
-            program_days: { id: string; exercises: { count: number }[] }[];
+            program_days: { id: string; title: string | null; order_index: number; is_daily?: boolean; exercises: { count: number }[] }[];
           }[]
         >(),
     ),
@@ -121,11 +128,11 @@ export async function loadShelf(
       .returns<{ id: string; client_id: string; exercise_name: string; level: PainLevel }[]>(),
     supabase
       .from("profiles")
-      .select("id, workouts(local_date)")
+      .select("id, workouts(program_id, day_number, day_title, local_date)")
       .eq("role", "client")
       .order("finished_at", { referencedTable: "workouts", ascending: false })
-      .limit(1, { referencedTable: "workouts" })
-      .returns<{ id: string; workouts: { local_date: string }[] }[]>(),
+      .limit(LAST_OF, { referencedTable: "workouts" })
+      .returns<{ id: string; workouts: LastRow[] }[]>(),
     emails,
   ]);
   for (const { error } of [reports, newest]) {
@@ -145,8 +152,22 @@ export async function loadShelf(
     clientId: row.client_id,
     monthStart: row.month_start_date,
     createdAt: row.created_at,
-    days: countDays(row.program_days ?? [], row.exercises?.[0]?.count ?? 0),
+    ...countDays(row.program_days ?? [], row.exercises?.[0]?.count ?? 0),
   }));
+  // Which recorded workouts were the daily routine (lib/workout-days).
+  const daysOf: DaysByProgram = Object.fromEntries(
+    rows.map((row) => [
+      row.id,
+      dailyLast(
+        [...(row.program_days ?? [])]
+          .filter((d) => (d.exercises?.[0]?.count ?? 0) > 0)
+          .sort((a, b) => a.order_index - b.order_index)
+          .map((d) => ({ title: d.title ?? "", ...(d.is_daily && { daily: true }) })),
+      ),
+    ]),
+  );
+  const lastOf = (workouts: LastRow[] | undefined) =>
+    (workouts ?? []).find((w) => counts({ program: w.program_id, dayNumber: w.day_number, dayTitle: w.day_title }, daysOf))?.local_date;
 
   const month = openMonth({ people, programs, today, asked });
   const covers = await loadPictures(supabase, newestPrograms(programs), lang);
@@ -170,7 +191,12 @@ export async function loadShelf(
     quiet: quietClients({
       people,
       programs,
-      last: new Map((newest.data ?? []).flatMap((p) => (p.workouts?.[0] ? [[p.id, p.workouts[0].local_date] as const] : []))),
+      last: new Map(
+        (newest.data ?? []).flatMap((p) => {
+          const day = lastOf(p.workouts);
+          return day ? [[p.id, day] as const] : [];
+        }),
+      ),
       today,
     }),
   };
@@ -189,7 +215,7 @@ async function loadPictures(supabase: SupabaseClient, programs: ShelfProgram[], 
       const { data, error } = await supabase
         .from("programs")
         .select(
-          "id, program_days(id, title, order_index), exercises(id, name, sets, reps, media_url, order_index, day_id, exercise_library(youtube_url))",
+          "id, program_days(*), exercises(id, name, sets, reps, media_url, order_index, day_id, exercise_library(youtube_url))",
         )
         .in("id", part)
         .returns<{ id: string; program_days: ProgramDay[]; exercises: ExerciseWithVideo[] }[]>();

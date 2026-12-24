@@ -30,7 +30,7 @@ test("ONE program in three places: the link page, the client's home and view-as-
 });
 
 test("no total exercise count anywhere in the view; days by number, never by id", () => {
-  for (const rel of ["components/programme-view/programme-view.tsx", "components/client-home/client-home.tsx", "components/client-home/earlier-sheet.tsx", "app/p/[token]/page.tsx"]) {
+  for (const rel of ["components/programme-view/programme-view.tsx", "components/client-home/client-home.tsx", "components/client-home/programs-sheet.tsx", "app/p/[token]/page.tsx"]) {
     const src = read(rel);
     assert.doesNotMatch(src, /exercisesCount|exercises\.length\}/, rel);
   }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import ClientHome from "@/components/client-home/client-home";
-import StudioCredit from "@/components/studio-credit";
 import { createClient } from "@/lib/supabase/server";
 import { pageTitle } from "@/lib/brand";
 import { isProgramId } from "@/lib/catalog-programs";
@@ -26,13 +25,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!user) return { title: fallback };
   const { data: days } = await supabase
     .from("program_days")
-    .select("title, order_index, exercises(id), programs!inner(client_id)")
+    .select("*, exercises(id), programs!inner(client_id)")
     .eq("program_id", programId)
     .eq("programs.client_id", user.id)
     .order("order_index", { ascending: true })
-    .returns<{ title: string | null; exercises: { id: string }[] }[]>();
-  // The page leaves out days without exercises, so their numbers do too.
-  const shown = (days ?? []).filter((d) => d.exercises.length > 0);
+    .returns<{ title: string | null; is_daily?: boolean; exercises: { id: string }[] }[]>();
+  // The page leaves out days without exercises, and the daily routine has no number.
+  const shown = (days ?? []).filter((d) => d.exercises.length > 0 && !d.is_daily);
   const open = openDayFromParam(day, shown.length);
   const title = open === null ? null : shown[open].title?.trim();
   return { title: title ? pageTitle(title) : fallback };
@@ -59,5 +58,5 @@ export default async function ProgramPage({ params }: Props) {
     fallbackName: user.email?.split("@")[0] || t(lang, "dash.clientFallback"),
   });
   if (!page) notFound();
-  return <ClientHome key={programId} lang={lang} base={DASHBOARD_BASE} page={page} credit={<StudioCredit lang={lang} />} />;
+  return <ClientHome key={programId} lang={lang} base={DASHBOARD_BASE} page={page} />;
 }

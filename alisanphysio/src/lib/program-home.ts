@@ -19,8 +19,8 @@ export interface ProgramSummary {
   title: string;
   notes: string | null;
   createdAt: string;
-  /** The days that have exercises, in order. */
-  days: { title: string; picture: string | null }[];
+  /** The days that have exercises, in order; the daily routine is the last. */
+  days: { title: string; picture: string | null; daily?: boolean }[];
 }
 
 export interface HomePick {

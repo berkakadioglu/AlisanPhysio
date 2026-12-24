@@ -13,6 +13,7 @@ import { loadRunning } from "@/lib/records-data";
 import { programWords, runningFrom, runningNow, type SiteProgram, type SiteProgramWords } from "@/lib/site-program";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
+import { counts, type CountedDay } from "@/lib/workout-days";
 
 export type SiteViewer =
   | { kind: "visitor" }
@@ -27,7 +28,10 @@ export type SiteViewer =
       forget: readonly string[];
     };
 
-type Listed = MonthProgram & { days: string[] };
+type Listed = MonthProgram & { days: CountedDay[] };
+
+/** So many of the newest workouts are looked at to find the last one that counts. */
+const LAST_OF = 40;
 
 /** One lookup per request: the header and the home page ask for the same. */
 export const getSiteViewer = cache(async (lang: Lang): Promise<SiteViewer> => {
@@ -43,13 +47,19 @@ export const getSiteViewer = cache(async (lang: Lang): Promise<SiteViewer> => {
       ? null
       : supabase
           .from("programs")
-          .select("id, month_start_date, created_at, program_days(id, title, order_index), exercises(id, name, sets, reps, media_url, order_index, day_id, exercise_library(youtube_url))")
+          .select("id, month_start_date, created_at, program_days(*), exercises(id, name, sets, reps, media_url, order_index, day_id, exercise_library(youtube_url))")
           .eq("kind", "client")
           .eq("client_id", userId)
           .returns<ProgramRow[]>(),
     staff
       ? null
-      : supabase.from("workouts").select("local_date").eq("client_id", userId).order("finished_at", { ascending: false }).limit(1).returns<{ local_date: string }[]>(),
+      : supabase
+          .from("workouts")
+          .select("local_date, program_id, day_number, day_title")
+          .eq("client_id", userId)
+          .order("finished_at", { ascending: false })
+          .limit(LAST_OF)
+          .returns<{ local_date: string; program_id: string | null; day_number: number; day_title: string }[]>(),
     staff ? null : loadRunning(supabase, userId),
   ]);
   const fullName = profile.data?.full_name?.trim() || null;
@@ -63,7 +73,7 @@ export const getSiteViewer = cache(async (lang: Lang): Promise<SiteViewer> => {
       id: row.id,
       monthStart: row.month_start_date,
       createdAt: row.created_at,
-      days: daysOf(row.program_days ?? [], row.exercises ?? [], lang).map((day) => day.title),
+      days: daysOf(row.program_days ?? [], row.exercises ?? [], lang).map((day) => ({ title: day.title, ...(day.daily && { daily: true }) })),
     }),
   );
   const today = localToday(new Date(now), profile.data?.timezone);
@@ -74,7 +84,7 @@ export const getSiteViewer = cache(async (lang: Lang): Promise<SiteViewer> => {
     monthStart: open.monthStart,
     firstName: fullName?.split(/\s+/)[0] ?? null,
     days,
-    lastTrained: workouts?.data?.[0]?.local_date ?? null,
+    lastTrained: workouts?.data?.find((w) => counts({ program: w.program_id, dayNumber: w.day_number, dayTitle: w.day_title }, days))?.local_date ?? null,
     today,
     // A finished one has no copy any more: the database sees to that (0027).
     running: runningNow((running?.copies ?? []).map((copy) => runningFrom(copy.program, copy, now)), new Set(), days),

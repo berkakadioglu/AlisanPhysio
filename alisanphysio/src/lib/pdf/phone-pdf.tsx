@@ -8,7 +8,7 @@ import type { DisplayLine, RichBlock } from "@/lib/rich-text";
 import { registerPdfFonts } from "./fonts";
 import { preparePdfFonts, textWidth } from "./pdf-text";
 import { PdfInline, RichBlocks, pdfCleanBlocks, pdfRichBlocks, type RichMetrics, type RichStyles, type Style } from "./rich";
-import { PDF_COLORS as C, doseLabel, sanitizeDoc, upper, type PdfExercise, type ProgramDoc } from "./program-pdf";
+import { PDF_COLORS as C, dayHeading, doseLabel, sanitizeDoc, upper, type PdfExercise, type ProgramDoc } from "./program-pdf";
 import { firstNameOf } from "./file-name";
 import { OnlineButton } from "./online-button";
 
@@ -157,7 +157,7 @@ export interface PhonePlan {
 }
 
 export function phonePlan(doc: ProgramDoc, lang: Lang): PhonePlan {
-  const dayTitles = doc.days.map((day, i) => day.title?.trim() || t(lang, "prog.day", { n: i + 1 }));
+  const dayTitles = doc.days.map((day, i) => dayHeading(day, i, lang));
   const hasNotes = pdfRichBlocks(doc.notes).length > 0;
   let page = hasNotes ? 3 : 2;
   const pages: PhoneExercisePage[] = [];

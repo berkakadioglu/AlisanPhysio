@@ -1,7 +1,8 @@
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyAdjustments, type Adjustment } from "@/lib/adjustments";
 import { formatMonth, type Lang } from "@/lib/i18n";
-import { programOfMonth, programsBefore, replacedOn, reviewProgram } from "@/lib/month-programs";
+import { inOrder, programOfMonth, programsBefore, replacedOn, reviewProgram } from "@/lib/month-programs";
 import { isReviewDue, localToday, programTimeZone, thisMonthISO } from "@/lib/month";
 import { trainingDays, type ExerciseWithVideo } from "@/lib/program-detail";
 import {
@@ -14,13 +15,31 @@ import {
   type ReviewState,
 } from "@/lib/program-home";
 import { dayPicture, viewDaysFromTraining, type ViewDay } from "@/lib/programme-view";
+import type { DailyCheck } from "@/lib/daily";
 import type { PainReport } from "@/lib/pain";
-import { loadAdjustments, loadPainReports, loadRunning, loadWorkouts, type KnownWorkout } from "@/lib/records-data";
+import { loadAdjustments, loadDailyChecks, loadPainReports, loadRunning, loadWorkouts, type KnownWorkout } from "@/lib/records-data";
 import type { ProgramDay, Role } from "@/lib/types";
+import { addDays } from "@/lib/week";
+import { countedWorkouts, type CountedDay, type DaysByProgram } from "@/lib/workout-days";
 import type { AccountWorkout } from "@/lib/workout-keep";
 
 const EXERCISE_COLUMNS =
   "id, program_id, name, sets, reps, instructions, media_url, order_index, library_id, day_id, exercise_library(youtube_url)";
+
+/** One program in the list behind "Programs". */
+export interface ProgramListItem {
+  id: string;
+  monthStart: string;
+  /** The day a newer one of its month took over. */
+  until: string | null;
+  /** All its days, the daily routine marked. */
+  days: CountedDay[];
+  picture: string | null;
+  /** Finished workouts the account knows; null where nothing is recorded (staff). */
+  workouts: number | null;
+  /** The client's home shows it. */
+  now: boolean;
+}
 
 export interface ProgramPage {
   /** When the program was read: a workout can come from a page that knows a newer one. */
@@ -35,14 +54,14 @@ export interface ProgramPage {
   asksForToday: boolean;
   /** Today where the client lives, until the phone's own clock is read. */
   today: string;
-  /** On the home only: the programs before this one, also an older one of the same month. */
-  earlier: { id: string; monthStart: string; until: string | null; days: string[]; picture: string | null }[];
+  /** Every program, the newest month first. */
+  programs: ProgramListItem[];
   /** The month "Back to ..." names, on every other month's page. */
   homeMonth: string | null;
   /** All of the client's programs: the week counts the workouts of each. */
   programIds: string[];
   /** What was recorded so far (migration 0025); `ready` is false while the database has no place for it. */
-  records: { ready: boolean; workouts: KnownWorkout[]; pain: PainReport[] };
+  records: { ready: boolean; workouts: KnownWorkout[]; pain: PainReport[]; daily: DailyCheck[] };
   /** The unfinished workouts on the account (migration 0027), of all programs. Never in the staff preview. */
   running: { ready: boolean; copies: AccountWorkout[] };
   client: { id: string; name: string; initials: string; firstName: string | null; since: string | null; staff: boolean };
@@ -57,6 +76,97 @@ export type ProgramRow = {
   program_days: ProgramDay[];
   exercises: ExerciseWithVideo[];
 };
+
+/** All programs of one person with their days; asked for once per request, also when the menu wants them too. */
+const loadRows = cache((supabase: SupabaseClient, clientId: string) =>
+  supabase
+    .from("programs")
+    .select(
+      "id, title, month_start_date, notes, created_at, program_days(*), exercises(id, name, sets, reps, media_url, order_index, day_id, exercise_library(youtube_url))",
+    )
+    .eq("kind", "client")
+    .eq("client_id", clientId)
+    .order("month_start_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .returns<ProgramRow[]>()
+    .then((result) => result),
+);
+
+const summariesOf = (rows: readonly ProgramRow[], lang: Lang): ProgramSummary[] =>
+  rows.map((row) => ({
+    id: row.id,
+    monthStart: row.month_start_date,
+    title: row.title,
+    notes: row.notes,
+    createdAt: row.created_at,
+    days: daysOf(row.program_days ?? [], row.exercises ?? [], lang).map((day) => ({
+      title: day.title,
+      picture: dayPicture(day),
+      ...(day.daily && { daily: true }),
+    })),
+  }));
+
+/** What the counting needs to know of every program (lib/workout-days). */
+const countedDays = (summaries: readonly ProgramSummary[]): DaysByProgram =>
+  Object.fromEntries(summaries.map((p) => [p.id, p.days.map(({ title, daily }) => ({ title, ...(daily && { daily }) }))]));
+
+function listOf(
+  summaries: readonly ProgramSummary[],
+  { home, workouts, timeZone }: { home: string | null; workouts: Awaited<ReturnType<typeof loadWorkouts>> | null; timeZone: string },
+): ProgramListItem[] {
+  const days = countedDays(summaries);
+  const counted = countedWorkouts(workouts?.days ?? [], days);
+  return [...summaries]
+    .sort((a, b) => inOrder(b, a))
+    .filter((p) => p.days.length > 0 || p.id === home)
+    .map((p) => ({
+      id: p.id,
+      monthStart: p.monthStart,
+      until: replacedOn(summaries, p, timeZone),
+      days: [...days[p.id]],
+      picture: p.days.find((d) => d.picture)?.picture ?? null,
+      workouts: workouts?.ready ? counted.filter((w) => w.program === p.id).length : null,
+      now: p.id === home,
+    }));
+}
+
+/** Some programs are older than the account they were written for. */
+const since = (createdAt: string | null | undefined, summaries: readonly ProgramSummary[], lang: Lang): string | null => {
+  const first = [createdAt?.slice(0, 7), summaries.at(-1)?.monthStart.slice(0, 7)].filter((m): m is string => !!m).sort()[0];
+  return first ? formatMonth(`${first}-01`, lang) : null;
+};
+
+export interface ClientMenu {
+  client: ProgramPage["client"];
+  programs: ProgramListItem[];
+  /** The programs whose workouts leave this phone when they sign out; none while the server has no place for them. */
+  forget: string[];
+}
+
+/** The menu on every client page: who it is, and all their programs. */
+export async function loadClientMenu(
+  supabase: SupabaseClient,
+  clientId: string,
+  lang: Lang,
+  profile: { full_name: string | null; role: Role | null; created_at: string | null; timezone: string | null } | null,
+  fallbackName: string,
+  now = new Date(),
+): Promise<ClientMenu> {
+  const staff = profile?.role === "admin" || profile?.role === "manager";
+  const [{ data, error }, workouts] = await Promise.all([loadRows(supabase, clientId), loadWorkouts(supabase, clientId)]);
+  // The page itself says so when its program can't be read; the menu still opens without the list.
+  if (error) console.error("[menu] the programs could not be read", error.code);
+  const summaries = summariesOf(data ?? [], lang);
+  const timeZone = programTimeZone(profile?.timezone);
+  const home = pickHome(summaries, thisMonthISO(now, timeZone)).home?.id ?? null;
+  const fullName = profile?.full_name?.trim() || null;
+  const name = fullName ?? fallbackName;
+  return {
+    client: { id: clientId, name, initials: initialsOf(name, lang), firstName: fullName?.split(/\s+/)[0] ?? null, since: since(profile?.created_at, summaries, lang), staff },
+    programs: listOf(summaries, { home, workouts: staff ? null : workouts, timeZone }),
+    forget: !staff && workouts.ready ? summaries.map((p) => p.id) : [],
+  };
+}
 
 /** The days the client sees: those without exercises are left out, so their numbers are too. */
 export function daysOf(days: ProgramDay[], exercises: ExerciseWithVideo[], lang: Lang): ViewDay[] {
@@ -96,16 +206,7 @@ export async function loadProgramPage(
       .select("full_name, role, created_at, timezone")
       .eq("id", clientId)
       .maybeSingle<{ full_name: string | null; role: Role | null; created_at: string | null; timezone: string | null }>(),
-    supabase
-      .from("programs")
-      .select(
-        "id, title, month_start_date, notes, created_at, program_days(id, title, order_index), exercises(id, name, sets, reps, media_url, order_index, day_id, exercise_library(youtube_url))",
-      )
-      .eq("kind", "client")
-      .eq("client_id", clientId)
-      .order("month_start_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .returns<ProgramRow[]>(),
+    loadRows(supabase, clientId),
     supabase
       .from("program_reviews")
       .select("program_id")
@@ -129,14 +230,7 @@ export async function loadProgramPage(
   if (reviews.error) throw new Error("Could not load program reviews");
 
   const rows = programs.data ?? [];
-  const summaries: ProgramSummary[] = rows.map((row) => ({
-    id: row.id,
-    monthStart: row.month_start_date,
-    title: row.title,
-    notes: row.notes,
-    createdAt: row.created_at,
-    days: daysOf(row.program_days ?? [], row.exercises ?? [], lang).map((day) => ({ title: day.title, picture: dayPicture(day) })),
-  }));
+  const summaries = summariesOf(rows, lang);
 
   const timeZone = programTimeZone(profile.data?.timezone);
   const thisMonth = thisMonthISO(now, timeZone);
@@ -147,9 +241,12 @@ export async function loadProgramPage(
 
   let days: ViewDay[] = [];
   let adjustments: Adjustment[] = [];
+  let daily: DailyCheck[] = [];
+  const today = localToday(now, timeZone);
   if (program) {
+    const routine = isHome && program.days.some((day) => day.daily);
     // The coaching texts of the open month only.
-    const [{ data, error }, active] = await Promise.all([
+    const [{ data, error }, active, checks] = await Promise.all([
       supabase
         .from("exercises")
         .select(EXERCISE_COLUMNS)
@@ -157,9 +254,12 @@ export async function loadProgramPage(
         .order("order_index", { ascending: true })
         .returns<ExerciseWithVideo[]>(),
       loadAdjustments(supabase, program.id),
+      // The week, and a day more on both sides: the phone may live in another time zone.
+      routine && !readOnly ? loadDailyChecks(supabase, clientId, addDays(today, -8)) : [],
     ]);
     if (error) throw new Error("Could not load the program");
     adjustments = active;
+    daily = checks;
     days = applyAdjustments(
       daysOf(rows.find((row) => row.id === program.id)?.program_days ?? [], data ?? [], lang),
       adjustments,
@@ -182,12 +282,11 @@ export async function loadProgramPage(
     createdAt: m.created_at,
   }));
 
+  const staff = profile.data?.role === "admin" || profile.data?.role === "manager";
   const fullName = profile.data?.full_name?.trim() || null;
   const name = fullName ?? fallbackName;
   const firstName = fullName?.split(/\s+/)[0] ?? null;
   const until = (p: ProgramSummary) => replacedOn(summaries, p, timeZone);
-  // Some programs are older than the account they were written for.
-  const since = [profile.data?.created_at?.slice(0, 7), summaries.at(-1)?.monthStart.slice(0, 7)].filter((m): m is string => !!m).sort()[0];
   return {
     loadedAt: now.getTime(),
     program: program && { id: program.id, monthStart: program.monthStart, until: until(program), days },
@@ -210,27 +309,19 @@ export async function loadProgramPage(
     }),
     isHome,
     asksForToday: isHome && program !== null && program.monthStart <= thisMonth,
-    today: localToday(now, timeZone),
-    earlier: isHome
-      ? pick.earlier.map((p) => ({
-          id: p.id,
-          monthStart: p.monthStart,
-          until: until(p),
-          days: p.days.map((d) => d.title),
-          picture: p.days.find((d) => d.picture)?.picture ?? null,
-        }))
-      : [],
+    today,
+    programs: listOf(summaries, { home: pick.home?.id ?? null, workouts: staff ? null : workouts, timeZone }),
     homeMonth: isHome ? null : (pick.home?.monthStart ?? null),
     programIds: summaries.map((p) => p.id),
-    records: { ready: workouts.ready, workouts: workouts.workouts, pain },
+    records: { ready: workouts.ready, workouts: workouts.workouts, pain, daily },
     running,
     client: {
       id: clientId,
       name,
       initials: initialsOf(name, lang),
       firstName,
-      since: since ? formatMonth(`${since}-01`, lang) : null,
-      staff: profile.data?.role === "admin" || profile.data?.role === "manager",
+      since: since(profile.data?.created_at, summaries, lang),
+      staff,
     },
   };
 }

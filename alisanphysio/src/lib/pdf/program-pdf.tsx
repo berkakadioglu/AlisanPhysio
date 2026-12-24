@@ -55,6 +55,8 @@ export interface PdfExercise {
 }
 export interface PdfDay {
   title: string | null;
+  /** The daily routine: after the days, under its own heading, without a number. */
+  daily?: boolean;
   exercises: PdfExercise[];
 }
 export interface ProgramDoc {
@@ -679,12 +681,16 @@ interface PageChunk {
   endsDay: boolean;
 }
 
+/** "Upper body", "Day 2" for one without a name, "Daily routine". */
+export const dayHeading = (day: Pick<PdfDay, "title" | "daily">, index: number, lang: Lang): string =>
+  day.daily ? t(lang, "daily.title") : day.title?.trim() || t(lang, "prog.day", { n: index + 1 });
+
 function pageChunks(doc: ProgramDoc, lang: Lang): PageChunk[] {
   // A single unnamed day (e.g. a template, or a flat program) reads as one plain
   // list — no "Day 1" heading. Multiple days or any named day get headings.
-  const showHeadings = doc.days.length > 1 || doc.days.some((d) => !!d.title);
+  const showHeadings = doc.days.length > 1 || doc.days.some((d) => !!d.title || d.daily);
   return doc.days.flatMap((day, di) => {
-    const title = day.title || t(lang, "prog.day", { n: di + 1 });
+    const title = dayHeading(day, di, lang);
     const chunks: PageChunk[] = [];
     for (let i = 0; i < day.exercises.length; i += EXERCISES_PER_PAGE) {
       chunks.push({
@@ -765,6 +771,7 @@ export function sanitizeDoc(doc: ProgramDoc): ProgramDoc {
     clientName: clampText(pdfSafe(doc.clientName, "Inter"), PDF_CLIENT_NAME_MAX) || null,
     days: doc.days.map((day) => ({
       title: pdfSafe(day.title, "Archivo") || null,
+      ...(day.daily && { daily: true }),
       exercises: day.exercises.map((ex) => ({
         ...ex,
         name: pdfSafe(ex.name, "Inter"),

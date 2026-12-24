@@ -40,15 +40,15 @@ export function doseStats(lang: Lang, ask: ExerciseAsk): DoseStat[] {
   return out;
 }
 
-/** The dose on one line, for lists: "3 × 8–12 reps each side", "30–45 sec", "At your own pace". */
-export function doseLine(lang: Lang, ask: ExerciseAsk): string {
+/** The dose on one line, for lists: "3 × 8–12 reps each side", "30–45 sec", "At your own pace". `one`: say "1 ×" too. */
+export function doseLine(lang: Lang, ask: ExerciseAsk, one = true): string {
   const reps = ask.kind === "reps" || ask.kind === "reps_hold";
   let what = "";
   if (reps && ask.amount) what = `${dash(ask.amount)} ${t(lang, "deck.stat.reps")}`;
   else if (ask.kind === "time" && ask.amount) what = `${dash(ask.amount)} ${unitWord(lang, ask.unit)}`;
   else if (ask.kind === "free") what = ask.free;
   if (ask.hold) what += `, ${dash(ask.hold)} ${t(lang, "deck.stat.hold", { unit: unitWord(lang, ask.holdUnit) })}`;
-  if (what && (reps || ask.sets > 1)) what = `${ask.sets} × ${what}`;
+  if (what && ((reps && one) || ask.sets > 1)) what = `${ask.sets} × ${what}`;
   else if (!what && ask.sets > 1) what = `${ask.sets} ${t(lang, "deck.stat.sets")}`;
   if (ask.side) what = what ? `${what} ${t(lang, "deck.eachSide")}` : t(lang, "deck.eachSide");
   return what || t(lang, "deck.ownPace");

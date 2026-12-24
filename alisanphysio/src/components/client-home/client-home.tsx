@@ -1,39 +1,45 @@
 "use client";
 
 /**
- * The client's home: a chat with Alişan that ends in the days of the program.
- * The same page shows an earlier or a coming month, and the staff preview
- * (`readOnly`) shows it without the client's own menu, records and messages.
+ * The client's home: the week, the daily routine, and a chat with Alişan that
+ * ends in the days of the program. The same page shows an earlier or a coming
+ * month, and the staff preview (`readOnly`) shows it without the client's own
+ * records and messages. The menu is the frame's (client-shell).
  */
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import DailyRoutine from "@/components/daily/daily-routine";
+import { useDaily } from "@/components/daily/use-daily";
 import Deck from "@/components/deck/deck";
-import { usePain } from "@/components/pain/use-pain";
+import { usePain, type PainDesk } from "@/components/pain/use-pain";
 import DayCards from "@/components/programme-view/day-cards";
 import { useProgramme } from "@/components/programme-view/use-programme";
 import WeekDots from "@/components/week-dots";
 import WhatsAppIcon from "@/components/whatsapp-icon";
-import { accountCopies, dropCopy, record, recordWorkout, unsentCopies, useOutbox } from "@/components/workout/outbox";
+import { accountCopies, dropCopy, record, recordWorkout, unsentCopies, useOutbox, type OutboxState } from "@/components/workout/outbox";
 import { useAccountSide } from "@/components/workout/use-account-side";
 import { usePhoneLogs, type OtherCopies } from "@/components/workout/use-phone-logs";
 import { BRAND, coachWhatsAppUrl, pageTitle } from "@/lib/brand";
 import { formatMonth, t, type Lang } from "@/lib/i18n";
 import { programName, untilText } from "@/lib/month-programs";
 import type { PainReport } from "@/lib/pain";
+import type { DailyCheck } from "@/lib/daily";
 import type { ProgramPage } from "@/lib/program-home-data";
+import type { ViewDay } from "@/lib/programme-view";
 import { localDay, monthName, trainingWeek, weekCountText } from "@/lib/week";
 import { mergeLogs, previewScope, type WorkoutLogEntry } from "@/lib/workout";
-import AccountMenu from "./account-menu";
+import { counts, dailyDay, workoutDays, type CountedDay, type DaysByProgram } from "@/lib/workout-days";
 import { AboutBubble, Bubble, DayChip, LineBubble, MessageBubble, NoteBubble, PainBubble } from "./bubbles";
 import CoachAvatar from "./coach-avatar";
-import EarlierSheet from "./earlier-sheet";
 import LinkPulse from "./link-pulse";
+import ProgramsSheet from "./programs-sheet";
 import styles from "./client-home.module.css";
 
 const NOTHING: readonly string[] = [];
-const NO_DAYS: never[] = [];
+const NO_DAYS: ViewDay[] = [];
+const NOT_ANY: readonly CountedDay[] = [];
 /** The program is asked for again at most this often. */
 const REFRESH_PAUSE_MS = 5000;
 const COACH_NAME = BRAND.trainerName.split(" ")[0];
@@ -47,7 +53,6 @@ export default function ClientHome({
   page,
   readOnly = false,
   coachPhoto,
-  credit,
 }: {
   lang: Lang;
   /** The route root: "/dashboard", or the staff preview's. */
@@ -56,12 +61,13 @@ export default function ClientHome({
   readOnly?: boolean;
   /** Alişan's picture, once there is one. */
   coachPhoto?: string;
-  /** Who built the site, at the foot of the menu. */
-  credit?: ReactNode;
 }) {
   const { program, client, records, running: onAccount } = page;
-  const days = program?.days ?? NO_DAYS;
   const programId = program?.id ?? null;
+  const days = useMemo(() => (program ? workoutDays(program.days) : NO_DAYS), [program]);
+  const daily = useMemo(() => (program ? dailyDay(program.days) : null), [program]);
+  /** What the counting needs to know of every program: what was recorded for a daily routine counts nowhere. */
+  const daysOf = useMemo<DaysByProgram>(() => Object.fromEntries(page.programs.map((p) => [p.id, p.days])), [page.programs]);
   /** Whose records go to the server: a client's own. Nothing of staff is recorded. */
   const recorder = readOnly || client.staff ? null : client.id;
   // Without a place in the database only new items knock; they wait on the phone.
@@ -92,6 +98,7 @@ export default function ClientHome({
   const { open, openDay, closeDay, workouts, states, today, warmId } = useProgramme({
     title: pageTitle(t(lang, "dash.tab.programme")),
     days,
+    allDays: (programId && daysOf[programId]) || NOT_ANY,
     // The staff preview remembers its workout too, in a place where it never meets the client's.
     workoutScope: readOnly ? programId && previewScope(programId) : programId,
     preview: readOnly,
@@ -124,17 +131,20 @@ export default function ClientHome({
     };
   }, [recorder, copies, records.workouts]);
   const others = usePhoneLogs(otherIds, onRecordOf, otherCopies);
-  const everything = useMemo(
-    () => mergeLogs([...workouts.log, ...others.map((o) => o.entry)], records.workouts.map((w) => w.entry)),
-    [workouts.log, others, records.workouts],
-  );
+  const everything = useMemo(() => {
+    const isOne = ({ program, entry }: { program: string | null; entry: WorkoutLogEntry }) => counts({ program, dayNumber: entry.dayNumber, dayTitle: entry.dayTitle }, daysOf);
+    const phone = [...workouts.log.map((entry) => ({ program: programId, entry })), ...others];
+    return mergeLogs(phone.filter(isOne).map((o) => o.entry), records.workouts.filter(isOne).map((w) => w.entry));
+  }, [workouts.log, others, records.workouts, daysOf, programId]);
   useEffect(() => {
     if (!isOpen || !recorder || !programId || !records.ready) return;
     const day = localDay(Date.now());
     record(recorder, { kind: "open", id: `${programId}:${day}`, program: programId, day });
   }, [isOpen, recorder, programId, records.ready]);
 
-  const [sheet, setSheet] = useState<"account" | "earlier" | null>(null);
+  const [programs, setPrograms] = useState(false);
+  /** The daily routine is open: its sheet has the page's one video player then. */
+  const [routine, setRoutine] = useState(false);
 
   const scroller = useRef<HTMLDivElement>(null);
   const question = useRef<HTMLDivElement>(null);
@@ -170,7 +180,7 @@ export default function ClientHome({
   const doneToday = states?.findIndex((s) => s.last?.day === today) ?? -1;
   const asks =
     days.length === 0
-      ? t(lang, "prog.noExercises")
+      ? t(lang, daily ? "home.onlyDaily" : "prog.noExercises")
       : running >= 0
         ? t(lang, "home.carryOn", { day: days[running].title })
         : doneToday >= 0
@@ -209,22 +219,6 @@ export default function ClientHome({
               <WhatsAppIcon className="size-6" />
             </a>
           )}
-          {readOnly ? (
-            <span className={ROUND}>
-              <Initials>{client.initials}</Initials>
-            </span>
-          ) : (
-            <button
-              type="button"
-              aria-label={t(lang, "account.open")}
-              aria-haspopup="dialog"
-              onClick={() => setSheet("account")}
-              className={ROUND}
-              data-twa-me
-            >
-              <Initials>{client.initials}</Initials>
-            </button>
-          )}
         </div>
       </header>
 
@@ -235,6 +229,22 @@ export default function ClientHome({
           today={workouts.ready ? today : page.today}
           ready={states !== null}
           log={everything}
+        />
+      )}
+
+      {daily && programId && page.isHome && (
+        <HomeDaily
+          lang={lang}
+          day={daily}
+          dayNumber={days.length + 1}
+          program={programId}
+          scope={readOnly ? previewScope(programId) : client.staff ? programId : client.id}
+          server={records.daily}
+          client={recorder}
+          outbox={outbox}
+          today={workouts.ready && states !== null ? today : page.today}
+          pain={pain}
+          onSheet={setRoutine}
         />
       )}
 
@@ -273,6 +283,12 @@ export default function ClientHome({
                     <DayCards lang={lang} days={days} states={readOnly && !records.ready ? null : states} today={today} stacked onOpen={openDay} />
                   </div>
                 )}
+                {/* Another month: its routine can still be looked at, but not ticked. */}
+                {daily && !page.isHome && (
+                  <div className="w-full px-[7px]">
+                    <DailyRoutine lang={lang} day={daily} dayNumber={days.length + 1} desk={null} className="rounded-[18px] bg-[var(--bubble)] px-3" onSheet={setRoutine} />
+                  </div>
+                )}
               </>
             ) : client.staff ? (
               <LineBubble
@@ -305,47 +321,37 @@ export default function ClientHome({
         )}
       </div>
 
-      {page.homeMonth ? (
-        <div className={`${styles.bar} flex flex-none px-3 pb-2.5`}>
-          <Link href={base} className={`${PILL} bg-play-badge text-play-badge-fg`} data-twa-back>
-            <LinkPulse className="flex items-center gap-2">
-              <ChevronLeft aria-hidden strokeWidth={2.4} className="size-5" />
-              {t(lang, "home.backTo", { month: monthName(lang, page.homeMonth) })}
-            </LinkPulse>
-          </Link>
-        </div>
-      ) : (
-        page.earlier.length > 0 && (
-          <div className={`${styles.bar} flex flex-none px-3 pb-2.5`}>
+      {(page.homeMonth || page.programs.length > 1) && (
+        <div className={`${styles.bar} flex flex-none flex-wrap gap-2 px-3 pb-2.5`}>
+          {page.homeMonth && (
+            <Link href={base} className={`${PILL} bg-play-badge text-play-badge-fg`} data-twa-back>
+              <LinkPulse className="flex items-center gap-2">
+                <ChevronLeft aria-hidden strokeWidth={2.4} className="size-5" />
+                {t(lang, "home.backTo", { month: monthName(lang, page.homeMonth) })}
+              </LinkPulse>
+            </Link>
+          )}
+          {page.programs.length > 1 && (
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={() => setSheet("earlier")}
+              onClick={() => setPrograms(true)}
               className={`${PILL} bg-[var(--bubble)] text-foreground`}
-              data-twa-earlier-open
+              data-twa-programs-open
             >
               <History aria-hidden strokeWidth={2.2} className="size-5 text-brand" />
-              {t(lang, "home.earlier")}
+              {t(lang, "programs.pill")}
             </button>
-          </div>
-        )
+          )}
+        </div>
       )}
 
-      {sheet === "account" && (
-        <AccountMenu
-          lang={lang}
-          client={client}
-          forget={recorder && records.ready ? page.programIds : NOTHING}
-          credit={credit}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet === "earlier" && (
-        <EarlierSheet lang={lang} base={base} programs={page.earlier} year={page.monthStart.slice(0, 4)} onClose={() => setSheet(null)} />
+      {programs && (
+        <ProgramsSheet lang={lang} base={base} programs={page.programs} open={programId} client={recorder} onClose={() => setPrograms(false)} />
       )}
 
       {days.length > 0 && (
-        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} log={everything} preview={readOnly} account={accountNews} pain={pain} onClose={closeDay} />
+        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} log={everything} preview={readOnly} account={accountNews} pain={pain} resting={routine} onClose={closeDay} />
       )}
     </main>
   );
@@ -363,11 +369,38 @@ function FreshPain({ lang, reports }: { lang: Lang; reports: readonly PainReport
   ));
 }
 
-function Initials({ children }: { children: string }) {
+/** The strip of the daily routine under the week. What hurts and was left out today is not missing. */
+function HomeDaily({
+  lang,
+  day,
+  dayNumber,
+  program,
+  scope,
+  server,
+  client,
+  outbox,
+  today,
+  pain,
+  onSheet,
+}: {
+  lang: Lang;
+  day: ViewDay;
+  dayNumber: number;
+  program: string;
+  scope: string;
+  server: readonly DailyCheck[];
+  client: string | null;
+  outbox: OutboxState;
+  today: string;
+  pain: PainDesk;
+  onSheet: (open: boolean) => void;
+}) {
+  const leftOut = useMemo(() => day.exercises.map((exercise) => pain.find(exercise, null).now?.choice === "skip"), [day, pain]);
+  const desk = useDaily({ day, program, scope, server, client, outbox, today, leftOut });
   return (
-    <span className="grid size-[38px] place-items-center rounded-full bg-pill font-display text-[15px] font-extrabold leading-none text-foreground">
-      {children}
-    </span>
+    <div className={`${styles.daily} ${desk.state.all ? "" : "bg-brand-tint"}`}>
+      <DailyRoutine lang={lang} day={day} dayNumber={dayNumber} desk={desk} pain={pain} className={`${styles.bar} px-3.5`} onSheet={onSheet} />
+    </div>
   );
 }
 

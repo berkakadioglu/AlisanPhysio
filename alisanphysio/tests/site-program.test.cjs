@@ -25,7 +25,8 @@ const { MARKETING } = require("../src/lib/marketing-content.ts");
 
 const NOW = Date.parse("2026-12-24T17:00:00Z");
 const MIN = 60_000;
-const program = (over = {}) => ({ id: "dec", monthStart: "2026-12-01", firstName: "Berka", days: { dec: ["Upper body", "Lower body", "HIIT"], nov: ["Upper body", "Monday"] }, lastTrained: "2026-12-22", today: "2026-12-24", running: null, ...over });
+const days = (...titles) => titles.map((title) => ({ title }));
+const program = (over = {}) => ({ id: "dec", monthStart: "2026-12-01", firstName: "Berka", days: { dec: days("Upper body", "Lower body", "HIIT"), nov: days("Upper body", "Monday") }, lastTrained: "2026-12-22", today: "2026-12-24", running: null, ...over });
 const running = (over = {}) => ({ id: "w", program: "dec", dayNumber: 1, dayTitle: "Upper body", done: 12, total: 23, startedAt: NOW - 29 * MIN, changedAt: NOW - MIN, goesOn: true, ...over });
 const say = (lang, over) => S.programWords(lang, program(over), NOW);
 
@@ -36,7 +37,7 @@ test("the program first: the words of the approved page, EN and TR", () => {
   assert.deepEqual(["2026-12-24", "2026-12-23", "2026-12-18", "2026-12-17", null].map((d) => line("en", d)), ["3 days, trained today", "3 days, last trained yesterday", "3 days, last trained on Friday", "3 days", "3 days"]);
   assert.deepEqual(["2026-12-24", "2026-12-23", "2026-12-17"].map((d) => line("tr", d)), ["3 gün, bugün çalıştın", "3 gün, son antrenman dün", "3 gün"]);
   assert.equal(say("en", { firstName: null }).title, "Your December program is ready");
-  assert.equal(say("en", { days: { dec: ["Full body"] }, lastTrained: null }).line, "1 day");
+  assert.equal(say("en", { days: { dec: days("Full body") }, lastTrained: null }).line, "1 day");
 });
 
 test("an unfinished workout: how far, since when, and the button opens exactly that day", () => {
@@ -47,11 +48,20 @@ test("an unfinished workout: how far, since when, and the button opens exactly t
   assert.equal(say("en", { running: running({ startedAt: NOW - 20_000 }) }).line, "Started just now");
   assert.equal(say("en", { running: running({ startedAt: NOW - 135 * MIN }) }).line, "Started 2 h ago");
   // Alişan put another day in front meanwhile, or it is an older program's.
-  assert.equal(say("en", { days: { dec: ["Mobility", "Upper body"] }, running: running() }).href, "/dashboard/dec?day=2");
+  assert.equal(say("en", { days: { dec: days("Mobility", "Upper body") }, running: running() }).href, "/dashboard/dec?day=2");
   assert.equal(say("en", { running: running({ program: "nov", dayNumber: 2, dayTitle: "Monday" }) }).button, "Carry on with Monday");
   assert.equal(say("en", { running: running({ program: "nov", dayNumber: 2, dayTitle: "Monday" }) }).href, "/dashboard/nov?day=2");
   assert.equal(say("en", { running: running({ dayNumber: 3, dayTitle: "HIIT" }) }).button, "Carry on with HIIT");
   assert.equal(say("en", { days: { dec: [] }, running: running({ dayNumber: 9 }) }).href, "/dashboard/dec", "that day is gone: the program");
+});
+
+test("the daily routine is no day to train on: not counted, never carried on with", () => {
+  const withRoutine = { dec: [...days("Upper body", "Lower body"), { title: "Daily Yoga", daily: true }] };
+  assert.match(say("en", { days: withRoutine }).line, /^2 days, last trained/);
+  assert.equal(say("en", { days: { dec: [{ title: "Daily Yoga", daily: true }] }, lastTrained: null }).line, "");
+  const left = running({ dayNumber: 3, dayTitle: "Daily Yoga" });
+  assert.equal(S.runningNow([left], new Set(), withRoutine), null, "left unfinished before the day was the routine");
+  assert.equal(S.runningNow([running()], new Set(), withRoutine).id, "w");
 });
 
 test("which one is unfinished: the later state of the same workout, the last touched of several, never a finished or forgotten one", () => {
@@ -117,7 +127,7 @@ test("a visitor costs no query; a client's rows are asked for by their id only; 
   viewer = { userId: ME, role: "client", language: "en" };
   tables = { profiles: [{ full_name: "Berka Kadıoğlu", timezone: "Europe/Istanbul" }], programs: [row("dec", "2026-12-01")], workouts: [{ local_date: "2026-12-22" }], running_workouts: [] };
   const client = await getSiteViewer("en");
-  assert.deepEqual([client.kind, client.id, client.initials, client.forget, client.own.program.id, client.own.program.firstName, client.own.program.days], ["client", ME, "BK", ["dec"], "dec", "Berka", { dec: ["Upper body"] }]);
+  assert.deepEqual([client.kind, client.id, client.initials, client.forget, client.own.program.id, client.own.program.firstName, client.own.program.days], ["client", ME, "BK", ["dec"], "dec", "Berka", { dec: [{ title: "Upper body" }] }]);
   assert.deepEqual(calls.map((c) => [c.table, c.filters.client_id ?? c.filters.id]), [["profiles", ME], ["programs", ME], ["workouts", ME], ["running_workouts", ME]]);
   for (const call of calls) for (const write of ["insert", "update", "upsert", "delete"]) assert.equal(call.methods.includes(write), false);
 

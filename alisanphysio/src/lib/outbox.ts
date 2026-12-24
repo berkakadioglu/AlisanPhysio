@@ -42,6 +42,8 @@ export function addToOutbox(items: readonly RecordItem[], item: RecordItem): Rec
     return [...items.filter((i) => i.id !== item.id || (i.kind !== "pain" && i.kind !== "fine" && i.kind !== "gone")), item];
   }
   if (item.kind === "running" && items.some((i) => i.kind === "workout" && i.id === item.id)) return [...items];
+  // Another tab ticked later.
+  if (item.kind === "daily" && items.some((i) => i.kind === "daily" && i.id === item.id && i.check.at > item.check.at)) return [...items];
   const rest = item.kind === "workout" ? items.filter((i) => i.kind !== "running" || i.id !== item.id) : items;
   const key = recordKey(item);
   const at = rest.findIndex((i) => recordKey(i) === key);

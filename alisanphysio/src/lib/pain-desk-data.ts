@@ -117,7 +117,7 @@ export async function loadStills(supabase: SupabaseClient, reports: readonly Pai
 }
 
 const PROGRAM_COLUMNS =
-  "id, month_start_date, program_days(id, title, order_index), exercises(id, name, sets, reps, instructions, media_url, library_id, order_index, day_id, exercise_library(youtube_url))";
+  "id, month_start_date, program_days(*), exercises(id, name, sets, reps, instructions, media_url, library_id, order_index, day_id, exercise_library(youtube_url))";
 
 type ProgramRow = { id: string; month_start_date: string; program_days: ProgramDay[]; exercises: ExerciseWithVideo[] };
 

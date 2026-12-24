@@ -46,7 +46,7 @@ test("Catalogue loads without optional columns and reports unknown metadata hone
     calls.push(fields);
     if(fields.includes("updated_at"))return {data:null,error:{code:"42703",message:"column programs.updated_at does not exist"}};
     if(fields.includes("source_program_id"))return {data:null,error:{code:"42703",message:"column programs.source_program_id does not exist"}};
-    return {data:[{id:"a",title:"Mobility",program_days:[{count:2}],exercises:[{count:8}]}],error:null};
+    return {data:[{id:"a",title:"Mobility",program_days:[{},{},{is_daily:true}],exercises:[{count:8}]}],error:null};
   }};}};
   const rows=await loadCatalogPrograms(db);
   assert.equal(calls.length,3);

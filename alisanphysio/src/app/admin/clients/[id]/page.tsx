@@ -7,7 +7,7 @@ import { CopySignInButton } from "@/app/admin/sign-in-messages";
 import LinkPulse from "@/components/client-home/link-pulse";
 import { requireStaff } from "@/lib/admin-auth";
 import { pageTitle } from "@/lib/brand";
-import { loadClientPrograms, loadLeftOut } from "@/lib/client-page-data";
+import { daysByProgram, loadClientPrograms, loadLeftOut } from "@/lib/client-page-data";
 import { loadUsername } from "@/lib/client-username";
 import { formatMonth, isLang, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -17,12 +17,13 @@ import { whenText } from "@/lib/pain-desk";
 import { loadStills } from "@/lib/pain-desk-data";
 import { initialsOf } from "@/lib/program-home";
 import { isUuid } from "@/lib/records";
-import { loadPainReports, loadTraining } from "@/lib/records-data";
+import { loadDailyChecks, loadPainReports, loadTraining } from "@/lib/records-data";
 import { SHARE_UNAVAILABLE, loadShareStates } from "@/lib/share-state";
 import { newProgramHref, writingMonth } from "@/lib/shelf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Complaint, Profile, ProgramReview } from "@/lib/types";
 import { monthName } from "@/lib/week";
+import { countedWorkouts } from "@/lib/workout-days";
 import ClientNotes from "./client-notes";
 import ClientOverview from "./client-overview";
 import ManageClientButton from "./manage-client-button";
@@ -83,10 +84,11 @@ export default async function AdminClientDetailPage({
   const today = localToday(now, client.timezone);
   const home = programInUse(programs, today);
   const newest = pain.slice(0, REPORTS_SHOWN);
-  const [shares, leftOut, stills] = await Promise.all([
+  const [shares, leftOut, stills, daily] = await Promise.all([
     loadShareStates(supabase, programs.map((p) => p.id)),
     isClient && home ? loadLeftOut(supabase, home.id, lang) : [],
     loadStills(supabase, newest),
+    isClient && programs.some((p) => p.days.some((d) => d.daily)) ? loadDailyChecks(supabase, id, programs[0].monthStart) : [],
   ]);
 
   const displayName = client.full_name?.trim() || email || "?";
@@ -147,7 +149,9 @@ export default async function AdminClientDetailPage({
           programs={onPage}
           home={home?.id ?? null}
           today={today}
-          training={isClient ? training : null}
+          // What was recorded for the daily routine before it was one does not count.
+          training={isClient ? { ...training, workouts: countedWorkouts(training.workouts, daysByProgram(programs)) } : null}
+          daily={daily}
           leftOut={leftOut}
           reports={newest.map((r) => ({
             id: r.id,

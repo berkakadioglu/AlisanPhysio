@@ -52,9 +52,9 @@ export function parseSharedProgram(json: unknown, lang: Lang): SharedProgram | n
   if ((raw.kind !== "client" && raw.kind !== "catalog") || typeof raw.title !== "string" || !Array.isArray(raw.days)) {
     return null;
   }
-  const days = (raw.days as unknown[]).map((d) => {
+  const days: { title: string | null; daily?: boolean; exercises: RawViewExercise[] }[] = (raw.days as unknown[]).map((d) => {
     const day = d && typeof d === "object" ? (d as Record<string, unknown>) : {};
-    return { title: str(day.title), exercises: exercises(day.exercises) };
+    return { title: str(day.title), daily: day.is_daily === true, exercises: exercises(day.exercises) };
   });
   const ungrouped = exercises(raw.ungrouped);
   if (ungrouped.length) days.push({ title: null, exercises: ungrouped });

@@ -22,7 +22,9 @@ import { exercisesCount, monthShort, t, workoutsCount, type Lang } from "@/lib/i
 import { programName, untilText } from "@/lib/month-programs";
 import type { PainLevel } from "@/lib/pain";
 import type { TrainingRecords } from "@/lib/records-data";
+import { monthText, type DailyCheck } from "@/lib/daily";
 import type { ShareState } from "@/lib/share-state";
+import { dailyDay, workoutDays } from "@/lib/workout-days";
 import { copyMonth, newProgramHref } from "@/lib/shelf";
 import { addDays, durationText, monthName } from "@/lib/week";
 import { nextMonthISO } from "@/lib/month";
@@ -50,6 +52,7 @@ export default function ClientOverview({
   home,
   today,
   training,
+  daily,
   leftOut,
   reports,
 }: {
@@ -63,6 +66,8 @@ export default function ClientOverview({
   today: string;
   /** Null for a staff account: their own training is not recorded. */
   training: TrainingRecords | null;
+  /** On which days the daily routine was done. */
+  daily: readonly DailyCheck[];
   leftOut: LeftOutRow[];
   reports: OverviewReport[];
 }) {
@@ -86,7 +91,9 @@ export default function ClientOverview({
   const lastDay = addDays(nextMonthISO(month), -1);
   const inMonth = (training?.workouts ?? []).filter((w) => w.day >= month && w.day <= lastDay);
   const sum = totals(inMonth, month, lastDay);
-  const times = program ? perDay(inMonth, program.id, program.days.map((d) => d.title)) : [];
+  const days = program ? workoutDays(program.days) : [];
+  const routine = program && dailyDay(program.days);
+  const times = program ? perDay(inMonth, program.id, days.map((d) => d.title)) : [];
   const often = (n: number) =>
     month === current
       ? t(lang, n === 0 ? "client.notYet" : n === 1 ? "client.once" : "client.times", { n })
@@ -208,11 +215,16 @@ export default function ClientOverview({
               {t(lang, "client.days")}
             </h2>
             <ul>
-              {program.days.map((day, i) => (
+              {days.map((day, i) => (
                 <Row key={i} picture={day.picture} title={day.title}>
                   {training?.ready && often(times[i].times)}
                 </Row>
               ))}
+              {routine && (
+                <Row picture={routine.picture} title={t(lang, "daily.title")}>
+                  {training?.ready && monthText(lang, daily, month, today)}
+                </Row>
+              )}
             </ul>
           </section>
         )}

@@ -4,8 +4,10 @@
  * program is what the page is for. Staff can read every row, so every query
  * names the client or the program itself.
  */
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAdjustments, type Adjustment } from "@/lib/adjustments";
+import { checkOfRow, DAILY_COLUMNS, type DailyCheck, type DailyRow } from "@/lib/daily";
 import { PAIN_COLUMNS, painReport, type PainReport, type PainRow } from "@/lib/pain";
 import { accountWorkout, isMissing, RUNNING_COLUMNS, type DbError, type RunningRow } from "@/lib/records";
 import type { AccountWorkout } from "@/lib/workout-keep";
@@ -19,7 +21,10 @@ export interface KnownWorkout {
   entry: WorkoutLogEntry;
 }
 
+/** So many go to the page. */
 const WORKOUTS_MAX = 200;
+/** And so many are looked at to count them. */
+const COUNTED_MAX = 1000;
 const RUNNING_MAX = 30;
 const REPORTS_MAX = 60;
 
@@ -30,13 +35,16 @@ function noted(what: string, error: DbError | null): boolean {
   return true;
 }
 
-export async function loadWorkouts(supabase: SupabaseClient, clientId: string): Promise<{ ready: boolean; workouts: KnownWorkout[] }> {
+export const loadWorkouts = cache(async (
+  supabase: SupabaseClient,
+  clientId: string,
+): Promise<{ ready: boolean; workouts: KnownWorkout[]; days: Pick<TrainedWorkout, "program" | "dayNumber" | "dayTitle">[] }> => {
   const { data, error } = await supabase
     .from("workouts")
     .select("id, program_id, day_number, day_title, started_at, finished_at, seconds, exercises_done, exercises_total")
     .eq("client_id", clientId)
     .order("finished_at", { ascending: false })
-    .limit(WORKOUTS_MAX)
+    .limit(COUNTED_MAX)
     .returns<
       {
         id: string;
@@ -52,7 +60,8 @@ export async function loadWorkouts(supabase: SupabaseClient, clientId: string): 
     >();
   return {
     ready: noted("workouts", error),
-    workouts: (data ?? []).map((row) => ({
+    days: (data ?? []).map((row) => ({ program: row.program_id, dayNumber: row.day_number, dayTitle: row.day_title })),
+    workouts: (data ?? []).slice(0, WORKOUTS_MAX).map((row) => ({
       program: row.program_id,
       entry: {
         id: row.id,
@@ -68,7 +77,7 @@ export async function loadWorkouts(supabase: SupabaseClient, clientId: string): 
       },
     })),
   };
-}
+});
 
 /**
  * The unfinished workouts on the account, for the signed-in client's own pages
@@ -136,6 +145,20 @@ export async function loadTraining(supabase: SupabaseClient, clientId: string): 
     workouts: (workouts.data ?? []).map(trained),
     opens: [...new Set((opens.data ?? []).map((o) => o.local_date))],
   };
+}
+
+/** The ticks of the daily routine since a day of the client's calendar, newest first; none before migration 0028. */
+export async function loadDailyChecks(supabase: SupabaseClient, clientId: string, from: string): Promise<DailyCheck[]> {
+  const { data, error } = await supabase
+    .from("daily_checks")
+    .select(DAILY_COLUMNS)
+    .eq("client_id", clientId)
+    .gte("local_date", from)
+    .order("local_date", { ascending: false })
+    .limit(400)
+    .returns<DailyRow[]>();
+  noted("the daily routine", error);
+  return (data ?? []).map(checkOfRow).filter((check): check is DailyCheck => check !== null);
 }
 
 /** The newest workouts of one program with what was done in them. */

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { requireStaff } from "@/lib/admin-auth";
 import { isLang, t, type Lang } from "@/lib/i18n";
 import { isMonthStart } from "@/lib/month";
+import { dailyLast } from "@/lib/workout-days";
 import type { PdfDay, ProgramDoc } from "@/lib/pdf/program-pdf";
 import { exportProgramPdf, pdfFileName, pdfKindFor, pdfResponse } from "@/lib/pdf/build";
 import { PDF_CLIENT_NAME_MAX, PDF_TITLE_MAX, clampText } from "@/lib/pdf/pdf-text";
@@ -24,6 +25,7 @@ interface InExercise {
 }
 interface InDay {
   title?: unknown;
+  daily?: unknown;
   exercises?: unknown;
 }
 interface InBody {
@@ -79,6 +81,7 @@ export async function POST(req: NextRequest) {
     .filter((d): d is InDay => !!d && typeof d === "object")
     .map((d) => ({
       title: str(d.title) || null,
+      ...(d.daily === true && { daily: true }),
       exercises: (Array.isArray(d.exercises) ? (d.exercises as InExercise[]) : []).filter(
         (e) => !!e && typeof e === "object" && str(e.name) !== "",
       ),
@@ -103,8 +106,9 @@ export async function POST(req: NextRequest) {
     for (const l of libs ?? []) ytById.set(l.id, l.youtube_url);
   }
 
-  const days: PdfDay[] = rawDays.map((d) => ({
+  const days: PdfDay[] = dailyLast(rawDays).map((d) => ({
     title: d.title,
+    ...(d.daily && { daily: true }),
     exercises: d.exercises.map((e) => ({
       name: str(e.name),
       sets: coerceSets(e.sets),

@@ -68,7 +68,7 @@ export default async function ClientViewLayout({
           </Link>
         </div>
       </div>
-      <ClientShell base={base} tabs={tabs} label={t(lang, "dash.navigationLabel")} preview>
+      <ClientShell base={base} tabs={tabs} label={t(lang, "dash.navigationLabel")} lang={lang} preview>
         {children}
       </ClientShell>
     </>

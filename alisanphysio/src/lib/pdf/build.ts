@@ -1,3 +1,4 @@
+import { dailyLast } from "@/lib/workout-days";
 import { effectiveVideoId, youtubeThumb } from "@/lib/youtube";
 import { deliverPdf } from "./delivery";
 import type { Lang } from "@/lib/i18n";
@@ -41,21 +42,23 @@ function toPdfExercise(e: RawExercise): PdfExercise {
  * Group flat exercises into the program's days (mirrors the client program view):
  * ordered days, with any dayless exercises collected into a trailing section.
  * Days with no exercises are dropped. A dayless program becomes one section.
+ * The daily routine comes after the days.
  */
 export function groupIntoDays(
-  dayRows: { id: string; title: string | null }[],
+  dayRows: { id: string; title: string | null; is_daily?: boolean }[],
   exercises: RawExercise[],
 ): PdfDay[] {
   if (dayRows.length > 0) {
     const days: PdfDay[] = dayRows.map((d) => ({
       title: d.title,
+      ...(d.is_daily && { daily: true }),
       exercises: exercises.filter((e) => e.day_id === d.id).map(toPdfExercise),
     }));
     const orphans = exercises
       .filter((e) => !dayRows.some((d) => d.id === e.day_id))
       .map(toPdfExercise);
     if (orphans.length > 0) days.push({ title: null, exercises: orphans });
-    return days.filter((d) => d.exercises.length > 0);
+    return dailyLast(days.filter((d) => d.exercises.length > 0));
   }
   return exercises.length > 0
     ? [{ title: null, exercises: exercises.map(toPdfExercise) }]

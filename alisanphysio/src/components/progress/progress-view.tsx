@@ -23,6 +23,7 @@ import { nextMonthISO } from "@/lib/month";
 import { amountText, dayLine, monthsWith, weekStory, withPhone } from "@/lib/progress";
 import type { ProgressPageData } from "@/lib/progress-data";
 import { addDays, localDay, monthName } from "@/lib/week";
+import { countedWorkouts, workoutDays } from "@/lib/workout-days";
 import type { WorkoutLogEntry } from "@/lib/workout";
 import styles from "./progress.module.css";
 
@@ -59,7 +60,7 @@ export default function ProgressView({
     [recorder],
   );
   const phone = usePhoneLogs(readOnly ? NOTHING : programIds, onClosed);
-  const workouts = useMemo(() => withPhone(training.workouts, phone), [training.workouts, phone]);
+  const workouts = useMemo(() => countedWorkouts(withPhone(training.workouts, phone), data.days), [training.workouts, phone, data.days]);
   const story = weekStory(lang, workouts, today);
 
   const current = `${today.slice(0, 7)}-01`;
@@ -71,7 +72,8 @@ export default function ProgressView({
   const inMonth = workouts.filter((w) => w.day >= month && w.day <= lastDay);
   const sum = totals(inMonth, month, lastDay);
   const name = monthName(lang, month);
-  const days = program && month === current ? perDay(inMonth, program.id, program.days.map((d) => d.title)) : [];
+  const ofProgram = program ? workoutDays(program.days) : [];
+  const days = program && month === current ? perDay(inMonth, program.id, ofProgram.map((d) => d.title)) : [];
 
   const [measuring, setMeasuring] = useState(false);
 
@@ -129,7 +131,7 @@ export default function ProgressView({
               {t(lang, "progress.days")}
             </h2>
             <ul>
-              {program!.days.map((day, i) => (
+              {ofProgram.map((day, i) => (
                 <li key={i} className="flex min-h-[62px] items-center gap-[13px] border-t border-border py-[9px] first:border-t-0">
                   <span aria-hidden className="h-11 w-[58px] flex-none overflow-hidden rounded-[10px]">
                     <Still videoId={day.picture} lazy />

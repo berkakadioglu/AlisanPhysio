@@ -1,14 +1,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { SESSION_COOKIE_OPTIONS } from "@/lib/supabase/session-cookies";
 
 /**
  * Supabase client for use in Server Components, Route Handlers and Server Actions.
  *
  * NOTE (Next.js 16): `cookies()` is async-only, so this factory is async and
- * must be awaited: `const supabase = await createClient()`.
+ * must be awaited: `const supabase = await createClient()`. While a page is made
+ * everybody gets the same one, so a layout and its page can share what they read.
  */
-export async function createClient() {
+export const createClient = cache(async () => {
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -34,4 +36,4 @@ export async function createClient() {
       },
     },
   );
-}
+});

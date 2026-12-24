@@ -9,7 +9,7 @@ const { catalogListItems, loadCatalogPrograms } = require("../src/lib/catalog-pr
 const { t } = require("../src/lib/i18n.ts");
 
 test("Catalogue counts distinguish clients from assignments and include all days/exercises", () => {
-  const rows = [{ id: "a", title: "Mobility", updated_at: "2026-09-05", program_days: [{ count: 5 }], exercises: [{ count: 17 }] }, { id: "b", title: "Empty", updated_at: "2026-09-04", program_days: [], exercises: [] }];
+  const rows = [{ id: "a", title: "Mobility", updated_at: "2026-09-05", program_days: [{}, {}, {}, {}, { is_daily: false }, { is_daily: true }], exercises: [{ count: 17 }] }, { id: "b", title: "Empty", updated_at: "2026-09-04", program_days: [], exercises: [] }];
   const result = catalogListItems(rows, [{ source_program_id: "a", client_id: "c1" }, { source_program_id: "a", client_id: "c1" }, { source_program_id: "a", client_id: "c2" }]);
   assert.deepEqual(result.map(p => [p.dayCount,p.exerciseCount,p.clientCount,p.assignmentCount]), [[5,17,2,3],[0,0,0,0]]);
 });

@@ -64,10 +64,10 @@ export async function GET(
         .returns<ExRow[]>(),
       supabase
         .from("program_days")
-        .select("id, title, order_index")
+        .select("*")
         .eq("program_id", id)
         .order("order_index", { ascending: true })
-        .returns<{ id: string; title: string | null; order_index: number }[]>(),
+        .returns<{ id: string; title: string | null; order_index: number; is_daily?: boolean }[]>(),
       program.kind === "client" ? supabase
         .from("profiles")
         .select("full_name")
