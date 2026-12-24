@@ -14,6 +14,18 @@ export interface TextDose {
   dose: Exclude<ParsedDose, { kind: "free" }>;
 }
 
+/** The lines of a coaching text's own "Sets × Reps" part (or parts), as plain text. */
+const doseLines = (instructions: string | null | undefined): string[] =>
+  coachingContent(instructions).sections
+    .flatMap((section) => (section.kind === "pair" ? section.parts : section.kind === "labeled" ? [section.part] : []))
+    .filter((part) => part.key === "sets_reps")
+    .flatMap((part) => part.blocks.flatMap((block) => (block.type === "paragraph" ? block.lines : block.items)))
+    .map((line) => inlineToPlain(line.inline).trim())
+    .filter(Boolean);
+
+/** What a coaching text says there, word for word: for one that textDose() can't read. Null when it says nothing. */
+export const writtenDose = (instructions: string | null | undefined): string | null => doseLines(instructions).join(", ") || null;
+
 /**
  * The dose a coaching text states in its own "Sets × Reps" part, or null when
  * there is none or it cannot be read cleanly ("2-3 × 10", "AMRAP", two doses).
@@ -21,14 +33,10 @@ export interface TextDose {
  * deck (a row that has no sets and no reps of its own).
  */
 export function textDose(instructions: string | null | undefined): TextDose | null {
-  const parts = coachingContent(instructions).sections.flatMap((section) =>
-    section.kind === "pair" ? section.parts : section.kind === "labeled" ? [section.part] : [],
-  ).filter((part) => part.key === "sets_reps");
-  if (parts.length !== 1) return null;
-  const lines = parts[0].blocks.flatMap((block) => (block.type === "paragraph" ? block.lines : block.items));
+  const lines = doseLines(instructions);
   if (lines.length !== 1) return null;
 
-  const match = SET_COUNT_RE.exec(inlineToPlain(lines[0].inline).trim());
+  const match = SET_COUNT_RE.exec(lines[0]);
   if (!match) return null;
   const sets = Number(match[1]);
   const dose = parseDose(match[2]);

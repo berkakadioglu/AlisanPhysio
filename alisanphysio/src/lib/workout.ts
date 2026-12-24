@@ -11,10 +11,10 @@
  * the same exercise names in the same order (dayFingerprint).
  */
 import { coachingContent, type CoachingContent, type CoachingSection } from "@/lib/coaching-blocks";
-import { parseDose, type ParsedDose } from "@/lib/dose";
+import { parseDose, SIDE_ANY, type ParsedDose } from "@/lib/dose";
 import { exerciseKey } from "@/lib/exercise-key";
 import { inlineToPlain, type RichBlock } from "@/lib/rich-text";
-import { textDose } from "@/lib/text-dose";
+import { textDose, writtenDose } from "@/lib/text-dose";
 
 // ---------------------------------------------------------------------------
 // What one exercise asks for
@@ -39,7 +39,7 @@ export interface ExerciseAsk {
   sets: number;
   kind: DoseKind;
   dose: ParsedDose;
-  /** "each side" in the text. */
+  /** "each side" in the text, and not in the middle of a free one, which says it itself. */
   side: boolean;
   /** Timer rounds inside one set: 2 for a timed "each side", else 1. */
   timedSides: 1 | 2;
@@ -64,17 +64,20 @@ export interface ExerciseAsk {
 }
 
 /** What a record needs of an exercise. Kept with a running workout too: Alişan may change the day meanwhile. */
-export type RecordAsk = Pick<ExerciseAsk, "key" | "name" | "units" | "optional" | "off">;
+export type RecordAsk = Pick<ExerciseAsk, "key" | "name" | "units" | "optional" | "off"> & Partial<Pick<ExerciseAsk, "timedSides">>;
 
 const toSec = (value: number, unit: "sec" | "min") => (unit === "min" ? value * 60 : value);
 
 /**
  * The row's own sets and reps are the truth. Only a row with neither takes the
- * dose its coaching text states in a clear "Sets × Reps" part (lib/text-dose).
+ * dose its coaching text states in a "Sets × Reps" part (lib/text-dose): read
+ * when it is clear, else word for word, because the page leaves that part out.
  */
 export function exerciseAsk(exercise: WorkoutExerciseInput): ExerciseAsk {
-  const fromText = exercise.sets == null && !exercise.reps?.trim() ? textDose(exercise.instructions) : null;
-  const dose: ParsedDose = fromText ? fromText.dose : parseDose(exercise.reps);
+  const empty = exercise.sets == null && !exercise.reps?.trim();
+  const fromText = empty ? textDose(exercise.instructions) : null;
+  const written = empty && !fromText ? writtenDose(exercise.instructions) : null;
+  const dose: ParsedDose = fromText ? fromText.dose : written ? { kind: "free", text: written, side: false } : parseDose(exercise.reps);
   const given = fromText ? fromText.sets : exercise.sets;
   const sets = given != null && Number.isFinite(given) && given >= 1 ? Math.floor(given) : 1;
   const timed = dose.kind === "time" && dose.high > 0;
@@ -85,7 +88,7 @@ export function exerciseAsk(exercise: WorkoutExerciseInput): ExerciseAsk {
     sets,
     kind: dose.kind,
     dose,
-    side: dose.side,
+    side: dose.side && !(dose.kind === "free" && SIDE_ANY.test(dose.text)),
     timedSides,
     units: sets * timedSides,
     amount: dose.kind === "reps" || dose.kind === "reps_hold" ? dose.reps : dose.kind === "time" ? dose.time : null,
@@ -320,6 +323,24 @@ export const isComplete = (s: WorkoutSession, asks: readonly Pick<RecordAsk, "un
 
 /** Must be done today: not optional, not skipped by Alişan. */
 export const isRequired = (asks: readonly RecordAsk[], i: number): boolean => !asks[i]?.optional && !asks[i]?.off;
+
+type Counted = Pick<ExerciseAsk, "units"> & Partial<Pick<ExerciseAsk, "timedSides">>;
+
+/**
+ * Ticks that were made while the exercise was counted as `from`, counted as
+ * `to`: a set that was one tick is two when each side has its own timer now,
+ * and the other way round. Never more than there is to do.
+ *
+ * `from` without its sides was kept before 25 December 2026. Until then "20 sec
+ * hold each side" was misread as reps, one tick per set: that is what half as
+ * many units means.
+ */
+export function ticksAs(ticks: number, from: Counted, to: Counted): number {
+  const sidesTo = to.timedSides ?? 1;
+  const sidesFrom = from.timedSides ?? (sidesTo === 2 && from.units * 2 !== to.units ? 2 : 1);
+  if (to.timedSides === undefined || sidesFrom === sidesTo) return Math.min(ticks, to.units);
+  return Math.min(to.units, Math.ceil(ticks / sidesFrom) * sidesTo);
+}
 
 /** Nothing left to do here: ticked, skipped by the client or skipped by Alişan. */
 export const isSettled = (s: WorkoutSession, asks: readonly RecordAsk[], i: number): boolean =>
@@ -782,7 +803,7 @@ export interface TrainedDay {
 export function serializeSession(s: WorkoutSession, fingerprint: string, day?: TrainedDay): string {
   const kept = day && {
     title: day.title,
-    asks: day.asks.map(({ key, name, units, optional, off }) => ({ key, name, units, optional, off })),
+    asks: day.asks.map(({ key, name, units, timedSides, optional, off }) => ({ key, name, units, timedSides, optional, off })),
     ...(day.asOf !== undefined && { asOf: day.asOf }),
   };
   return JSON.stringify({ v: WORKOUT_STORAGE_VERSION, fp: fingerprint, ...s, ...(kept && { day: kept }) });
@@ -795,9 +816,10 @@ export function parseTrainedDay(raw: string): (TrainedDay & { fingerprint: strin
   if (typeof o?.fp !== "string" || !day || typeof day !== "object" || typeof day.title !== "string" || !Array.isArray(day.asks)) return null;
   const asks: RecordAsk[] = [];
   for (const row of day.asks as unknown[]) {
-    const { key, name, units, optional, off } = (row ?? {}) as Record<string, unknown>;
+    const { key, name, units, timedSides, optional, off } = (row ?? {}) as Record<string, unknown>;
     if (typeof key !== "string" || typeof name !== "string" || !isInt(units, 1)) return null;
-    asks.push({ key, name, units, optional: optional === true, off: off === true });
+    const sides: Partial<RecordAsk> = timedSides === 1 || timedSides === 2 ? { timedSides } : {};
+    asks.push({ key, name, units, ...sides, optional: optional === true, off: off === true });
   }
   return { title: day.title, asks, fingerprint: o.fp, ...(isTime(day.asOf) && { asOf: day.asOf }) };
 }
@@ -819,7 +841,7 @@ const isBools = (v: unknown, n: number): v is boolean[] =>
 /**
  * A stored session, or null when it can't be used: unparsable, another
  * version, another day (fingerprint), a broken shape, or finished. Ticks are
- * clamped to today's units (Alişan may have lowered the sets); a timer on an
+ * counted as today's units (Alişan may have lowered the sets); a timer on an
  * exercise that is no longer timed is dropped. The list's running workout
  * (v2) is read too, so nobody loses one on the day the deck arrives. Age is
  * the caller's business (isStale). Never throws.
@@ -827,13 +849,14 @@ const isBools = (v: unknown, n: number): v is boolean[] =>
 export function parseStoredSession(
   raw: string | null | undefined,
   fingerprint: string,
-  asks: readonly (Pick<ExerciseAsk, "units"> & Partial<Pick<ExerciseAsk, "kind" | "highSec">>)[],
+  asks: readonly (Counted & Partial<Pick<ExerciseAsk, "kind" | "highSec">>)[],
 ): WorkoutSession | null {
   const o = storedObject(raw);
   const n = asks.length;
   if (!o || o.fp !== fingerprint || n === 0 || o.finishedAt !== null) return null;
   if (!isInts(o.ticks, n)) return null;
-  const ticks = o.ticks.map((t, i) => Math.min(t, asks[i].units));
+  const before = parseTrainedDay(raw!)?.asks;
+  const ticks = o.ticks.map((t, i) => ticksAs(t, before?.[i] ?? asks[i], asks[i]));
 
   if (o.v === 2) {
     if (!isTime(o.startedAt) || !isTime(o.lastTickAt) || !isBools(o.hidden, n)) return null;

@@ -16,6 +16,7 @@ import {
   parseTrainedDay,
   serializeSession,
   stopwatchMs,
+  ticksAs,
   type RecordAsk,
   type TrainedDay,
   type ExerciseAsk,
@@ -86,7 +87,7 @@ function carryOver({ session, day }: { session: WorkoutSession; day: TrainedDay 
   });
   const next: WorkoutSession = {
     ...session,
-    ticks: from.map((at, i) => (at < 0 ? 0 : Math.min(session.ticks[at], asks[i].units))),
+    ticks: from.map((at, i) => (at < 0 ? 0 : ticksAs(session.ticks[at], day.asks[at], asks[i]))),
     skipped: from.map((at) => at >= 0 && session.skipped[at]),
     timer: null,
   };
@@ -162,7 +163,9 @@ interface Entry {
 function join(first: Entry, second: Entry, days: readonly DayNow[], now: number): Entry | null {
   const [a, b] = [first.kept!, second.kept!];
   const onto = (kept: KeptWorkout, day: { print: string; asks: readonly RecordAsk[] }) =>
-    kept.day.fingerprint === day.print && kept.day.asks.length === day.asks.length ? kept.session : carryOver(kept, day.asks);
+    kept.day.fingerprint === day.print && kept.day.asks.length === day.asks.length
+      ? { ...kept.session, ticks: kept.session.ticks.map((n, k) => ticksAs(n, kept.day.asks[k], day.asks[k])) }
+      : carryOver(kept, day.asks);
   for (const i of placesOf(a, first.one.dayNumber, days)) {
     const [mine, theirs] = [onto(a, days[i]), onto(b, days[i])];
     if (!mine || !theirs) continue;
