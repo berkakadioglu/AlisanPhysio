@@ -1,0 +1,121 @@
+/* From the top on a phone; from 641 px up a card under the pill. */
+.panel {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0 0 26px 26px;
+  background: var(--twa-canvas);
+  color: var(--twa-text);
+  animation: panel-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.panel::backdrop {
+  background: var(--twa-scrim);
+  animation: panel-fade 0.2s;
+}
+
+.body {
+  position: relative;
+  padding: calc(26px + env(safe-area-inset-top, 0px)) 20px 14px;
+}
+
+.body h2 {
+  padding-right: 44px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.body > p {
+  margin: 8px 0 18px;
+  padding-right: 20px;
+  color: var(--twa-muted);
+  line-height: 1.45;
+}
+
+.close {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 10px;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+}
+
+.close svg {
+  width: 22px;
+  height: 22px;
+}
+
+.body > .notYet {
+  margin: 4px 0 0;
+  border-top: 1px solid var(--twa-border);
+  padding: 12px 0 0;
+  font-size: 15px;
+  text-align: center;
+}
+
+.notYet a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--twa-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.close:focus-visible,
+.notYet a:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid var(--twa-accent);
+  outline-offset: 2px;
+}
+
+@media (min-width: 641px) {
+  .panel {
+    inset: 84px max(20px, calc((100vw - 1240px) / 2 + 20px)) auto auto;
+    width: 410px;
+    max-height: calc(100dvh - 104px);
+    border-radius: 26px;
+    box-shadow: var(--shadow-lift);
+  }
+
+  .body {
+    padding-top: 26px;
+  }
+
+  .close {
+    top: 12px;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+@keyframes panel-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel::backdrop {
+    animation: none;
+  }
+}

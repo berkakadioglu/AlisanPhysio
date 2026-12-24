@@ -81,18 +81,84 @@ export const MARKETING = {
     menuLabel: { en: "Open navigation menu", tr: "Navigasyon menüsünü aç" },
     closeMenuLabel: { en: "Close navigation menu", tr: "Navigasyon menüsünü kapat" },
     // In the phone's menu, where the header has only an icon.
-    themeText: { en: "Light / dark", tr: "Açık / koyu" },
+    themeText: { en: "Light or dark", tr: "Açık veya koyu" },
+    // `label` in the header, `title` and `line` in the phone's menu; {price} is the pricing config's ("CAD 120").
     links: [
-      { href: "/#coach", label: { en: "Your coach", tr: "Koçun" } },
-      { href: "/#plans", label: { en: "Plan", tr: "Plan" } },
-      { href: "/#faq", label: { en: "Questions", tr: "Sorular" } },
+      {
+        href: "/#month",
+        label: { en: "Your month", tr: "Bir ayın" },
+        title: { en: "Your month with Alişan", tr: "Alişan'la bir ayın" },
+        line: { en: "How it works, in three steps", tr: "Üç adımda nasıl işliyor" },
+      },
+      {
+        href: "/#coach",
+        label: { en: "Your coach", tr: "Koçun" },
+        title: { en: "Your coach", tr: "Koçun" },
+        line: { en: "Who writes your program", tr: "Programını kim yazıyor" },
+      },
+      {
+        href: "/#plans",
+        label: { en: "Plan", tr: "Plan" },
+        title: { en: "Plan and price", tr: "Plan ve fiyat" },
+        line: { en: "{price} a month, first call free", tr: "Aylık {price}, ilk görüşme ücretsiz" },
+      },
+      {
+        href: "/#faq",
+        label: { en: "Questions", tr: "Sorular" },
+        title: { en: "Questions", tr: "Sorular" },
+        line: { en: "Gym, injuries, time zones", tr: "Salon, sakatlık, saat farkı" },
+      },
     ],
     book: { href: "/#book", label: { en: "Book a call", tr: "Görüşme al" } },
     portal: {
+      // The header of /demo.
       anonymous: { en: "Log in", tr: "Giriş" },
-      client: { en: "Dashboard", tr: "Panel" },
+      // The khaki pill: signed out it opens the sign-in panel.
+      client: { en: "My program", tr: "Programım" },
       staff: { en: "Admin", tr: "Yönetim" },
     },
+    // The card on top of the phone's menu.
+    menuCard: {
+      question: { en: "Already training with Alişan?", tr: "Alişan'la çalışıyor musun?" },
+      open: { en: "Open my program", tr: "Programımı aç" },
+      staff: { en: "You're signed in", tr: "Giriş yaptın" },
+      openStaff: { en: "Open the admin area", tr: "Yönetimi aç" },
+    },
+    whatsApp: { en: "Write to Alişan", tr: "Alişan'a yaz" },
+    signIn: {
+      title: { en: "Open your program", tr: "Programını aç" },
+      text: {
+        en: "Your username and password are in Alişan's WhatsApp message.",
+        tr: "Kullanıcı adın ve şifren Alişan'ın WhatsApp mesajında.",
+      },
+      notYet: { en: "Not a client yet?", tr: "Henüz danışan değil misin?" },
+      book: { en: "Book a free call", tr: "Ücretsiz görüşme al" },
+    },
+    // Under the button of the bar at the foot of the phone.
+    callBarNote: { en: "then {price} a month, if you continue", tr: "devam edersen aylık {price}" },
+  },
+  // A signed-in client on the public site sees their program first (lib/site-program.ts).
+  program: {
+    hi: { en: "Hi {name}, your {month} program is ready", tr: "Selam {name}, {month} programın hazır" },
+    ready: { en: "Your {month} program is ready", tr: "{month} programın hazır" },
+    yours: { en: "Your {month} program", tr: "{month} programın" },
+    days: { en: "{n} days", tr: "{n} gün" },
+    day: { en: "{n} day", tr: "{n} gün" },
+    last: { en: "last trained on {day}", tr: "son antrenman {day}" },
+    lastYesterday: { en: "last trained yesterday", tr: "son antrenman dün" },
+    lastToday: { en: "trained today", tr: "bugün çalıştın" },
+    half: { en: "{day}, {n} of {total} done", tr: "{day}, {n}/{total} tamam" },
+    started: { en: "Started {n} min ago", tr: "{n} dakika önce başladın" },
+    startedHours: { en: "Started {n} h ago", tr: "{n} saat önce başladın" },
+    startedNow: { en: "Started just now", tr: "Az önce başladın" },
+    open: { en: "Open", tr: "Aç" },
+    carryOn: { en: "Carry on", tr: "Devam et" },
+    openMonth: { en: "Open my {month} program", tr: "{month} programımı aç" },
+    // Alişan writes the day's name himself: no Turkish ending can be put on it.
+    carryOnWith: { en: "Carry on with {day}", tr: "Devam et: {day}" },
+    // Nothing is written for them yet.
+    none: { en: "Open my program", tr: "Programımı aç" },
+    noneTitle: { en: "Your program", tr: "Programın" },
   },
   hero: {
     // YouTube id (unlisted) of the full intro video: it takes the panel next to

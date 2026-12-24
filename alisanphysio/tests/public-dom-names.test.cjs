@@ -304,13 +304,16 @@ test("the home page order: hero, his name, the month, coach, plan with booking, 
     for (const gone of ["twa-section-rail", "twa-scroll-progress", "twa-credibility", "twa-coach-chip", "twa-plans", "twa-plan-art", "twa-sticky-cta", "data-twa-reveal", "data-twa-count", "twa-section-index"]) {
       assert.doesNotMatch(html, new RegExp(gone), `${lang}: ${gone} is back`);
     }
-    // Header: your coach, plan, questions, sign-in and the booking button; the menu repeats the links.
+    // Header: the four sections, the clients' door (a plain link to /login without the script) and the booking button.
     const header = html.match(/<header[\s\S]*?<\/header>/)[0];
     const navs = [...header.matchAll(/<nav[\s\S]*?<\/nav>/g)].map((m) => [...m[0].matchAll(/href="([^"]+)"/g)].map((l) => l[1]));
-    assert.deepEqual(navs, [["/#coach", "/#plans", "/#faq"], ["/#coach", "/#plans", "/#faq"]]);
+    assert.deepEqual(navs, [["/#month", "/#coach", "/#plans", "/#faq"]]);
     assert.equal((header.match(/href="\/#book"/g) ?? []).length, 1);
-    assert.equal((header.match(/href="\/login"/g) ?? []).length, 2);
-    assert.match(header, /aria-expanded="false" aria-controls="site-menu"/);
+    assert.match(header, new RegExp(`<a[^>]*href="/login"[^>]*>(?:<svg[\\s\\S]*?</svg>)?${lang === "en" ? "My program" : "Programım"}</a>`));
+    assert.equal((header.match(/href="\/login"/g) ?? []).length, 1);
+    assert.doesNotMatch(header, /<dialog|<form/, "the menu and the sign-in panel come when they are asked for");
+    // The bar at the foot of a visitor's phone waits for the script, out of reach.
+    assert.match(html, /<div class="call-bar-module__foot" inert="" data-twa-call="true"><a href="#book">/);
     // The first question is open, the CV is closed until the script knows the width.
     assert.deepEqual([...sectionById(html, "faq").matchAll(/<details([^>]*)>/g)].map((m) => /open/.test(m[1])), [true, false, false, false]);
     assert.doesNotMatch(sectionById(html, "coach").match(/<details([^>]*)>/)[1], /open/);

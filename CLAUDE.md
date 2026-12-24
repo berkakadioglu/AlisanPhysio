@@ -50,7 +50,8 @@ subdirectory — run all commands from there.
     two tabs), and PDF export route handlers (`export/`). `admin/templates/*`
     only redirects: Day Templates became the Saved days tab of Programmes.
   - `components` — `home/` (the public home page and the styles of the public
-    header and footer), `client-home/` (chat, tabs, account sheet), `programme-view/`
+    header and footer), `site/` (what depends on who looks: the sign-in panel, the
+    phone's menu, a client's program strip, the booking bar), `client-home/` (chat, tabs, account sheet), `programme-view/`
     (days; `use-programme.ts` is shared by the home and `/p`), `deck/` (the
     workout), `workout/` (the phone's storage, outbox), `pain/`, `progress/`,
     `training/` (month and week rows, both sides), `sheet.tsx` (every sheet).
@@ -64,7 +65,9 @@ subdirectory — run all commands from there.
     exercises of the home page), `home-phone.ts` (its demo phone, unrelated to
     the real workout), `home-month.ts` (its WhatsApp card), `workout.ts` +
     `workout-keep.ts` (a running workout, and what happens to it when the
-    program changes), `records.ts`, `adjustments.ts`, `pain*.ts`, `shelf.ts`,
+    program changes, or the account knows something else), `pager.ts` (what a
+    swipe means), `save-state.ts`, `site-program.ts` (a client's program on the
+    public site; `site-viewer.ts` reads it), `records.ts`, `adjustments.ts`, `pain*.ts`, `shelf.ts`,
     `program-home.ts`, `progress.ts`, `sign-in.ts`, `client-address.ts`,
     `month-programs.ts` (which program is a month's). The
     matching `*-data.ts` files do the queries.
@@ -100,6 +103,13 @@ subdirectory — run all commands from there.
   `--twa-*` tokens in `globals.css`. Public copy: no em dashes, titles "<Page> |
   Train with Alisan" (home: exactly "Train with Alisan"), Turkish uses "sen" and
   "görüşme", never "registered" or "licensed" (`tests/public-copy.test.cjs`).
+- **Public header:** the khaki pill "My program" is always visible. Signed out it
+  opens the sign-in panel (without the script a link to `/login`), a client's
+  leads to `/dashboard`, staff's says "Admin". A signed-in client stays on `/`
+  (no redirect) and sees their program first: a strip, and the hero's and the
+  last button open it; no price in the hero, no "Book a call", no booking bar.
+  The pages are made for every request (never cache them), and what only a
+  client or a tap needs (sign-in form, the phone's records) is loaded then.
 - **Client side:** the program as a chat with Alişan (his note, his messages,
   the days, earlier programs), workouts one exercise per screen (one video
   player, sets, timers, "Hurts?"), Progress about showing up (never streaks,

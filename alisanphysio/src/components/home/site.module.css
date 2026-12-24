@@ -13,7 +13,7 @@
   max-width: 1240px;
   height: 72px;
   align-items: center;
-  gap: 26px;
+  gap: 8px;
   margin-inline: auto;
   padding-inline: 20px;
 }
@@ -22,7 +22,7 @@
   display: flex;
   min-height: 44px;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   margin-right: auto;
   font-family: var(--font-display), sans-serif;
   font-size: 19px;
@@ -40,12 +40,16 @@
 .tools {
   display: flex;
   align-items: center;
-  gap: 26px;
+}
+
+.links {
+  gap: 4px;
+  margin-right: 12px;
 }
 
 .links a,
-.tools a,
 .tools button {
+  position: relative;
   display: inline-flex;
   min-width: 44px;
   min-height: 44px;
@@ -56,14 +60,26 @@
   white-space: nowrap;
 }
 
-/* "TR" and the icon are narrower than their 44 px: that is most of the air between them. */
-.tools {
-  gap: 2px;
-  margin-left: -12px;
+.links a {
+  padding: 0 13px;
 }
 
-.tools a {
-  margin-left: 13px;
+/* The section on the screen. */
+.links a::after {
+  position: absolute;
+  right: 13px;
+  bottom: 5px;
+  left: 13px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--twa-accent-text);
+  content: "";
+  transform: scaleX(0);
+  transition: transform 0.2s;
+}
+
+.links a[aria-current]::after {
+  transform: none;
 }
 
 .tools svg {
@@ -72,7 +88,6 @@
 }
 
 .links a:hover,
-.tools a:hover,
 .tools button:hover {
   color: var(--twa-accent-text);
 }
@@ -82,12 +97,59 @@
   opacity: 0.6;
 }
 
+/* The clients' door: khaki in both themes, always there. */
+.pill {
+  display: flex;
+  min-height: 46px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: 6px;
+  border-radius: 23px;
+  background: var(--picture);
+  color: var(--picture-fg);
+  padding: 0 17px 0 14px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pill:hover {
+  background: color-mix(in srgb, var(--picture) 88%, var(--picture-fg));
+}
+
+.pill[aria-busy] {
+  cursor: progress;
+}
+
+.pill svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.pill i {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--picture-fg);
+  color: var(--twa-closing-light);
+  font-family: var(--font-display), sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 28px;
+  text-align: center;
+}
+
 .book {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 46px;
   align-items: center;
   justify-content: center;
-  border-radius: 22px;
+  border-radius: 23px;
   background: var(--brand-solid);
   color: var(--brand-solid-fg);
   padding: 0 20px;
@@ -104,16 +166,13 @@
   display: none;
   width: 44px;
   height: 44px;
+  flex: none;
   place-items: center;
 }
 
 .menuButton svg {
   width: 26px;
   height: 26px;
-}
-
-.menu {
-  display: none;
 }
 
 .header a:focus-visible,
@@ -124,8 +183,9 @@
   outline-offset: 2px;
 }
 
+.header .pill:focus-visible,
 .header .book:focus-visible {
-  border-radius: 22px;
+  border-radius: 23px;
 }
 
 @media (max-width: 980px) {
@@ -137,46 +197,46 @@
   .menuButton {
     display: grid;
   }
-
-  /* Over the page, so opening it moves nothing. */
-  .menu:not([hidden]) {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    left: 0;
-    display: grid;
-    max-height: calc(100svh - 72px);
-    overflow-y: auto;
-    border-bottom: 1px solid var(--twa-border);
-    background: var(--twa-canvas);
-    padding: 6px 20px 18px;
-  }
-
-  .menu nav {
-    display: grid;
-  }
-
-  .menu a,
-  .menu button {
-    display: flex;
-    min-height: 48px;
-    align-items: center;
-    font-size: 18px;
-    font-weight: 600;
-    text-align: left;
-  }
 }
 
+/* Phones: the name on two lines makes room for the pill; booking has its own bar at the foot. */
 @media (max-width: 640px) {
   .bar {
     height: 64px;
     gap: 4px;
     padding-right: 10px;
+    padding-left: 14px;
   }
 
   .brand {
-    gap: 9px;
-    font-size: 17px;
+    font-size: 16px;
+    line-height: 1.02;
+  }
+
+  .brand span {
+    width: 5.6em;
+    white-space: normal;
+  }
+
+  .pill {
+    min-height: 44px;
+    margin: 0 2px 0 0;
+  }
+
+  .book {
+    display: none;
+  }
+}
+
+@media (max-width: 345px) {
+  .bar {
+    padding-right: 4px;
+    padding-left: 10px;
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 15px;
   }
 
   .brand svg {
@@ -184,36 +244,10 @@
     height: 32px;
   }
 
-  .book {
-    padding-inline: 16px;
+  .pill {
+    gap: 6px;
+    padding: 0 13px 0 11px;
     font-size: 14px;
-  }
-}
-
-/* The Turkish button is wider: less air first, then no mark at all. */
-@media (max-width: 380px) {
-  .bar {
-    padding-right: 6px;
-  }
-
-  .brand {
-    gap: 7px;
-    font-size: 16px;
-  }
-
-  .brand svg {
-    width: 28px;
-    height: 28px;
-  }
-
-  .book {
-    padding-inline: 13px;
-  }
-}
-
-@media (max-width: 345px) {
-  .brand svg {
-    display: none;
   }
 }
 

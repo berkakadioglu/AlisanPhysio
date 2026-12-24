@@ -32,9 +32,10 @@ const TALL_FRAME = { width: 440, height: 478, below: 22 };
 /**
  * The phone in the hero: do a set, then the next one. A sample inside the
  * page: it keeps nothing, sends nothing and has nothing to do with the app's
- * own workout. The steps are in lib/home-phone.ts.
+ * own workout. The steps are in lib/home-phone.ts. `cta` is the booking
+ * button's label; null for a client, who has a program already.
  */
-export default function Phone({ words, cta }: { words: PhoneWords; cta: string }) {
+export default function Phone({ words, cta }: { words: PhoneWords; cta: string | null }) {
   const [state, setState] = useState(PHONE_START);
   const [now, setNow] = useState(0);
   const running = state.startedAt !== null && state.endedAt === null;
@@ -59,7 +60,7 @@ export default function Phone({ words, cta }: { words: PhoneWords; cta: string }
     <div className={styles.try}>
       <section className={styles.stage} aria-label={words.label}>
         <p className={styles.hint} aria-live="polite">
-          {state.finishedOne ? words.yours : words.hint}
+          {state.finishedOne && cta ? words.yours : words.hint}
         </p>
         <div className={styles.phone}>
           <div className={styles.screen}>
@@ -107,7 +108,7 @@ export default function Phone({ words, cta }: { words: PhoneWords; cta: string }
         </div>
       </section>
       {/* Phones and tablets, where the hero's own button is out of sight by now. */}
-      {state.finishedOne && (
+      {state.finishedOne && cta && (
         <div className={styles.yours}>
           <p>{words.yours}</p>
           <a href="#book">{cta}</a>

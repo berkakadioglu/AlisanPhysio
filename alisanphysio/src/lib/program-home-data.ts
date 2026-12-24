@@ -48,7 +48,7 @@ export interface ProgramPage {
   client: { id: string; name: string; initials: string; firstName: string | null; since: string | null; staff: boolean };
 }
 
-type ProgramRow = {
+export type ProgramRow = {
   id: string;
   title: string;
   month_start_date: string;
@@ -59,7 +59,7 @@ type ProgramRow = {
 };
 
 /** The days the client sees: those without exercises are left out, so their numbers are too. */
-function daysOf(days: ProgramDay[], exercises: ExerciseWithVideo[], lang: Lang): ViewDay[] {
+export function daysOf(days: ProgramDay[], exercises: ExerciseWithVideo[], lang: Lang): ViewDay[] {
   return viewDaysFromTraining(trainingDays(days, exercises, lang), lang).filter((day) => day.exercises.length > 0);
 }
 

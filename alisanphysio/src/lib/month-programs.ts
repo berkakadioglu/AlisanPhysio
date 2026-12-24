@@ -43,6 +43,14 @@ export function programInUse<P extends MonthProgram>(programs: readonly P[], tod
   return [...programs].sort(inOrder).findLast((p) => hasDays(p) && p.monthStart <= today) ?? null;
 }
 
+/** What a client opens: the program in use, or the first one that is written for later. */
+export function programToOpen<P extends MonthProgram>(programs: readonly P[], today: string): P | null {
+  const inUse = programInUse(programs, today);
+  if (inUse) return inUse;
+  const next = [...programs].sort(inOrder).find((p) => hasDays(p));
+  return next ? programOfMonth(programs, next.monthStart) : null;
+}
+
 /** The day, where the client lives, a newer program of the same month took over; null = it is still that month's. */
 export function replacedOn(programs: readonly MonthProgram[], program: MonthProgram, timeZone: string | null | undefined): string | null {
   const next = programs.filter((other) => takesOver(other, program)).sort(inOrder)[0];

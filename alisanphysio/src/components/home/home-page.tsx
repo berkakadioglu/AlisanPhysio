@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { PUBLIC_SAMPLE_TOKEN } from "@/lib/brand";
 import { monthMessage } from "@/lib/home-month";
@@ -16,6 +17,9 @@ import { PAIN_LEVELS, type PainLevel } from "@/lib/pain";
 import BrandMark, { BareMark } from "@/components/brand-mark";
 import FreeCallBooking from "@/components/free-call-booking";
 import HomeVideoCard from "@/components/home-video-card";
+import CallBar from "@/components/site/call-bar";
+import ProgramStrip, { ProgramButton } from "@/components/site/program-strip";
+import type { SiteViewer } from "@/lib/site-viewer";
 import Cv from "./cv";
 import Figure from "./figure";
 import MovingFigure from "./moving-figure";
@@ -35,8 +39,12 @@ const CLOSING_FRAME = { width: 420, height: 470, below: 16 };
  * closing. All words live in lib/marketing-content.ts; what Alişan has not
  * delivered yet (intro video, portrait, his approach, unanswered questions) is
  * empty there and does not render.
+ *
+ * A signed-in client sees their own program first: a strip on top, and it is
+ * what the big buttons open. No price and no booking in the hero for them.
+ * Staff see what a visitor sees.
  */
-export default function HomePage({ lang }: { lang: Lang }) {
+export default function HomePage({ lang, viewer }: { lang: Lang; viewer: SiteViewer }) {
   const t = <T extends Readonly<Record<Lang, unknown>>>(value: T) => marketingText(lang, value);
   const { hero, phone, month, coach, plans, faq, closing } = MARKETING;
   const price = priceLabel(t(MARKETING.pricing.plans[0].price));
@@ -44,9 +52,20 @@ export default function HomePage({ lang }: { lang: Lang }) {
   const name = MARKETING.brand.trainerName;
   const approach = t(coach.approach).trim();
   const sampleHref = sampleProgramHref(PUBLIC_SAMPLE_TOKEN);
+  const client = viewer.kind === "client" ? viewer : null;
+  const own = client?.own ?? null;
+  /** What a client's big buttons do. */
+  const openProgram = own ? (
+    <ProgramButton own={own} className={styles.cta} />
+  ) : (
+    <Link href="/dashboard" className={styles.cta}>
+      {t(MARKETING.program.none)}
+    </Link>
+  );
 
   return (
     <main id="main-content" className={styles.home}>
+      {own && <ProgramStrip own={own} />}
       <section id="hero" className={styles.hero} aria-labelledby="hero-heading">
         <div className={styles.in}>
           <div>
@@ -57,23 +76,29 @@ export default function HomePage({ lang }: { lang: Lang }) {
             </h1>
             <p className={styles.lead}>{t(hero.lead)}</p>
             <div className={styles.buy}>
-              <dl>
-                <div>
-                  <dt>{t(hero.free)}</dt>
-                  <dd>{t(hero.freeNote)}</dd>
-                </div>
-                <div>
-                  <dt>{price}</dt>
-                  <dd>{t(hero.priceNote)}</dd>
-                </div>
-              </dl>
-              <a href="#book" className={styles.cta}>
-                {cta}
-              </a>
+              {client ? (
+                openProgram
+              ) : (
+                <>
+                  <dl>
+                    <div>
+                      <dt>{t(hero.free)}</dt>
+                      <dd>{t(hero.freeNote)}</dd>
+                    </div>
+                    <div>
+                      <dt>{price}</dt>
+                      <dd>{t(hero.priceNote)}</dd>
+                    </div>
+                  </dl>
+                  <a href="#book" className={styles.cta}>
+                    {cta}
+                  </a>
+                </>
+              )}
             </div>
           </div>
           <Phone
-            cta={cta}
+            cta={client ? null : cta}
             words={{
               label: t(phone.label),
               hint: t(phone.hint),
@@ -222,16 +247,22 @@ export default function HomePage({ lang }: { lang: Lang }) {
       <section id="closing" className={styles.closing} aria-labelledby="closing-heading">
         <div className={styles.in}>
           <div>
-            <h2 id="closing-heading">{t(closing.title)}</h2>
-            <a href="#book" className={styles.cta}>
-              {cta}
-            </a>
+            <h2 id="closing-heading">{own ? own.words.yours : t(client ? MARKETING.program.noneTitle : closing.title)}</h2>
+            {client ? (
+              openProgram
+            ) : (
+              <a href="#book" className={styles.cta}>
+                {cta}
+              </a>
+            )}
           </div>
           <div className={styles.closingFigure}>
             <MovingFigure move="lunge" frame={CLOSING_FRAME} />
           </div>
         </div>
       </section>
+
+      {viewer.kind === "visitor" && <CallBar label={cta} note={marketingTemplate(t(MARKETING.nav.callBarNote), { price })} />}
     </main>
   );
 }

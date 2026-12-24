@@ -1,0 +1,50 @@
+/* Phones only, as in the approved mockup. */
+.foot {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .foot {
+    position: fixed;
+    z-index: 60;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    visibility: hidden;
+    border-top: 1px solid var(--twa-border);
+    background: var(--twa-canvas);
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    text-align: center;
+    transform: translateY(110%);
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.25s;
+  }
+
+  .foot[data-on] {
+    visibility: visible;
+    transform: none;
+  }
+
+  .foot a {
+    display: flex;
+    min-height: 54px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 27px;
+    background: var(--brand-solid);
+    color: var(--brand-solid-fg);
+    font-weight: 700;
+  }
+
+  .foot a:focus-visible {
+    outline: 3px solid var(--twa-accent);
+    outline-offset: 2px;
+  }
+
+  .foot p {
+    margin-top: 5px;
+    color: var(--twa-muted);
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+}

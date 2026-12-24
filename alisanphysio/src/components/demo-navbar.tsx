@@ -13,7 +13,8 @@ export default function DemoNavbar({ lang }: { lang: Lang }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
-  const links = MARKETING.nav.links.map((link) => ({
+  // The demo keeps its three links.
+  const links = MARKETING.nav.links.filter((link) => link.href !== "/#month").map((link) => ({
     href: link.href,
     label: marketingText(lang, link.label),
   }));

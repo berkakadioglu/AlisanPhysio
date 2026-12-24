@@ -149,9 +149,11 @@ test("the public funnel uses Canadian spelling: program, personalized (home, /pr
   assert.deepEqual(en.filter(([, s]) => /programme|personalis/i.test(s)), []);
 });
 
-test("navigation: Your coach · Plan · Questions, no Demo link; /demo is not indexed", () => {
-  assert.deepEqual(MARKETING.nav.links.map((l) => l.href), ["/#coach", "/#plans", "/#faq"]);
-  assert.deepEqual(MARKETING.nav.links.map((l) => l.label.en), ["Your coach", "Plan", "Questions"]);
+test("navigation: Your month · Your coach · Plan · Questions, no Demo link; /demo is not indexed", () => {
+  assert.deepEqual(MARKETING.nav.links.map((l) => l.href), ["/#month", "/#coach", "/#plans", "/#faq"]);
+  assert.deepEqual(MARKETING.nav.links.map((l) => l.label.en), ["Your month", "Your coach", "Plan", "Questions"]);
+  assert.deepEqual(MARKETING.nav.links.map((l) => l.label.tr), ["Bir ayın", "Koçun", "Plan", "Sorular"]);
+  assert.deepEqual([MARKETING.nav.portal.client, MARKETING.nav.portal.staff], [{ en: "My program", tr: "Programım" }, { en: "Admin", tr: "Yönetim" }]);
   assert.deepEqual(MARKETING.footer.links.map((l) => l.href), ["/#plans", "/#book", "/login", "/privacy"]);
   for (const [at, s] of strings({ nav: MARKETING.nav, footer: MARKETING.footer, hero: MARKETING.hero, plans: MARKETING.plans })) {
     assert.notEqual(s, "/demo", at);

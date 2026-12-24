@@ -182,7 +182,8 @@ test("the booking shows the first eight open days, and the rest behind 'More day
 // ---- Styles ----------------------------------------------------------------
 
 test("the home page's styles use tokens only, and every class exists", () => {
-  const modules = { home: ["home-page.tsx", "pain-card.tsx", "cv.tsx"], phone: ["phone.tsx"], figure: ["figure.tsx"], booking: ["home-page.tsx"], site: ["../marketing-navbar.tsx", "../marketing-footer.tsx"] };
+  const modules = { home: ["home-page.tsx", "pain-card.tsx", "cv.tsx"], phone: ["phone.tsx"], figure: ["figure.tsx"], booking: ["home-page.tsx"], site: ["../marketing-navbar.tsx", "../marketing-footer.tsx"],
+    "../site/program-strip": ["../site/program-strip.tsx"], "../site/call-bar": ["../site/call-bar.tsx"], "../site/sign-in-panel": ["../site/sign-in-panel.tsx"], "../site/phone-menu": ["../site/phone-menu.tsx"] };
   for (const [name, users] of Object.entries(modules)) {
     const css = read(`${name}.module.css`).replace(/\/\*[\s\S]*?\*\//g, "");
     assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i, `${name}: a colour outside globals.css`);
