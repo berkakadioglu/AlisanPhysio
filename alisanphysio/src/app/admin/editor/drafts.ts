@@ -24,6 +24,10 @@ export interface DayDraft {
   sourceTemplateLabel: string | null;
   /** The saved day this day was inserted from or saved as (see EditorDay). */
   sourceTemplateId: string | null;
+  /** The daily routine: at most one, always the last. */
+  daily?: boolean;
+  /** See EditorDay. */
+  moved?: boolean;
   exercises: ExerciseDraft[];
 }
 
@@ -50,6 +54,8 @@ export function toDayDraft(d: EditorDay): DayDraft {
     title: d.title,
     sourceTemplateLabel: d.sourceTemplateLabel,
     sourceTemplateId: d.sourceTemplateId,
+    ...(d.daily && { daily: true }),
+    ...(d.moved && { moved: true }),
     exercises: d.exercises.map(toExerciseDraft),
   };
 }
@@ -72,6 +78,7 @@ export function fromDayDraft(d: DayDraft): EditorDay {
     title: d.title,
     sourceTemplateLabel: d.sourceTemplateLabel,
     sourceTemplateId: d.sourceTemplateId,
+    ...(d.daily && { daily: true }),
     exercises: d.exercises.map(fromExerciseDraft),
   };
 }

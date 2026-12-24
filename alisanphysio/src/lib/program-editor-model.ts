@@ -27,6 +27,10 @@ export interface EditorDay {
    * "Update saved day"; never links content.
    */
   sourceTemplateId: string | null;
+  /** The daily routine (0028): done every day next to the workouts, the last in the list. */
+  daily?: boolean;
+  /** It stood between the workouts when it was read (marked by 0028): places in the database are not the editor's until the next save. */
+  moved?: boolean;
   exercises: EditorExercise[];
 }
 

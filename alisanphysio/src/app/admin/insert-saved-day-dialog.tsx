@@ -25,6 +25,10 @@ export default function InsertSavedDayDialog(props: {
   onClose: () => void;
   savedDays: TemplateWithExercises[];
   nextDayNumber: number;
+  /** The programme has a daily routine: another one comes in as an ordinary day. */
+  hasDaily?: boolean;
+  /** "Use a saved routine": one day, whose exercises take the place of a text. The daily ones stand first. */
+  routine?: boolean;
   onInsert: (days: { day: EditorDay; savedDay: TemplateWithExercises }[]) => void;
   loadFailed?: boolean;
 }) {
@@ -37,12 +41,18 @@ function InsertPanel({
   onClose,
   savedDays,
   nextDayNumber,
+  hasDaily = false,
+  routine = false,
   onInsert,
   loadFailed = false,
 }: {
   onClose: () => void;
   savedDays: TemplateWithExercises[];
   nextDayNumber: number;
+  /** The programme has a daily routine: another one comes in as an ordinary day. */
+  hasDaily?: boolean;
+  /** "Use a saved routine": one day, whose exercises take the place of a text. The daily ones stand first. */
+  routine?: boolean;
   onInsert: (days: { day: EditorDay; savedDay: TemplateWithExercises }[]) => void;
   loadFailed?: boolean;
 }) {
@@ -52,7 +62,9 @@ function InsertPanel({
   const subtitleId = useId();
   const [picks, setPicks] = useState<DayPick[]>([]);
 
-  const live = savedDays.filter((d) => !d.deleted_at);
+  const live = savedDays
+    .filter((d) => !d.deleted_at)
+    .sort((a, b) => (routine ? Number(Boolean(b.is_daily)) - Number(Boolean(a.is_daily)) : 0));
   const byId = new Map(live.map((d) => [d.id, d]));
 
   function insert() {
@@ -69,8 +81,9 @@ function InsertPanel({
   }
 
   const count = picks.length;
-  const addLabel =
-    count === 0 ? t("sd.insertTitle") : count === 1 ? t("sd.addAsDay", { n: nextDayNumber }) : t("sd.addDays", { days: daysCount(lang, count) });
+  const addLabel = routine
+    ? t("ed.daily.useThis")
+    : count === 0 ? t("sd.insertTitle") : count === 1 ? (!hasDaily && byId.get(picks[0].id ?? "")?.is_daily ? t("ed.daily.add") : t("sd.addAsDay", { n: nextDayNumber })) : t("sd.addDays", { days: daysCount(lang, count) });
 
   return (
     <SavedDayModal
@@ -83,8 +96,8 @@ function InsertPanel({
         <SavedDayModalHeader
           titleId={titleId}
           subtitleId={subtitleId}
-          title={t("sd.insertTitle")}
-          subtitle={t("sd.insertSubtitle")}
+          title={t(routine ? "ed.daily.useSaved" : "sd.insertTitle")}
+          subtitle={t(routine ? "ed.daily.useSubtitle" : "sd.insertSubtitle")}
           icon={<CalendarPlus className="h-5 w-5" />}
           onClose={onClose}
         />
@@ -124,8 +137,10 @@ function InsertPanel({
           <SavedDayPicker
             savedDays={live}
             picks={picks}
-            onChange={setPicks}
+            onChange={(next) => setPicks(routine ? next.slice(-1) : next)}
             firstDayNumber={nextDayNumber}
+            hasDaily={hasDaily}
+            single={routine}
             onSubmit={insert}
             action={
               <button

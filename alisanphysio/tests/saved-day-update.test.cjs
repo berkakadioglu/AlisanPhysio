@@ -200,7 +200,12 @@ test("loadEditorDays maps source_template_id, and drops each missing column with
   const loaded = await loadEditorDays(full, "prog", "Other");
   assert.deepEqual(loaded.map((d) => [d.title, d.sourceTemplateLabel, d.sourceTemplateId]), [["Push", "Push Day", id(1)], ["Legs", null, null]]);
   assert.equal(full.selects.length, 1, "one query when every column exists");
-  assert.match(full.selects[0], /source_template_label, source_template_id$/);
+  assert.match(full.selects[0], /source_template_label, source_template_id, is_daily$/);
+
+  const before0028 = loaderDb({ days: programDayRows, exercises: programExercises, missing: ["is_daily"] });
+  assert.deepEqual(await loadEditorDays(before0028, "prog", "Other"), loaded, "no daily routine, everything else as before");
+  assert.equal(before0028.selects.length, 2);
+  assert.match(before0028.selects[1], /source_template_label, source_template_id$/);
 
   const before0022 = loaderDb({ days: programDayRows, exercises: programExercises, missing: ["source_template_id"] });
   const older = await loadEditorDays(before0022, "prog", "Other");

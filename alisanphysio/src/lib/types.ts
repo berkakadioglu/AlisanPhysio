@@ -91,6 +91,8 @@ export interface ProgramDay {
   created_at: string;
   /** Saved day this day was copied from (0021) — informational, never a link. */
   source_template_label?: string | null;
+  /** The daily routine (0028). Missing before that migration. */
+  is_daily?: boolean;
 }
 
 /** A program with its ordered exercises attached. */
@@ -135,6 +137,8 @@ export interface DayTemplate {
   deleted_at: string | null;
   /** Where it was saved from ("Test Sevim · Oct 2026"); null = created here. */
   source_label: string | null;
+  /** A daily routine (0028). */
+  is_daily?: boolean;
 }
 
 /** An exercise inside a day template, with its default prescription. */

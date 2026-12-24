@@ -3,6 +3,7 @@ import { pageTitle } from "@/lib/brand";
 import { requireStaff } from "@/lib/admin-auth";
 import { loadLibrary } from "@/lib/categories";
 import { loadTemplatesForPicker } from "@/lib/templates";
+import { loadDailyReady } from "@/lib/program-editor-loader";
 import { getLang } from "@/lib/i18n-server";
 import { t } from "@/lib/i18n";
 import AdminHeader from "@/app/admin/admin-header";
@@ -15,9 +16,10 @@ export async function generateMetadata(): Promise<Metadata> {
 /** A brand-new saved day in the shared editor (mode "template"). */
 export default async function NewSavedDayPage() {
   const [{ supabase }, lang] = await Promise.all([requireStaff(), getLang()]);
-  const [{ exercises: library, categories }, savedDays] = await Promise.all([
+  const [{ exercises: library, categories }, savedDays, dailyReady] = await Promise.all([
     loadLibrary(supabase),
     loadTemplatesForPicker(supabase),
+    loadDailyReady(supabase),
   ]);
   return (
     <div className="min-h-screen">
@@ -36,6 +38,7 @@ export default async function NewSavedDayPage() {
           library={library}
           categories={categories}
           savedDays={savedDays}
+          dailyReady={dailyReady}
         />
       </main>
     </div>

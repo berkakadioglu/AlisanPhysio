@@ -123,10 +123,10 @@ export default function DayRail({
             >
               <span
                 className={`text-xs font-semibold uppercase tracking-wide ${
-                  selected ? "text-brand" : "text-muted-foreground"
+                  day.daily ? "rounded-full bg-brand px-2 py-0.5 text-surface" : selected ? "text-brand" : "text-muted-foreground"
                 }`}
               >
-                {t("editor.dayLabel", { n: i + 1 })}
+                {day.daily ? t("ed.daily.label") : t("editor.dayLabel", { n: i + 1 })}
               </span>
               <span
                 className={`line-clamp-2 w-full text-sm font-semibold [overflow-wrap:anywhere] lg:line-clamp-none ${

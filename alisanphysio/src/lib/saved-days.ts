@@ -130,6 +130,7 @@ export function savedDayToEditorDay(tpl: TemplateWithExercises): EditorDay {
     title: tpl.title,
     sourceTemplateLabel: tpl.title,
     sourceTemplateId: tpl.id,
+    ...(tpl.is_daily && { daily: true }),
     exercises: [...tpl.exercises]
       .sort((a, b) => a.order_index - b.order_index)
       .map((e) =>

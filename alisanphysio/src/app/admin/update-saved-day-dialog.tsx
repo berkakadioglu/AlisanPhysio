@@ -43,14 +43,20 @@ export default function UpdateSavedDayDialog({
     [savedDay.exercises, day.exercises],
   );
 
+  // The day is the daily routine, the saved day isn't one yet. The other way round it stays one:
+  // in a programme that has a routine already it came in as an ordinary day.
+  const becomesDaily = Boolean(day.daily) && !savedDay.is_daily;
+  const same = diff.same && !becomesDaily;
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || diff.same) return;
+    if (busy || same) return;
     setBusy(true);
     setError(null);
     try {
       const res = await updateSavedDay({
         id: savedDay.id,
+        ...(becomesDaily && { daily: true }),
         exercises: savableExercises(day.exercises),
       });
       if (!res.ok) {
@@ -90,7 +96,7 @@ export default function UpdateSavedDayDialog({
           onClose={onClose}
         />
 
-        {diff.same ? (
+        {same ? (
           <p className="mt-6 rounded-xl border border-border bg-background p-4 text-sm leading-relaxed text-muted-foreground">
             {t("sd.updateNoChanges", { name: savedDay.title })}
           </p>
@@ -125,6 +131,7 @@ export default function UpdateSavedDayDialog({
                   ))}
                 </DiffGroup>
               )}
+              {becomesDaily && <p className="text-sm font-medium text-foreground">{t("sd.updateDaily")}</p>}
               {diff.reordered && (
                 <p className="text-sm font-medium text-foreground">{t("sd.updateReordered")}</p>
               )}
@@ -153,7 +160,7 @@ export default function UpdateSavedDayDialog({
           </button>
           <button
             type="submit"
-            disabled={diff.same || busy}
+            disabled={same || busy}
             className="min-h-11 rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? t("sd.updating") : t("sd.updateButton")}

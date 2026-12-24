@@ -2,6 +2,7 @@ import { isProgramId } from "@/lib/catalog-programs";
 import type { EditorDay } from "@/lib/program-editor-model";
 import { savedDayToEditorDay } from "@/lib/saved-days";
 import type { TemplateWithExercises } from "@/lib/types";
+import { dailyLast } from "@/lib/workout-days";
 
 /**
  * The multi-select of saved days behind "New programme → build it from saved
@@ -53,6 +54,22 @@ export function pickNumber(picks: readonly DayPick[], id: string): number | null
   return at >= 0 ? at + 1 : null;
 }
 
+/**
+ * What each picked day becomes: its day number, or the daily routine. Of several
+ * daily ones the first is it, and none when the programme has one already: the
+ * others come in as ordinary days.
+ */
+export function pickPlaces(
+  picks: readonly DayPick[],
+  savedDays: readonly Pick<TemplateWithExercises, "id" | "is_daily">[],
+  { first = 1, hasDaily = false }: { first?: number; hasDaily?: boolean } = {},
+): (number | "daily")[] {
+  const daily = new Set(savedDays.filter((d) => d.is_daily).map((d) => d.id));
+  const routine = hasDaily ? -1 : picks.findIndex((p) => p.id !== null && daily.has(p.id));
+  let n = first;
+  return picks.map((_, i) => (i === routine ? "daily" : n++));
+}
+
 /** `?days=` for the editor: saved-day ids and "blank", in order. Ids only, never names. */
 export function picksToParam(picks: readonly DayPick[]): string {
   return picks.map((p) => p.id ?? BLANK_TOKEN).join(",");
@@ -72,7 +89,8 @@ export function parseDaysParam(param: string | string[] | undefined): string[] {
 /**
  * The editor's starting days for `?days=`: a deep copy of each live saved day
  * (savedDayToEditorDay) and an empty day for each "blank", in order. Saved
- * days that no longer exist (or are deleted) are skipped and counted.
+ * days that no longer exist (or are deleted) are skipped and counted. The first
+ * daily one is the daily routine and stands last (see pickPlaces).
  */
 export function daysFromPicks(
   tokens: readonly string[],
@@ -87,8 +105,9 @@ export function daysFromPicks(
       continue;
     }
     const tpl = live.get(token);
-    if (tpl) days.push(savedDayToEditorDay(tpl));
-    else missing++;
+    if (!tpl) missing++;
+    else if (tpl.is_daily && days.some((d) => d.daily)) days.push({ ...savedDayToEditorDay(tpl), daily: false });
+    else days.push(savedDayToEditorDay(tpl));
   }
-  return { days, missing };
+  return { days: dailyLast(days), missing };
 }

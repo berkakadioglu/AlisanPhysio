@@ -1,4 +1,5 @@
 import type { EditorDay, EditorExercise } from "@/lib/program-editor-model";
+import { dailyDay, dailyLast, workoutDays } from "@/lib/workout-days";
 import {
   fromDayDraft,
   fromExerciseDraft,
@@ -34,6 +35,8 @@ export function asEditorDays(
     title: string | null;
     sourceTemplateLabel?: string | null;
     sourceTemplateId?: string | null;
+    daily?: boolean;
+    moved?: boolean;
     exercises: readonly EditorExercise[];
   }[],
 ): EditorDay[] {
@@ -41,6 +44,8 @@ export function asEditorDays(
     title: d.title ?? "",
     sourceTemplateLabel: d.sourceTemplateLabel ?? null,
     sourceTemplateId: d.sourceTemplateId ?? null,
+    ...(d.daily && { daily: true }),
+    ...(d.moved && { moved: true }),
     exercises: d.exercises.map((e) => ({
       name: e.name,
       sets: e.sets,
@@ -137,6 +142,7 @@ export function editorSnapshot(state: {
       title: d.title,
       sourceTemplateLabel: d.sourceTemplateLabel,
       sourceTemplateId: d.sourceTemplateId,
+      daily: Boolean(d.daily),
       exercises: d.exercises.map((e) => ({
         name: e.name,
         sets: e.sets,
@@ -152,7 +158,9 @@ export function editorSnapshot(state: {
 
 /**
  * Days as `saveProgram` takes them: origin label and saved-day id kept, unnamed
- * rows dropped.
+ * rows dropped. Every day says whether it is the daily routine: a day that says
+ * nothing comes from an editor that does not know it, and then its title decides
+ * (save_program, 0028).
  */
 export function toSaveDays(days: readonly DayDraft[]) {
   return days.map((d) => {
@@ -161,6 +169,7 @@ export function toSaveDays(days: readonly DayDraft[]) {
       title: day.title,
       sourceTemplateLabel: day.sourceTemplateLabel,
       sourceTemplateId: day.sourceTemplateId,
+      daily: Boolean(day.daily),
       exercises: namedExercises(d.exercises).map(fromExerciseDraft),
     };
   });
@@ -171,12 +180,17 @@ export function toSaveExercises(exercises: readonly ExerciseDraft[]) {
   return namedExercises(exercises).map(fromExerciseDraft);
 }
 
-/** Append a day at the END (existing days untouched). Returns the new key. */
+/**
+ * Append a day after the last workout (existing days untouched; the daily routine
+ * stays the last). Returns the new key. A daily routine that joins a program that
+ * has one comes in as an ordinary day.
+ */
 export function appendDay(
   days: readonly DayDraft[],
   day: DayDraft = emptyDay(),
 ): { days: DayDraft[]; key: string } {
-  return { days: [...days, day], key: day.key };
+  const added = day.daily && dailyDay(days) ? { ...day, daily: false } : day;
+  return { days: dailyLast([...days, added]), key: day.key };
 }
 
 /**
@@ -188,6 +202,16 @@ export function insertDayAtEnd(
   day: EditorDay,
 ): { days: DayDraft[]; key: string } {
   return appendDay(days, toDayDraft(day));
+}
+
+/**
+ * The switch "Daily routine". On: this day is it, and goes to the end; the one
+ * that was it before is an ordinary day again (`before`, to say so). Off: a day
+ * like the others, where it stands.
+ */
+export function setDaily(days: readonly DayDraft[], key: string, on: boolean): { days: DayDraft[]; before: DayDraft | null } {
+  const before = on ? (days.find((d) => d.daily && d.key !== key) ?? null) : null;
+  return { days: dailyLast(days.map((d) => (d.key === key || d.daily ? { ...d, daily: on && d.key === key } : d))), before };
 }
 
 /**
@@ -208,7 +232,7 @@ export function removeDay(
   return { days: next, selectedKey: next[Math.min(index, next.length - 1)].key };
 }
 
-/** A deep copy of a day with fresh keys, placed right after the original. */
+/** A deep copy of a day with fresh keys, placed right after the original. The copy of the daily routine is a workout. */
 export function duplicateDay(
   days: readonly DayDraft[],
   key: string,
@@ -224,16 +248,16 @@ export function duplicateDay(
     exercises: source.exercises.map((e) => ({ ...e, key: newDraftKey("ex") })),
   };
   return {
-    days: [...days.slice(0, index + 1), copy, ...days.slice(index + 1)],
+    days: dailyLast([...days.slice(0, index + 1), copy, ...days.slice(index + 1)]),
     key: copy.key,
   };
 }
 
-/** Swap a day with its neighbour (-1 = earlier, 1 = later). No-op at the ends. */
+/** Swap a day with its neighbour (-1 = earlier, 1 = later). No-op at the ends; the daily routine stays the last. */
 export function moveDay(days: readonly DayDraft[], key: string, dir: -1 | 1): DayDraft[] {
   const index = days.findIndex((d) => d.key === key);
   const target = index + dir;
-  if (index === -1 || target < 0 || target >= days.length) return [...days];
+  if (index === -1 || target < 0 || target >= workoutDays(days).length || days[index].daily) return [...days];
   const next = [...days];
   [next[index], next[target]] = [next[target], next[index]];
   return next;
@@ -253,6 +277,7 @@ export function toExportDays(days: readonly DayDraft[]) {
   return days
     .map((d) => ({
       title: d.title.trim(),
+      ...(d.daily && { daily: true }),
       exercises: namedExercises(d.exercises).map((e) => ({
         name: e.name.trim(),
         sets: e.sets,

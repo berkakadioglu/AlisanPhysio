@@ -266,6 +266,7 @@ function SaveDayPanel({
     try {
       const res = await saveDayAsTemplate({
         title: trimmed,
+        daily: Boolean(day.daily),
         exercises,
         sourceLabel,
         replaceId: conflict && choice === "replace" ? conflict.id : null,

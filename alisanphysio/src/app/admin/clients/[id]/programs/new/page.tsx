@@ -7,7 +7,7 @@ import { inOrder, programOfMonth, replacedOn, untilText, type MonthProgram } fro
 import { loadMonthPrograms, loadTakenMonths } from "@/lib/month-programs-data";
 import { daysCount, exercisesCount, isLang, monthTitle, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { loadEditorDays } from "@/lib/program-editor-loader";
+import { loadDailyReady, loadEditorDays } from "@/lib/program-editor-loader";
 import type { EditorDay } from "@/lib/program-editor-model";
 import { daysFromPicks, parseDaysParam } from "@/lib/saved-day-picks";
 import { assignHref, monthParam, newProgramMonth } from "@/lib/shelf";
@@ -125,10 +125,11 @@ export default async function NewProgramPage({
     );
   }
 
-  const [{ exercises: library, categories }, { savedDays, savedDaysFailed }, used] = await Promise.all([
+  const [{ exercises: library, categories }, { savedDays, savedDaysFailed }, used, dailyReady] = await Promise.all([
     loadLibrary(supabase),
     loadSavedDaysForEditor(supabase),
     loadMonthPrograms(supabase, id),
+    loadDailyReady(supabase),
   ]);
   const usedMonths = used.map((p) => p.monthStart);
   // "New program for December": December is taken, and that is what he wants.
@@ -172,6 +173,7 @@ export default async function NewProgramPage({
           savedDaysFailed={savedDaysFailed}
           takenMonths={await loadTakenMonths(supabase, used)}
           secondFor={second}
+          dailyReady={dailyReady}
         />
       </main>
     </div>

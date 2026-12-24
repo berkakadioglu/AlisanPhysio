@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
 import { useI18n } from "@/app/i18n-provider";
 import { exercisesCount } from "@/lib/i18n";
 import { savedDayNameKey } from "@/lib/saved-days";
-import { addBlankPick, movePick, pickNumber, removePick, togglePick, type DayPick } from "@/lib/saved-day-picks";
+import { addBlankPick, movePick, pickNumber, pickPlaces, removePick, togglePick, type DayPick } from "@/lib/saved-day-picks";
 import type { TemplateWithExercises } from "@/lib/types";
 
 /** Exercises shown in a preview before "+ N more". */
@@ -33,6 +33,8 @@ export default function SavedDayPicker({
   note,
   onSubmit,
   firstDayNumber = 1,
+  hasDaily = false,
+  single = false,
 }: {
   savedDays: TemplateWithExercises[];
   picks: DayPick[];
@@ -46,6 +48,10 @@ export default function SavedDayPicker({
   onSubmit?: () => void;
   /** Day number of the first pick (the editor appends after its existing days). */
   firstDayNumber?: number;
+  /** The programme has a daily routine already. */
+  hasDaily?: boolean;
+  /** One day is picked, for the daily routine: no numbers and no order. */
+  single?: boolean;
 }) {
   const { t, lang } = useI18n();
   const uid = useId();
@@ -56,6 +62,7 @@ export default function SavedDayPicker({
 
   const live = savedDays.filter((d) => !d.deleted_at);
   const byId = new Map(live.map((d) => [d.id, d]));
+  const places = pickPlaces(picks, live, { first: firstDayNumber, hasDaily });
   const key = savedDayNameKey(query);
   const visible = key
     ? live.filter((d) =>
@@ -142,12 +149,13 @@ export default function SavedDayPicker({
                             : "border-border bg-surface text-transparent"
                         }`}
                       >
-                        {n !== null ? firstDayNumber + n - 1 : "·"}
+                        {n === null ? "·" : single || places[n - 1] === "daily" ? "✓" : places[n - 1]}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
                           <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{d.title}</span>
                           <span className="text-xs text-muted-foreground">{exercisesCount(lang, d.exercises.length)}</span>
+                          {d.is_daily && <span className="text-xs font-semibold text-brand">{t("ed.daily.label")}</span>}
                         </span>
                         <span className="block text-xs text-subtle-foreground [overflow-wrap:anywhere]">{sourceOf(d)}</span>
                       </span>
@@ -198,13 +206,13 @@ export default function SavedDayPicker({
       >
         <div className="flex items-baseline justify-between gap-3">
           <h2 id={panelHeadingId} className="font-display text-lg font-bold text-foreground">
-            {t("np.daysHeading")}
+            {t(single ? "ed.daily.title" : "np.daysHeading")}
           </h2>
-          <span className="text-xs text-muted-foreground">{t("np.inOrder")}</span>
+          {!single && <span className="text-xs text-muted-foreground">{t("np.inOrder")}</span>}
         </div>
         {picks.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border p-4 text-sm leading-relaxed text-muted-foreground">
-            {t("np.emptyPick")}
+            {t(single ? "ed.daily.emptyPick" : "np.emptyPick")}
           </p>
         ) : (
           <ol className="space-y-2" aria-live="polite">
@@ -221,28 +229,32 @@ export default function SavedDayPicker({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-brand">
-                      {t("np.dayLabel", { n: firstDayNumber + i, count })}
+                      {single || places[i] === "daily" ? t("np.dailyLabel", { count }) : t("np.dayLabel", { n: places[i], count })}
                     </span>
                     <span className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{name}</span>
                   </span>
-                  <button
-                    type="button"
-                    aria-label={t("np.moveUp", { name })}
-                    aria-disabled={first || undefined}
-                    onClick={() => !first && onChange(movePick(picks, i, -1))}
-                    className={iconButton}
-                  >
-                    <ArrowUp className="h-4 w-4" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("np.moveDown", { name })}
-                    aria-disabled={last || undefined}
-                    onClick={() => !last && onChange(movePick(picks, i, 1))}
-                    className={iconButton}
-                  >
-                    <ArrowDown className="h-4 w-4" aria-hidden />
-                  </button>
+                  {!single && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={t("np.moveUp", { name })}
+                        aria-disabled={first || undefined}
+                        onClick={() => !first && onChange(movePick(picks, i, -1))}
+                        className={iconButton}
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t("np.moveDown", { name })}
+                        aria-disabled={last || undefined}
+                        onClick={() => !last && onChange(movePick(picks, i, 1))}
+                        className={iconButton}
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden />
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     aria-label={t("np.remove", { name })}

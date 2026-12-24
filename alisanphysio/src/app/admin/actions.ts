@@ -38,6 +38,8 @@ interface DayInput {
   sourceTemplateLabel?: string | null;
   /** The saved day this day was inserted from or saved as (for "Update saved day" only). */
   sourceTemplateId?: string | null;
+  /** The daily routine (0028). Missing: sent by an editor from before it, the title decides then. */
+  daily?: boolean;
   exercises: ExerciseInput[];
 }
 
@@ -186,6 +188,7 @@ export async function saveProgram(input: SaveProgramInput): Promise<SaveResult> 
     title: day.title.trim(),
     source_template_label: day.sourceTemplateLabel?.trim().slice(0, 200) || null,
     source_template_id: isProgramId(day.sourceTemplateId) ? day.sourceTemplateId : null,
+    ...(typeof day.daily === "boolean" && { is_daily: day.daily }),
     exercises: day.exercises.filter((ex) => ex.name.trim()).map((ex) => ({ ...ex, name: ex.name.trim() })),
   })).filter((day) => day.title || day.exercises.length);
   if (days.some((day) => day.exercises.some((ex) => ex.sets !== null && (!Number.isInteger(ex.sets) || ex.sets < 0))))
@@ -268,6 +271,7 @@ export async function restoreProgram(input: { programId: string; clientId: strin
       title: day.title,
       source_template_label: day.sourceTemplateLabel,
       source_template_id: day.sourceTemplateId,
+      is_daily: Boolean(day.daily),
       exercises: day.exercises,
     })),
   });

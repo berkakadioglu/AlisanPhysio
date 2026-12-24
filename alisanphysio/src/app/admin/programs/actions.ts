@@ -60,7 +60,7 @@ async function copyCatalog(supabase: SupabaseClient, input: {
   const saved = await supabase.rpc("save_program", {
     p_id: null, p_kind: input.p_client_id ? "client" : "catalog", p_client_id: input.p_client_id,
     p_month_start_date: input.p_month_start_date, p_title: input.p_title ?? source.title, p_notes: source.notes,
-    p_days: days.map((day) => ({ title: day.title, source_template_label: day.sourceTemplateLabel, exercises: day.exercises.map((exercise) => ({
+    p_days: days.map((day) => ({ title: day.title, source_template_label: day.sourceTemplateLabel, is_daily: Boolean(day.daily), exercises: day.exercises.map((exercise) => ({
       name: exercise.name, sets: exercise.sets, reps: exercise.reps, instructions: exercise.instructions,
       media_url: exercise.media_url, library_id: exercise.library_id,
     })) })),

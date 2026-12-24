@@ -16,10 +16,12 @@ import type {
  * Compatibility: the app may run before migration 0021 adds deleted_at,
  * source_label and updated_at. When a query fails because one of those
  * columns is missing, the loaders fall back to the legacy columns and treat
- * every row as live (updated_at = created_at, no source label).
+ * every row as live (updated_at = created_at, no source label). Before 0028 no
+ * saved day is a daily routine.
  */
 
 const SAVED_DAY_COLS = "id, title, created_at, updated_at, deleted_at, source_label";
+const DAILY_COLS = `${SAVED_DAY_COLS}, is_daily`;
 const LEGACY_COLS = "id, title, created_at";
 const EXERCISE_COLS =
   "id, template_id, name, library_id, sets, reps, instructions, media_url, order_index";
@@ -47,6 +49,7 @@ type Row = {
   updated_at?: string | null;
   deleted_at?: string | null;
   source_label?: string | null;
+  is_daily?: boolean;
   day_template_exercises?: unknown;
 };
 
@@ -58,6 +61,7 @@ function toDayTemplate(row: Row): DayTemplate {
     updated_at: row.updated_at ?? row.created_at,
     deleted_at: row.deleted_at ?? null,
     source_label: row.source_label ?? null,
+    ...(row.is_daily && { is_daily: true }),
   };
 }
 
@@ -89,12 +93,13 @@ async function queryTemplates(
   supabase: SupabaseClient,
   { status, embed, id, orderBy }: Query,
 ): Promise<{ rows: Row[]; migrated: boolean }> {
-  async function run(modern: boolean) {
+  async function run(cols: string) {
+    const modern = cols !== LEGACY_COLS;
     const rows: Row[] = [];
     for (let from = 0; ; from += PAGE) {
       let query = supabase
         .from("day_templates")
-        .select(`${modern ? SAVED_DAY_COLS : LEGACY_COLS}${embed ? `, ${embed}` : ""}`);
+        .select(`${cols}${embed ? `, ${embed}` : ""}`);
       if (id) query = query.eq("id", id);
       if (modern) {
         query = status === "live"
@@ -115,14 +120,15 @@ async function queryTemplates(
     }
   }
 
-  const modern = await run(true);
+  let modern = await run(DAILY_COLS);
+  if (missingCatalogColumn(modern.error, "is_daily")) modern = await run(SAVED_DAY_COLS);
   if (!modern.error) return { rows: modern.rows, migrated: true };
   if (!missingSavedDayColumn(modern.error)) {
     throw new Error(`Could not load saved days: ${modern.error.message}`);
   }
   // Before 0021 nothing can be deleted, so "Recently deleted" is empty.
   if (status === "deleted") return { rows: [], migrated: false };
-  const legacy = await run(false);
+  const legacy = await run(LEGACY_COLS);
   if (legacy.error) throw new Error(`Could not load saved days: ${legacy.error.message}`);
   return { rows: legacy.rows, migrated: false };
 }

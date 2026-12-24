@@ -71,6 +71,10 @@ function cleanExercises(list: readonly ExerciseInput[]) {
 }
 type CleanExercise = ReturnType<typeof cleanExercises>[number];
 
+/** The daily mark travels on the exercises (save_day_template, 0028). Nothing said: the saved day keeps the one it has. */
+const marked = (exercises: CleanExercise[], daily: unknown) =>
+  typeof daily === "boolean" ? exercises.map((e) => ({ ...e, is_daily: daily })) : exercises;
+
 /** Shared input checks: a name and at least one named exercise. */
 function validate(lang: Lang, rawTitle: unknown, rawExercises: unknown) {
   const title = typeof rawTitle === "string" ? rawTitle.trim().replace(/\s+/gu, " ") : "";
@@ -209,6 +213,7 @@ async function restoreProgramDayLink(
 export async function saveTemplate(input: {
   id?: string;
   title: string;
+  daily?: boolean;
   exercises: ExerciseInput[];
 }): Promise<Result<{ templateId: string }>> {
   const [{ supabase }, lang] = await Promise.all([requireStaff(), getLang()]);
@@ -228,7 +233,7 @@ export async function saveTemplate(input: {
     }
 
     const { data, error } = await supabase.rpc("save_day_template", {
-      p_id: id, p_title: checked.title, p_exercises: checked.exercises,
+      p_id: id, p_title: checked.title, p_exercises: marked(checked.exercises, input.daily),
       p_source_label: null, p_replace_id: null,
     });
     let templateId: string | null = isProgramId(data) ? data : null;
@@ -260,6 +265,7 @@ export async function saveTemplate(input: {
  */
 export async function saveDayAsTemplate(input: {
   title: string;
+  daily?: boolean;
   exercises: ExerciseInput[];
   sourceLabel: string | null;
   replaceId?: string | null;
@@ -285,7 +291,7 @@ export async function saveDayAsTemplate(input: {
     }
 
     const { data, error } = await supabase.rpc("save_day_template", {
-      p_id: null, p_title: title, p_exercises: checked.exercises,
+      p_id: null, p_title: title, p_exercises: marked(checked.exercises, input.daily),
       p_source_label: sourceLabel, p_replace_id: replaceId,
     });
     let templateId: string | null = isProgramId(data) ? data : null;
@@ -356,6 +362,8 @@ export async function undoSaveDayAsTemplate(input: {
  */
 export async function updateSavedDay(input: {
   id: string;
+  /** The program's day is the daily routine: the saved day becomes one too. It never stops being one here. */
+  daily?: true;
   exercises: ExerciseInput[];
 }): Promise<Result<{ archivedId: string }>> {
   const [{ supabase }, lang] = await Promise.all([requireStaff(), getLang()]);
@@ -367,7 +375,7 @@ export async function updateSavedDay(input: {
 
   try {
     const { data, error } = await supabase.rpc("update_day_template", {
-      p_id: input.id, p_exercises: exercises,
+      p_id: input.id, p_exercises: marked(exercises, input.daily),
     });
     if (missingSavedDayFunction(error, "update_day_template")) return fail(lang, "sd.needsMigration22");
     if (error || !isProgramId(data)) {

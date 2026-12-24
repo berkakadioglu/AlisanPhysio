@@ -13,7 +13,10 @@ import { listMonthStarts } from "@/lib/month";
 import type { SaveOver, TakenMonth } from "@/lib/month-programs";
 import { monthName } from "@/lib/week";
 import { exercisesCount, monthLabel, monthTitle, type Lang } from "@/lib/i18n";
+import { isWritten } from "@/lib/daily";
 import { findSavedDayNameChangeConflict, savedDaySourceLabel } from "@/lib/saved-days";
+import { workoutDays } from "@/lib/workout-days";
+import { externalVideoUrl } from "@/lib/youtube";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
 import type { ExportDoc } from "@/components/program-export-button";
@@ -38,6 +41,7 @@ import {
   patchDay,
   removeDay,
   savedDayIndex,
+  setDaily,
   toExportDays,
   toSaveDays,
   toSaveExercises,
@@ -49,6 +53,8 @@ import { SHARE_UNAVAILABLE, type ShareState } from "@/lib/share-state";
 import NotesPanel from "./editor/notes-panel";
 import DayRail, { dayTabId } from "./editor/day-rail";
 import DayHeader from "./editor/day-header";
+import DailySwitch from "./editor/daily-switch";
+import { videoSource } from "./editor/dose";
 import type { OverflowMenuItem } from "./editor/overflow-menu";
 
 export type { EditorDay, EditorExercise, EditorInitial } from "@/lib/program-editor-model";
@@ -84,6 +90,8 @@ export type ProgramEditorProps = {
   initialDayIndex?: number;
   /** The programme's private link (client and catalogue programmes; see Share). */
   share?: ShareState;
+  /** The database knows the daily routine (0028): without it there is no switch. */
+  dailyReady?: boolean;
 };
 
 const SAVED_DAYS_HREF = "/admin/programs?tab=saved-days";
@@ -118,6 +126,7 @@ export default function ProgramEditor({
   secondFor = null,
   initialDayIndex = 0,
   share = SHARE_UNAVAILABLE,
+  dailyReady = false,
 }: ProgramEditorProps) {
   const router = useRouter();
   const toast = useToast();
@@ -170,7 +179,8 @@ export default function ProgramEditor({
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveDayKey, setSaveDayKey] = useState<string | null>(null);
   const [updateDayKey, setUpdateDayKey] = useState<string | null>(null);
-  const [insertOpen, setInsertOpen] = useState(false);
+  // true: new days. A day's key: a saved routine takes the place of its text.
+  const [insertOpen, setInsertOpen] = useState<boolean | string>(false);
   // The month as it was last saved: there a save is an edit in place.
   const [savedMonth, setSavedMonth] = useState(initial.monthStartDate);
   const [second, setSecond] = useState(secondFor);
@@ -305,13 +315,17 @@ export default function ProgramEditor({
     if (inserted.length === 0) return;
     const previousKey = selectedDay.key;
     const drafts = inserted.map(({ day }) => toDayDraft(day));
-    const from = days.length + 1;
+    const from = workoutDays(days).length + 1;
+    const next = drafts.reduce((acc, draft) => appendDay(acc, draft).days, days);
+    const daily = drafts.some((draft) => next.some((d) => d.key === draft.key && d.daily));
     setDays((ds) => drafts.reduce((acc, draft) => appendDay(acc, draft).days, ds));
     setSelectedKey(drafts[0].key);
     const message =
       drafts.length === 1
-        ? t("ed.toast.inserted", { name: inserted[0].savedDay.title, n: from })
-        : t("ed.toast.insertedMany", { count: drafts.length, from, to: from + drafts.length - 1 });
+        ? t(daily ? "ed.toast.insertedDaily" : "ed.toast.inserted", { name: inserted[0].savedDay.title, n: from })
+        : daily
+          ? t("ed.toast.insertedDays", { count: drafts.length })
+          : t("ed.toast.insertedMany", { count: drafts.length, from, to: from + drafts.length - 1 });
     const keys = new Set(drafts.map((d) => d.key));
     toast(message, {
       action: {
@@ -332,6 +346,34 @@ export default function ProgramEditor({
         },
       },
     });
+  }
+
+  /** "Use a saved routine": its exercises take the place of the text; the day keeps its name. */
+  function onUseRoutine(key: string, { day, savedDay }: { day: EditorDay; savedDay: TemplateWithExercises }) {
+    const old = days.find((d) => d.key === key);
+    if (!old) return;
+    const { exercises, sourceTemplateLabel, sourceTemplateId } = toDayDraft(day);
+    setDays((ds) => patchDay(ds, key, { exercises, sourceTemplateLabel, sourceTemplateId }));
+    toast(t("ed.daily.replaced", { name: savedDay.title }), {
+      action: {
+        label: t("ed.undo"),
+        onClick: () => {
+          if (!mounted.current) return toast.error(t("ed.error.undoAfterReload"));
+          if (lockedRef.current) return saveInProgressError();
+          setDays((ds) =>
+            patchDay(ds, key, { exercises: old.exercises, sourceTemplateLabel: old.sourceTemplateLabel, sourceTemplateId: old.sourceTemplateId }),
+          );
+          setSelectedKey(key);
+        },
+      },
+    });
+  }
+
+  function onDaily(key: string, on: boolean) {
+    const { days: next, before } = setDaily(days, key, on);
+    setDays(next);
+    setSelectedKey(key);
+    if (before) toast(t("ed.daily.moved", { name: before.title.trim() || t("ed.rail.untitled") }));
   }
 
   // ---- save / delete ----
@@ -388,7 +430,7 @@ export default function ProgramEditor({
     const unnamed = firstUnnamedExercise(days);
     if (unnamed) {
       setSelectedKey(days[unnamed.dayIndex].key);
-      const message = isTemplate
+      const message = isTemplate || days[unnamed.dayIndex].daily
         ? t("ed.error.unnamedExerciseInDay", { n: unnamed.exerciseIndex + 1 })
         : t("ed.error.unnamedExercise", {
             n: unnamed.exerciseIndex + 1,
@@ -413,6 +455,7 @@ export default function ProgramEditor({
         const res = await saveTemplate({
           id: currentId,
           title,
+          daily: Boolean(days[0].daily),
           exercises: toSaveExercises(days[0].exercises),
         });
         if (!res.ok) {
@@ -654,8 +697,9 @@ export default function ProgramEditor({
   // The programme day the save links to: only when the programme is saved and
   // has no unsaved edits, so its position in the database is the editor's.
   const saveDayPosition = saveDay ? days.indexOf(saveDay) : -1;
+  // (Not when the daily routine stood between the others when it was read.)
   const saveLink =
-    currentId && !isTemplate && !dirty && saveDay
+    currentId && !isTemplate && !dirty && saveDay && !days.some((d) => d.moved)
       ? { programId: currentId, dayIndex: savedDayIndex(days, saveDayPosition) }
       : null;
 
@@ -770,6 +814,27 @@ export default function ProgramEditor({
     />
   );
 
+  const clientFirstName = clientName?.trim().split(/\s+/)[0] || t("ed.daily.client");
+  /** The switch of one day; nothing before the database knows the daily routine. */
+  const dailySwitch = (day: DayDraft) => {
+    if (!dailyReady) return undefined;
+    const rows = namedExercises(day.exercises).map((e) => {
+      const linked = e.library_id ? library.find((item) => item.id === e.library_id) : undefined;
+      const video = videoSource(e.media_url, linked?.youtube_url) !== "none" || externalVideoUrl(e.media_url, linked?.youtube_url) !== null;
+      return { sets: e.sets, reps: e.reps, instructions: e.instructions, video };
+    });
+    const written = Boolean(day.daily) && !isTemplate && isWritten(rows);
+    return (
+      <DailySwitch
+        on={Boolean(day.daily)}
+        text={day.daily ? t(isTemplate ? "ed.daily.onSaved" : "ed.daily.on", { name: clientFirstName }) : t("ed.daily.off")}
+        written={written ? t("ed.daily.written", { name: clientFirstName }) : null}
+        onChange={(on) => onDaily(day.key, on)}
+        onUseSaved={savedDays.length > 0 || savedDaysFailed ? () => setInsertOpen(day.key) : undefined}
+      />
+    );
+  };
+
   if (isTemplate) {
     const day = days[0];
     return (
@@ -790,6 +855,7 @@ export default function ProgramEditor({
               {exercisesCount(lang, namedExercises(day.exercises).length)}
             </span>
           </h2>
+          {dailySwitch(day)}
           {exerciseList(day)}
         </section>
       </div>
@@ -835,7 +901,8 @@ export default function ProgramEditor({
           <DayHeader
             day={selectedDay}
             dayNumber={selectedIndex + 1}
-            dayCount={days.length}
+            dayCount={workoutDays(days).length}
+            dailySwitch={dailySwitch(selectedDay)}
             onTitleChange={(value) => setDays((ds) => patchDay(ds, selectedDay.key, { title: value }))}
             onSaveAsTemplate={() => setSaveDayKey(selectedDay.key)}
             updateTargetName={updateTarget?.title ?? null}
@@ -917,8 +984,10 @@ export default function ProgramEditor({
           onClose={() => setInsertOpen(false)}
           savedDays={savedDays}
           loadFailed={savedDaysFailed}
-          nextDayNumber={days.length + 1}
-          onInsert={onInsertSavedDays}
+          nextDayNumber={workoutDays(days).length + 1}
+          hasDaily={days.some((d) => d.daily)}
+          routine={typeof insertOpen === "string"}
+          onInsert={(picked) => (typeof insertOpen === "string" ? picked[0] && onUseRoutine(insertOpen, picked[0]) : onInsertSavedDays(picked))}
         />
       )}
     </div>

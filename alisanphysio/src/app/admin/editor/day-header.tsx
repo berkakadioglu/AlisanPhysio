@@ -17,6 +17,7 @@ export default function DayHeader({
   day,
   dayNumber,
   dayCount,
+  dailySwitch,
   onTitleChange,
   onSaveAsTemplate,
   updateTargetName,
@@ -27,7 +28,10 @@ export default function DayHeader({
 }: {
   day: DayDraft;
   dayNumber: number;
+  /** The workouts: the daily routine is not moved, and nothing goes after it. */
   dayCount: number;
+  /** The switch "Daily routine" (DailySwitch); none before migration 0028. */
+  dailySwitch?: React.ReactNode;
   onTitleChange: (title: string) => void;
   onSaveAsTemplate: () => void;
   /** Name of the live saved day this day came from; with `onUpdateSavedDay`, offers the update. */
@@ -45,6 +49,7 @@ export default function DayHeader({
 
   // Layout (one wrapping flex row; DOM order = reading / tab order):
   // - narrow (<sm): "DAY N" · full-width title · origin line · actions row.
+  // The switch stands last, under all of it, on every width.
   // - sm+: "DAY N" with the actions on the right of the SAME top row, then the
   //   full-width title (it wraps over several lines, never squeezed beside the
   //   buttons) and the full-width origin line under it.
@@ -54,7 +59,7 @@ export default function DayHeader({
         htmlFor={inputId}
         className="order-1 min-w-0 px-1 text-xs font-semibold uppercase tracking-widest text-brand"
       >
-        {t("editor.dayLabel", { n: dayNumber })}
+        {day.daily ? t("ed.daily.label") : t("editor.dayLabel", { n: dayNumber })}
         <span className="sr-only"> — {t("ed.day.titleLabel")}</span>
       </label>
 
@@ -65,7 +70,7 @@ export default function DayHeader({
         onValueChange={onTitleChange}
         autoComplete="off"
         maxLength={200}
-        placeholder={t("ed.day.titlePlaceholder", { n: dayNumber })}
+        placeholder={day.daily ? t("ed.daily.title") : t("ed.day.titlePlaceholder", { n: dayNumber })}
         className="order-2 w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1 py-1 font-display text-2xl font-bold leading-tight tracking-tight text-foreground outline-none transition placeholder:font-semibold placeholder:text-subtle-foreground hover:border-border focus:border-brand/40 focus:bg-surface focus:ring-2 focus:ring-brand/15 sm:order-3 sm:text-[1.7rem]"
       />
 
@@ -103,19 +108,21 @@ export default function DayHeader({
             {
               label: t("ed.day.moveEarlier"),
               Icon: ArrowUp,
-              disabled: dayNumber === 1,
+              disabled: day.daily || dayNumber === 1,
               onSelect: () => onMove(-1),
             },
             {
               label: t("ed.day.moveLater"),
               Icon: ArrowDown,
-              disabled: dayNumber === dayCount,
+              disabled: day.daily || dayNumber === dayCount,
               onSelect: () => onMove(1),
             },
             { label: t("editor.deleteDay"), Icon: Trash2, danger: true, onSelect: onDelete },
           ]}
         />
       </div>
+
+      {dailySwitch && <div className="order-5 w-full pt-1">{dailySwitch}</div>}
     </div>
   );
 }

@@ -11,8 +11,8 @@ const EXERCISE_COLS = "id, program_id, name, sets, reps, instructions, media_url
  * A programme's days as the editor edits them: value copies (no row ids), each
  * with its saved-day origin label and the saved day's id (for "Update saved
  * day"). Before migration 0021 there is no source_template_label column, and
- * before 0022 no source_template_id column: each missing one is left out of the
- * query and the days load without it.
+ * before 0022 no source_template_id column, and before 0028 no is_daily: each
+ * missing one is left out of the query and the days load without it.
  */
 export async function loadEditorDays(
   supabase: SupabaseClient,
@@ -22,11 +22,14 @@ export async function loadEditorDays(
   const loadDays = (cols: string) => supabase.from("program_days").select(cols)
     .eq("program_id", programId).order("order_index").returns<ProgramDay[]>();
   const [firstDays, exercises] = await Promise.all([
-    loadDays(`${DAY_COLS}, source_template_label, source_template_id`),
+    loadDays(`${DAY_COLS}, source_template_label, source_template_id, is_daily`),
     supabase.from("exercises").select(EXERCISE_COLS).eq("program_id", programId)
       .order("order_index").returns<Exercise[]>(),
   ]);
   let days = firstDays;
+  if (missingCatalogColumn(days.error, "is_daily")) {
+    days = await loadDays(`${DAY_COLS}, source_template_label, source_template_id`);
+  }
   if (missingCatalogColumn(days.error, "source_template_id")) {
     days = await loadDays(`${DAY_COLS}, source_template_label`);
   }
@@ -38,6 +41,8 @@ export async function loadEditorDays(
     title: day.title,
     sourceTemplateLabel: day.sourceTemplateLabel,
     sourceTemplateId: day.sourceTemplateId,
+    ...(day.daily && { daily: true }),
+    ...(day.moved && { moved: true }),
     exercises: day.exercises.map((e) => ({
       name: e.name,
       sets: e.sets,
@@ -47,4 +52,10 @@ export async function loadEditorDays(
       library_id: e.library_id,
     })),
   }));
+}
+
+/** Whether the database knows the daily routine (0028). Before that the editor has no switch for it. */
+export async function loadDailyReady(supabase: SupabaseClient): Promise<boolean> {
+  const { error } = await supabase.from("program_days").select("is_daily").limit(1);
+  return !error;
 }

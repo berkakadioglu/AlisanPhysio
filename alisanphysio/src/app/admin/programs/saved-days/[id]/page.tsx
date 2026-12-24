@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/admin-auth";
 import { loadLibrary } from "@/lib/categories";
 import { loadTemplate, loadTemplatesForPicker } from "@/lib/templates";
+import { loadDailyReady } from "@/lib/program-editor-loader";
 import { getLang } from "@/lib/i18n-server";
 import { t } from "@/lib/i18n";
 import AdminHeader from "@/app/admin/admin-header";
@@ -17,16 +18,17 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Edit a live saved day in the shared editor (mode "template"). */
 export default async function SavedDayPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, { supabase }, lang] = await Promise.all([params, requireStaff(), getLang()]);
-  const [template, { exercises: library, categories }, savedDays] = await Promise.all([
+  const [template, { exercises: library, categories }, savedDays, dailyReady] = await Promise.all([
     loadTemplate(supabase, id),
     loadLibrary(supabase),
     loadTemplatesForPicker(supabase),
+    loadDailyReady(supabase),
   ]);
   // Unknown, malformed or deleted (in "Recently deleted") saved days.
   if (!template) notFound();
 
   const [day] = asEditorDays([
-    { title: "", sourceTemplateLabel: null, sourceTemplateId: null, exercises: template.exercises },
+    { title: "", sourceTemplateLabel: null, sourceTemplateId: null, daily: template.is_daily, exercises: template.exercises },
   ]);
   return (
     <div className="min-h-screen">
@@ -41,6 +43,7 @@ export default async function SavedDayPage({ params }: { params: Promise<{ id: s
           library={library}
           categories={categories}
           savedDays={savedDays}
+          dailyReady={dailyReady}
         />
       </main>
     </div>
