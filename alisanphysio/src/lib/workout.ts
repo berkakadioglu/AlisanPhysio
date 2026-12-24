@@ -252,6 +252,8 @@ export interface WorkoutSession {
   /** The exercise on the screen. */
   at: number;
   timer: WorkoutTimer | null;
+  /** "Did you do the ones before this too?" was asked: once per workout, also after a reload. */
+  asked: boolean;
   /** Set by Finish: the caller writes the record and drops the session. */
   finishedAt: number | null;
 }
@@ -267,6 +269,8 @@ export type WorkoutAction =
   | { type: "setAbove"; position: number; now: number }
   /** "Undo" in the list: these exercises are exactly what they were (marksOf). */
   | { type: "putBack"; marks: readonly ExerciseMark[]; now: number }
+  /** The question about the ones before was asked, or (false) its reason was taken back before an answer. */
+  | { type: "asked"; asked: boolean; now: number }
   /** Another exercise on the screen. */
   | { type: "go"; position: number; now: number }
   /** "Skip this exercise" on an optional one, or on any that hurts. */
@@ -304,6 +308,7 @@ export function newSession(asks: readonly ExerciseAsk[], at = 0): WorkoutSession
     skipped: asks.map(() => false),
     at: Math.min(Math.max(0, at), Math.max(0, asks.length - 1)),
     timer: null,
+    asked: false,
     finishedAt: null,
   };
 }
@@ -315,6 +320,24 @@ export const isStarted = (s: WorkoutSession): boolean => s.startedAt !== null;
 export const hasTicks = (s: WorkoutSession): boolean => s.ticks.some((n) => n > 0);
 /** Started, or an exercise was skipped: there is something to keep. */
 export const worthKeeping = (s: WorkoutSession): boolean => isStarted(s) || s.skipped.some(Boolean);
+/**
+ * What takes the place of a workout the client deleted: nothing was done, and
+ * that is its latest state. Another phone, or the account, that still has the
+ * old one lets go of it, because the later change counts (lib/workout-keep).
+ */
+export const deletedSession = (s: WorkoutSession, now: number): WorkoutSession => ({
+  ...s,
+  startedAt: null,
+  baseMs: 0,
+  since: null,
+  lastTickAt: null,
+  changedAt: Math.max(now, (s.changedAt ?? 0) + 1),
+  ticks: s.ticks.map(() => 0),
+  skipped: s.skipped.map(() => false),
+  timer: null,
+  asked: false,
+});
+
 /** Everything that was ticked is unticked again: nothing of it needs a copy. */
 export const isEmptied = (s: WorkoutSession): boolean => !hasTicks(s) && !s.skipped.some(Boolean) && s.lastTickAt !== s.startedAt;
 
@@ -456,9 +479,9 @@ function setTicks(s: WorkoutSession, position: number, count: number, at: number
 /**
  * Let time pass up to `now`. The prep turns into the count; the count ticks
  * its unit at the exact moment it ends, and after a first side the other one
- * gets ready by itself. Not when that moment is long past (the phone was
- * locked): a side nobody was shown is never counted. Returns the same object
- * when nothing happens.
+ * gets ready by itself. The clock decides, not the page: after a while with the
+ * phone locked both sides are where they would be with the screen on. Returns
+ * the same object when nothing happens.
  */
 function settle(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): WorkoutSession {
   const timer = s.timer;
@@ -476,8 +499,8 @@ function settle(s: WorkoutSession, asks: readonly ExerciseAsk[], now: number): W
   const endedAt = timer.since + Math.max(0, highMs - timer.baseMs);
   const count = Math.min(ask.units, s.ticks[timer.position] + 1);
   const out = setTicks(s, timer.position, count, endedAt);
-  const otherSide = ask.timedSides === 2 && count % 2 === 1 && now - endedAt < PREP_MS;
-  return otherSide ? { ...out, timer: { position: timer.position, phase: "prep", baseMs: 0, since: endedAt } } : out;
+  const otherSide = ask.timedSides === 2 && count % 2 === 1;
+  return otherSide ? settle({ ...out, timer: { position: timer.position, phase: "prep", baseMs: 0, since: endedAt } }, asks, now) : out;
 }
 
 /** Leaving the timer's exercise: the count is kept, paused; the prep is dropped. */
@@ -548,6 +571,9 @@ function step(session: WorkoutSession, action: WorkoutAction, asks: readonly Exe
       const back = marks.reduce((next, { position, ticks }) => setTicks(next, position, ticks, now), s);
       return { ...back, skipped: back.skipped.map((v, i) => marks.find((m) => m.position === i)?.skipped ?? v) };
     }
+
+    case "asked":
+      return s.asked === action.asked ? s : { ...s, asked: action.asked };
 
     case "go": {
       const { position } = action;
@@ -873,6 +899,7 @@ export function parseStoredSession(
       skipped: [...o.hidden],
       at: open ?? Math.max(0, first),
       timer: null,
+      asked: false,
       finishedAt: null,
     };
   }
@@ -901,6 +928,7 @@ export function parseStoredSession(
     skipped: [...o.skipped],
     at: Math.min(o.at, n - 1),
     timer,
+    asked: o.asked === true,
     finishedAt: null,
   };
 }

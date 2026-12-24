@@ -12,7 +12,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { addToOutbox, nextBatch, withCopy, withoutSent } from "@/lib/outbox";
 import { knownBy, recordKey, runningItem, workoutItem, type CopyAnswer, type RecordItem, type RunningItem } from "@/lib/records";
-import type { WorkoutLogEntry } from "@/lib/workout";
+import { worthKeeping, type WorkoutLogEntry, type WorkoutSession } from "@/lib/workout";
 import { knowsVersion, type AccountWorkout, type KnownVersions, type StoredWorkout } from "@/lib/workout-keep";
 import { readCopies, readOutbox, writeCopies, writeOutbox } from "./workout-storage";
 
@@ -24,6 +24,8 @@ const KEEPALIVE_MAX = 60_000;
 
 export interface OutboxState {
   items: readonly RecordItem[];
+  /** The phone's storage took the list: it is still there when the page is gone. */
+  onPhone: boolean;
   /** The last try did not get through. */
   stuck: boolean;
   /** Per unfinished workout: the last change the account confirmed. */
@@ -34,7 +36,7 @@ export interface OutboxState {
   news: number;
 }
 
-const EMPTY: OutboxState = { items: [], stuck: false, saved: new Map(), noPlace: false, news: 0 };
+const EMPTY: OutboxState = { items: [], onPhone: true, stuck: false, saved: new Map(), noPlace: false, news: 0 };
 const states = new Map<string, OutboxState>();
 const listeners = new Set<() => void>();
 /** A browser that keeps nothing: the list lives as long as the page. */
@@ -50,9 +52,10 @@ function show(client: string, change: Partial<OutboxState>) {
 }
 
 function keep(client: string, items: RecordItem[]) {
-  if (writeOutbox(client, items)) kept.delete(client);
+  const onPhone = writeOutbox(client, items);
+  if (onPhone) kept.delete(client);
   else kept.set(client, items);
-  show(client, { items });
+  show(client, { items, onPhone });
 }
 
 // ---------------------------------------------------------------------------
@@ -91,6 +94,9 @@ function confirm(client: string, id: string, at: number, place: number | undefin
   show(client, { saved: new Map(stateOf(client).saved).set(id, at) });
 }
 
+/** Let go of, or deleted: what is on its way takes the workout off the account. */
+const isGone = (item: RunningItem) => item.state === null || !worthKeeping(item.state as unknown as WorkoutSession);
+
 /** What the account has of these workouts, as this page knows it: what came with it, and what the answers told since. */
 export function accountCopies(client: string, loaded: readonly AccountWorkout[]): AccountWorkout[] {
   const newest = new Map<string, AccountWorkout>();
@@ -100,7 +106,7 @@ export function accountCopies(client: string, loaded: readonly AccountWorkout[])
   }
   return [...newest.values()].filter(({ id, changedAt }) => {
     const waits = waitingCopy(client, id);
-    const gone = letGo.get(id) ?? (waits?.state === null ? knownBy(waits) : null);
+    const gone = letGo.get(id) ?? (waits && isGone(waits) ? knownBy(waits) : null);
     return !over.has(id) && !(gone && knowsVersion(gone, changedAt));
   });
 }
@@ -160,6 +166,20 @@ export function dropCopy(client: string, program: string, { id, dayNumber, chang
   letGo.set(id, { ...known, sent: [...known.sent, changedAt] });
   if (stateOf(client).noPlace) return;
   record(client, { kind: "running", id, program, dayNumber, at: changedAt, state: null, known });
+}
+
+/**
+ * The client deleted it. The copy is not taken away but replaced by its emptied
+ * state: another phone that still has the workout takes that as the later
+ * change, instead of going on with it or writing it down. None of the versions
+ * this page knew comes back.
+ */
+export function discardCopy(client: string, program: string, { id, changedAt }: { id: string; changedAt: number }, emptied: StoredWorkout): void {
+  const waits = waitingCopy(client, id);
+  const upTo = versionOf(client, id);
+  const known = waits ? knownBy(waits, upTo) : { upTo, sent: [] };
+  letGo.set(id, { ...known, sent: [...known.sent, changedAt] });
+  sendCopy(client, program, emptied);
 }
 
 // ---------------------------------------------------------------------------
@@ -296,6 +316,13 @@ export function holdFor(program: string, read: () => readonly StoredWorkout[]): 
     holders.delete(read);
     programs.delete(read);
   };
+}
+
+/** Where a finished workout is (components/deck: the last screen says it). */
+export function whereIs({ items, onPhone, stuck }: OutboxState, id: string): "account" | "sending" | "waiting" | "page" {
+  if (!items.some((item) => recordKey(item) === `workout:${id}`)) return "account";
+  if (!stuck) return "sending";
+  return onPhone ? "waiting" : "page";
 }
 
 /** The waiting list of a signed-in client; a null client (staff, the private link) has none and sends nothing. */

@@ -216,6 +216,20 @@ test("the home: Alişan, the month, his note and message, the question, the day,
   assert.doesNotMatch(out, /Not done yet/, "nothing is claimed before the phone was read");
 });
 
+test("an open page is asked for again when the client comes back, at most once a minute, and what is open stays", () => {
+  const read = (rel) => require("node:fs").readFileSync(require("node:path").join(__dirname, "../src", rel), "utf8").replace(/\r\n/g, "\n");
+  const { isOld, FRESH_FOR_MS } = require("../src/components/client-home/use-fresh.ts");
+  assert.equal(FRESH_FOR_MS, 60_000);
+  assert.deepEqual([isOld(1000, 60_999), isOld(1000, 61_000), isOld(9000, 1000)], [false, true, true], "also when the clock was put back");
+  const fresh = read("components/client-home/use-fresh.ts");
+  assert.ok(fresh.indexOf("await fetch(") < fresh.indexOf("router.refresh()"), "a small question goes first: without a server the refresh would take the page away");
+  assert.match(fresh, /visibilitychange[\s\S]*pageshow/);
+  assert.match(read("components/client-home/client-shell.tsx"), /useFresh\(!preview\)/);
+  const live = read("components/client-home/live-home.tsx");
+  assert.match(live, /if \(shown !== page && \(same \|\| !busy\)\) setShown\(page\);/, "another program waits until the open workout, or sheet, is closed");
+  assert.match(read("components/client-home/client-home.tsx"), /const busy = isOpen \|\| routine \|\| programs;/);
+});
+
 test("the staff preview: no menu, no links into the client's own pages, the week only from the server's records", async () => {
   const base = `/admin/clients/${CLIENT}/view`;
   const { page } = await loadWith(TABLES, { readOnly: true, base });
@@ -326,6 +340,7 @@ test("the menu is the last tab, with the initials as its icon; the staff preview
   };
   const file = require.resolve("../src/components/client-home/client-shell.tsx");
   delete require.cache[file];
+  delete require.cache[require.resolve("../src/components/client-home/use-fresh.ts")];
   let Shell;
   try {
     Shell = require(file).default;

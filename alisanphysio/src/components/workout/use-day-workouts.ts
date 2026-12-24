@@ -19,6 +19,7 @@ import type { ViewDay } from "@/lib/programme-view";
 import {
   addLogEntry,
   dayFingerprint,
+  deletedSession,
   endedAt,
   exerciseAsk,
   finishEntry,
@@ -75,6 +76,8 @@ export interface DayWorkouts {
   clock: (dayIndex: number) => 0 | 1 | 2;
   /** Finish and save: the record, or null when nothing was ticked (then nothing is saved). */
   finish: (dayIndex: number, markRest: boolean) => WorkoutLogEntry | null;
+  /** "Delete this workout": gone from the phone and the account, and never written down. Gives back what brings it back. */
+  discard: (dayIndex: number) => (() => void) | null;
   /** The phone's storage has it. */
   onPhone: (dayIndex: number) => boolean;
   pickedUp: ReadonlySet<number>;
@@ -338,8 +341,38 @@ export function useDayWorkouts({
     [days, asks, scope, preview, account, commit],
   );
 
+  const discard = useCallback(
+    (dayIndex: number) => {
+      const before = ref.current.sessions[dayIndex];
+      const day = daysNow[dayIndex];
+      if (!before || !day) return null;
+      const dayNumber = dayIndex + 1;
+      const put = (session: WorkoutSession | null) => {
+        const sessions = { ...ref.current.sessions };
+        if (session) sessions[dayIndex] = session;
+        else delete sessions[dayIndex];
+        commit({ ...ref.current, sessions, unkept: unkept(), pickedUp: without(ref.current.pickedUp, dayIndex) });
+      };
+      const gone = deletedSession(before, Date.now());
+      memory.current.kept.delete(dayNumber);
+      removeStoredWorkout(scope, dayNumber);
+      put(null);
+      if (before.id) account?.discard(before, { dayNumber, raw: serializeSession(gone, day.print, day) });
+      return () => {
+        // Something new was begun on this day meanwhile: that one stays.
+        const now = ref.current.sessions[dayIndex];
+        if (now && worthKeeping(now)) return;
+        const back = { ...before, changedAt: Math.max(Date.now(), (gone.changedAt ?? 0) + 1) };
+        const raw = save(dayIndex, back);
+        put(back);
+        if (raw && back.id) account?.send({ dayNumber, raw });
+      };
+    },
+    [daysNow, scope, account, commit, save],
+  );
+
   const onPhone = useCallback((dayIndex: number) => !state.unkept.has(dayIndex), [state.unkept]);
   const welcomed = useCallback((dayIndex: number) => commit({ ...ref.current, pickedUp: without(ref.current.pickedUp, dayIndex) }), [commit]);
 
-  return { ready: state.ready, log: state.log, asks, sessionFor, act, clock, finish, onPhone, pickedUp: state.pickedUp, welcomed };
+  return { ready: state.ready, log: state.log, asks, sessionFor, act, clock, finish, discard, onPhone, pickedUp: state.pickedUp, welcomed };
 }

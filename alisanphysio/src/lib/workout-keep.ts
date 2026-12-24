@@ -17,6 +17,7 @@ import {
   serializeSession,
   stopwatchMs,
   ticksAs,
+  worthKeeping,
   type RecordAsk,
   type TrainedDay,
   type ExerciseAsk,
@@ -150,6 +151,7 @@ function together(first: WorkoutSession, second: WorkoutSession, now: number): W
     ticks: from.map((s, i) => s.ticks[i]),
     skipped: from.map((s, i) => s.skipped[i]),
     timer: first.timer && from[first.timer.position] === first ? first.timer : null,
+    asked: first.asked || second.asked,
   };
 }
 
@@ -193,9 +195,16 @@ export interface Meeting {
 export interface Met {
   /** For takeUp, or closeForgotten. An untouched one of the phone is the same object. */
   workouts: StoredWorkout[];
-  /** Went into another workout of the same day: their own copies can go. */
+  /** Went into another workout of the same day, or were deleted long ago: their own copies can go. */
   absorbed: { id: string; changedAt: number }[];
 }
+
+/**
+ * What takes the place of a deleted workout (deletedSession) stays on the
+ * account this long: a phone that still has the workout, and is not used every
+ * day, learns from it that it is gone.
+ */
+const DELETED_FOR_MS = 90 * 24 * 3_600_000;
 
 /**
  * What the phone keeps and what the account keeps, as one list.
@@ -205,6 +214,7 @@ export interface Met {
  *   phones went on separately (something waits here, and the account has a
  *   version this phone never saw): then the higher count per exercise, because
  *   a lost tick is worse than one too many.
+ * - Deleted by the client, and that was the later change: gone.
  * - Two different ones of the same day: one workout, the earlier start, the
  *   higher count per exercise. Not one that was left alone for 12 hours: that
  *   was another training.
@@ -234,13 +244,19 @@ export function meet(phone: readonly StoredWorkout[], account: readonly AccountW
   }
 
   const absorbed: Met["absorbed"] = [];
+  const going = entries.filter(({ kept }) => {
+    if (!kept?.session.id || worthKeeping(kept.session)) return true;
+    const { id, changedAt } = kept.session;
+    if (now - (changedAt ?? now) > DELETED_FOR_MS) absorbed.push({ id, changedAt: changedAt ?? now });
+    return false;
+  });
   const place = (entry: Entry) => (entry.kept && !isStale(entry.kept.session, now) ? (placesOf(entry.kept, entry.one.dayNumber, days)[0] ?? null) : null);
   const sameDay = (a: Entry, b: Entry) =>
     place(a) !== null &&
     place(a) === place(b) &&
     (a.kept!.day.fingerprint === b.kept!.day.fingerprint || same(a.kept!.day.title, b.kept!.day.title));
   const out: Entry[] = [];
-  for (const entry of entries) {
+  for (const entry of going) {
     // The phone itself keeps one workout per day: only one from elsewhere can be a second one.
     const at = out.findIndex((other) => !(mine.has(entry) && mine.has(other)) && sameDay(other, entry));
     const joined = at < 0 ? null : join(out[at], entry, days, now);

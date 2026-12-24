@@ -24,7 +24,8 @@ test("ONE program in three places: the link page, the client's home and view-as-
     assert.match(src, /<Deck\b/, rel);
     assert.match(src, /useProgramme\(\{/, rel);
   }
-  for (const rel of ["app/dashboard/page.tsx", "app/dashboard/[programId]/page.tsx", "app/admin/clients/[id]/view/client-view-home.tsx"]) {
+  assert.match(read("app/dashboard/page.tsx"), /<LiveHome\b/, "the home keeps what is open (live-home)");
+  for (const rel of ["components/client-home/live-home.tsx", "app/dashboard/[programId]/page.tsx", "app/admin/clients/[id]/view/client-view-home.tsx"]) {
     assert.match(read(rel), /<ClientHome\b/, rel);
   }
 });

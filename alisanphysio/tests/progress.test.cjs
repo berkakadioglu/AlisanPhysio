@@ -155,6 +155,16 @@ test("two on one day: the later one is the newest", () => {
   assert.equal(latest.rows[0].value, 78);
 });
 
+test("the monthly review knows the days trained: a day counts once, the daily routine and other months not at all", () => {
+  const { daysTrained } = require("../src/lib/progress.ts");
+  const { countedWorkouts } = require("../src/lib/workout-days.ts");
+  const on = (day, over = {}) => ({ id: `${day}-${over.dayNumber ?? 1}`, program: "p", dayNumber: 1, dayTitle: "Upper body", day, seconds: 60, done: 3, finishedAt: Date.parse(`${day}T17:00:00Z`), exercises: null, ...over });
+  const all = [on("2027-01-03"), on("2027-01-03", { dayNumber: 2, dayTitle: "Legs" }), on("2027-01-31"), on("2026-12-31"), on("2027-02-01"), on("2027-01-09", { dayNumber: 3, dayTitle: "Daily routine" })];
+  const days = { p: [{ title: "Upper body", daily: false }, { title: "Legs", daily: false }, { title: "Daily routine", daily: true }] };
+  assert.equal(daysTrained(countedWorkouts(all, days), "2027-01-01"), 2);
+  assert.equal(daysTrained([], "2027-01-01"), 0, "nothing known: the client is asked");
+});
+
 test("numbers and days read naturally", () => {
   assert.deepEqual([-1.5, 0, 2].map((n) => M.changeText("en", n)), ["−1.5", "0", "+2"]);
   assert.equal(M.changeText("tr", -1.5), "−1,5");

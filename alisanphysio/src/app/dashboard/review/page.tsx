@@ -9,6 +9,9 @@ import { thisMonthISO, isReviewDue, daysInMonth } from "@/lib/month";
 import { reviewProgram } from "@/lib/month-programs";
 import { loadMonthPrograms } from "@/lib/month-programs-data";
 import { reviewContext } from "@/lib/reviews";
+import { daysByProgram, loadClientPrograms } from "@/lib/client-page-data";
+import { loadTraining } from "@/lib/records-data";
+import { countedWorkouts } from "@/lib/workout-days";
 import DashboardSectionIntro from "@/components/dashboard-section-intro";
 import ReviewForm, { type ReviewProgram } from "./review-form";
 
@@ -87,6 +90,11 @@ export default async function ProgramReviewPage({
     .select("days_attended, programs_done, hard_exercises, note")
     .eq("client_id", user.id).eq("program_id", selected.id).maybeSingle<ReviewRow>() : { data: null };
 
+  // What the app knows of the month: the client is not asked for it again.
+  const [training, everyProgram] =
+    due && !existing ? await Promise.all([loadTraining(supabase, user.id), loadClientPrograms(supabase, user.id, lang)]) : [null, []];
+  const daysOf = daysByProgram(everyProgram);
+
   return (
       <main id="main-content" className="mx-auto min-w-0 max-w-4xl">
         <Link
@@ -108,6 +116,9 @@ export default async function ProgramReviewPage({
             {existing && <p className="mb-4 font-semibold text-brand">{t(lang, "review.submitted")}</p>}
             <ReviewForm
               programId={selected.id}
+              month={month}
+              training={countedWorkouts(training?.workouts ?? [], daysOf)}
+              daysOf={daysOf}
               maxDays={daysInMonth(month)}
               programs={existing ? [{ id: selected.id, title: existing.programs_done[0]?.title ?? selected.title, days: [{ title: null, exercises: existing.hard_exercises }] }] : programs}
               initialDays={existing?.days_attended != null ? String(existing.days_attended) : ""}

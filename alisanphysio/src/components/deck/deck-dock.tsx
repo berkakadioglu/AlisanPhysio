@@ -5,7 +5,8 @@
  * has one part per set and fills one per tap; a small undo sits left of it
  * after the first tap. A timed exercise counts inside the same button, with a
  * separate "Done" beside it. After the last set it shows the next exercise's
- * picture and name; the person taps it, nothing moves by itself.
+ * picture and name; the person taps it, nothing moves by itself. The bar is the
+ * same on every exercise: a tap from memory always lands on the set button.
  */
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pause, Play, Undo2 } from "lucide-react";
@@ -38,7 +39,6 @@ export default function DeckDock({
   session,
   onAct,
   onGo,
-  onSkip,
   onFinish,
   onGesture,
 }: {
@@ -48,7 +48,6 @@ export default function DeckDock({
   session: WorkoutSession;
   onAct: (input: WorkoutInput) => void;
   onGo: (position: number) => void;
-  onSkip: () => void;
   onFinish: () => void;
   /** Synchronously inside a tap that starts or carries on the workout (the screen stays on). */
   onGesture: () => void;
@@ -87,7 +86,6 @@ export default function DeckDock({
   const timer = timerView(session, asks, at, clock);
   const text = setButtonText(lang, session, asks, at, clock);
   const undo = ticks > 0 || session.skipped[at];
-  const skippable = ask.optional && !settled && ticks === 0 && !timerHere;
   const filled = settled ? 1 : (ticks + (timed ? timer.fraction : 0)) / ask.units;
 
   /** One tap is one set, also when the finger bounces. */
@@ -231,10 +229,6 @@ export default function DeckDock({
           <ChevronRight aria-hidden strokeWidth={2.4} />
         </button>
       </div>
-
-      <button type="button" className={styles.skip} data-twa-shown={skippable || undefined} disabled={!skippable} onClick={onSkip}>
-        {t(lang, "deck.skip")}
-      </button>
     </div>
   );
 }

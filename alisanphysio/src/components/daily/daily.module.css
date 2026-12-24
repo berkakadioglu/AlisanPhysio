@@ -169,50 +169,7 @@
   margin-bottom: 10px;
 }
 
-/* "Daily routine done, Undo": over the foot of the page. */
-.toast {
-  position: fixed;
-  inset: auto 16px calc(var(--tabs, 0px) + 68px);
-  z-index: 40;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-.toast p {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 48px;
-  padding: 0 8px 0 18px;
-  border-radius: 16px;
-  background: var(--brand-solid);
-  color: var(--brand-solid-fg);
-  font-size: 15px;
-  font-weight: 600;
-  pointer-events: auto;
-  animation: up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.toast button {
-  min-height: 44px;
-  padding: 0 12px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.toast button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -4px;
-  border-radius: 10px;
-}
-@keyframes up {
-  from {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .toast p {
-    animation: none;
-  }
   .ring,
   .thumb {
     transition: none;
@@ -221,4 +178,17 @@
   .tick:active .ring {
     transform: none;
   }
+}
+
+.ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--pill);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
 }

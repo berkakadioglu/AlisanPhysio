@@ -38,23 +38,26 @@ export function usePager({
   count,
   onStep,
   onMove,
+  onStill,
 }: {
   at: number;
   count: number;
   /** A gesture turned to this page. */
   onStep: (position: number) => void;
-  /** The pages begin to move under a finger. */
+  /** The pages begin to move, under a finger or by themselves. */
   onMove: () => void;
+  /** They lie in their place again. */
+  onStill: () => void;
 }): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
   /** The page the row shows, or is on its way to. */
   const shown = useRef(at);
   const drag = useRef<Drag | null>(null);
   const timer = useRef(0);
-  const now = useRef({ at, count, onStep, onMove });
+  const now = useRef({ at, count, onStep, onMove, onStill });
   useLayoutEffect(() => {
-    now.current = { at, count, onStep, onMove };
-  }, [at, count, onStep, onMove]);
+    now.current = { at, count, onStep, onMove, onStill };
+  }, [at, count, onStep, onMove, onStill]);
 
   // Another page from outside: an arrow, a tile, a key, the list, the set button.
   useLayoutEffect(() => {
@@ -63,9 +66,14 @@ export function usePager({
     if (!el || from === at) return;
     drag.current = null;
     if (Math.abs(at - from) === 1) {
+      now.current.onMove();
       rest(el, from);
-      glide(el, at, timer);
-    } else rest(el, at);
+      glide(el, at, timer, () => now.current.onStill());
+    } else {
+      rest(el, at);
+      window.clearTimeout(timer.current);
+      now.current.onStill();
+    }
     shown.current = at;
   }, [at]);
 
@@ -83,9 +91,11 @@ export function usePager({
       shown.current = to;
       glide(el, to, timer, () => {
         // The deck did not take it (the workout ended meanwhile): it is the one that knows.
-        if (shown.current === now.current.at) return;
-        shown.current = now.current.at;
-        rest(el, shown.current);
+        if (shown.current !== now.current.at) {
+          shown.current = now.current.at;
+          rest(el, shown.current);
+        }
+        now.current.onStill();
       });
       if (turned) onStep(to);
     };
@@ -212,7 +222,7 @@ function rest(el: HTMLElement, position: number) {
 }
 
 /** The pages go to their places from where they are. */
-function glide(el: HTMLElement, position: number, timer: RefObject<number>, done?: () => void) {
+function glide(el: HTMLElement, position: number, timer: RefObject<number>, done: () => void) {
   void el.offsetWidth;
   el.setAttribute(MOVING, "");
   el.style.setProperty("--at", String(position));
@@ -220,6 +230,6 @@ function glide(el: HTMLElement, position: number, timer: RefObject<number>, done
   window.clearTimeout(timer.current);
   timer.current = window.setTimeout(() => {
     el.removeAttribute(MOVING);
-    done?.();
+    done();
   }, MOVE_MS + 20);
 }

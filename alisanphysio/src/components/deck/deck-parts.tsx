@@ -2,9 +2,10 @@
 
 /** The deck's smaller parts: the stopwatch, the row of tiles, the sheets, the end of a workout. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Ban, Check, List } from "lucide-react";
+import { Ban, Check, List, X } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import type { ViewDay } from "@/lib/programme-view";
+import { ANSWER_MS } from "@/lib/save-state";
 import { localDay, trainingWeek } from "@/lib/week";
 import {
   doneCount,
@@ -285,24 +286,97 @@ export function AllExercisesSheet({
   );
 }
 
+export type AskedBefore =
+  /** Asked after a set of this exercise. */
+  | { kind: "ask"; position: number }
+  /** Ticked, and what they had before. */
+  | { kind: "ticked"; marks: ExerciseMark[] };
+
+/**
+ * One small line over the buttons: "Did you do the 5 before this too?". Read
+ * politely, without a sound, and in a place of its own.
+ */
+export function BeforeThis({
+  lang,
+  asked,
+  open,
+  onYes,
+  onNo,
+  onUndo,
+}: {
+  lang: Lang;
+  asked: AskedBefore | null;
+  /** How many before it are open right now. */
+  open: number;
+  onYes: (position: number) => void;
+  onNo: () => void;
+  onUndo: (marks: ExerciseMark[]) => void;
+}) {
+  const shown = asked?.kind === "ticked" || (asked?.kind === "ask" && open > 0) ? asked : null;
+  return (
+    <div role="status" className={styles.before} data-twa-on={shown ? true : undefined} data-twa-before>
+      <div>
+        {shown?.kind === "ask" && (
+          <>
+            <span>{t(lang, open === 1 ? "deck.beforeOne" : "deck.before", { n: open })}</span>
+            <button type="button" onClick={() => onYes(shown.position)} data-twa-yes>
+              {t(lang, open === 1 ? "deck.tickIt" : "deck.tickThem")}
+            </button>
+            <button type="button" onClick={onNo} aria-label={t(lang, "deck.beforeNo")} data-twa-no>
+              <X aria-hidden strokeWidth={2.4} />
+            </button>
+          </>
+        )}
+        {shown?.kind === "ticked" && (
+          <>
+            <span>{t(lang, "deck.ticked", { n: shown.marks.length })}</span>
+            <button type="button" onClick={() => onUndo(shown.marks)}>
+              {t(lang, "deck.undo")}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function FinishSheet({
   lang,
   asks,
   session,
   onFinish,
+  onDelete,
   onClose,
 }: {
   lang: Lang;
   asks: readonly ExerciseAsk[];
   session: WorkoutSession;
   onFinish: (markRest: boolean) => void;
+  /** Begun by mistake: nothing of it is kept. */
+  onDelete: () => void;
   onClose: () => void;
 }) {
   const [rest, setRest] = useState(false);
+  const [sure, setSure] = useState(false);
   const id = useId();
+  if (sure) {
+    return (
+      <Sheet title={t(lang, "deck.deleteSure")} step="delete" closeLabel={t(lang, "deck.close")} onClose={onClose}>
+        <p className="text-base leading-relaxed text-muted-foreground">{t(lang, "deck.deleteBody")}</p>
+        <div className="mt-3.5 grid gap-2.5">
+          <button type="button" onClick={onDelete} className={SHEET_BUTTON_MAIN} data-twa-delete-yes>
+            {t(lang, "deck.deleteYes")}
+          </button>
+          <button type="button" onClick={onClose} className={SHEET_BUTTON_QUIET}>
+            {t(lang, "deck.keepGoing")}
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
   const left = notTicked(session, asks).map((i) => asks[i].name);
   return (
-    <Sheet title={t(lang, left.length ? "deck.finishHere" : "deck.allDone")} closeLabel={t(lang, "deck.close")} onClose={onClose}>
+    <Sheet title={t(lang, left.length ? "deck.finishHere" : "deck.allDone")} step="finish" closeLabel={t(lang, "deck.close")} onClose={onClose}>
       <p className="text-base leading-relaxed text-muted-foreground">
         {left.length ? t(lang, "deck.notTicked", { names: nameList(lang, left) }) : t(lang, "deck.allTicked")}
       </p>
@@ -325,17 +399,31 @@ export function FinishSheet({
         <button type="button" onClick={onClose} className={SHEET_BUTTON_QUIET}>
           {t(lang, "deck.keepGoing")}
         </button>
+        <button
+          type="button"
+          onClick={() => setSure(true)}
+          className="min-h-11 rounded-xl text-[15px] font-semibold text-muted-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand"
+          data-twa-delete
+        >
+          {t(lang, "deck.delete")}
+        </button>
       </div>
     </Sheet>
   );
 }
+
+/**
+ * Where a finished workout is: on its way, on the account, on this phone (it
+ * will be sent, or it never goes anywhere), only on the open page, or nowhere.
+ */
+export type Kept = "sending" | "account" | "waiting" | "phone" | "page" | "nowhere";
 
 /** "Upper body done", the time, this week's days, what was left. */
 export function FinishedScreen({
   lang,
   entry,
   log,
-  saved,
+  kept,
   pain,
   onWords,
   onBack,
@@ -346,8 +434,8 @@ export function FinishedScreen({
   /** What hurt in this workout. */
   pain: readonly PainReport[];
   onWords: (report: PainReport) => void;
-  /** False in the staff preview: nothing was kept. */
-  saved: boolean;
+  /** What the line in the workout would say: "Saved" only once the account has it. */
+  kept: Kept;
   onBack: () => void;
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
@@ -356,6 +444,13 @@ export function FinishedScreen({
     () => trainingWeek(lang, log.map((e) => localDay(e.finishedAt)), localDay(entry.finishedAt)),
     [lang, log, entry.finishedAt],
   );
+  // Without an answer for a while it is said to be where it surely is.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setLate(true), ANSWER_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+  const where = kept === "sending" && late ? "waiting" : kept;
   const count = t(lang, week.workouts <= 1 ? "week.first" : "week.nth", { n: week.workouts });
   const left = entry.leftOut.length
     ? t(lang, "deck.notTickedToday", { names: nameList(lang, entry.leftOut) })
@@ -372,7 +467,10 @@ export function FinishedScreen({
           <span>{count}</span>
         </div>
         <p className="mb-5 text-[17px] leading-[1.45] text-foreground">
-          {t(lang, saved ? "deck.saved" : "deck.previewOnly")} {left}
+          <span role="status" data-twa-kept={where}>
+            {t(lang, `deck.kept.${where}`)}
+          </span>{" "}
+          {left}
         </p>
         {pain.map((report) => (
           <PainRow key={report.id} lang={lang} report={report} onOpen={() => onWords(report)} />

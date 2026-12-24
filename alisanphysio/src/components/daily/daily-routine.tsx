@@ -5,9 +5,10 @@
  * it, and the sheet behind the rest of the strip. Done every day, next to the
  * workouts, and never one of them. No reminder, no streak.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import Still from "@/components/deck/still";
+import Notice from "@/components/notice";
 import type { PainDesk } from "@/components/pain/use-pain";
 import { isWritten, routineLine, routineMinutes } from "@/lib/daily";
 import { t, type Lang } from "@/lib/i18n";
@@ -30,6 +31,7 @@ export default function DailyRoutine({
   dayNumber,
   desk,
   pain = null,
+  askCoach,
   className = "",
   onSheet,
 }: {
@@ -40,6 +42,8 @@ export default function DailyRoutine({
   /** The ticks; null on an older month: there it is only looked at. */
   desk: DailyDesk | null;
   pain?: PainDesk | null;
+  /** The address of Alişan's chat with these words ready in it; null in the staff preview. */
+  askCoach: ((text: string) => string | null) | null;
   className?: string;
   /** The sheet has a video player of its own: the page's other one makes room. */
   onSheet?: (open: boolean) => void;
@@ -56,12 +60,8 @@ export default function DailyRoutine({
     [onSheet],
   );
   /** All of it is done now: said once, for a moment, with the way back. */
-  const said = useCallback((all: boolean) => setToast((n) => (all ? n + 1 : 0)), []);
-  useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(0), TOAST_MS);
-    return () => window.clearTimeout(id);
-  }, [toast]);
+  const said = useCallback((all: boolean) => setToast(all ? Date.now() : 0), []);
+  const gone = useCallback(() => setToast(0), []);
 
   const asked = day.exercises.filter((e) => !e.off).length;
   const state = desk?.state ?? { ticked: [], done: 0, total: asked, all: false };
@@ -94,22 +94,15 @@ export default function DailyRoutine({
           </button>
         )}
       </div>
-      <div role="status" className={styles.toast}>
-        {toast > 0 && desk && (
-          <p key={toast} data-twa-daily-toast>
-            {t(lang, "daily.toast")}
-            <button
-              type="button"
-              onClick={() => {
-                desk.undo();
-                setToast(0);
-              }}
-            >
-              {t(lang, "deck.undo")}
-            </button>
-          </p>
-        )}
-      </div>
+      <Notice
+        notice={
+          toast > 0 && desk
+            ? { n: toast, text: t(lang, "daily.toast"), undoLabel: t(lang, "deck.undo"), undo: desk.undo }
+            : null
+        }
+        ms={TOAST_MS}
+        onGone={gone}
+      />
       {open && (
         <DailySheet
           lang={lang}
@@ -117,6 +110,7 @@ export default function DailyRoutine({
           dayNumber={dayNumber}
           desk={desk}
           pain={pain}
+          askCoach={askCoach}
           written={written}
           onDone={() => said(true)}
           onClose={() => show(false)}

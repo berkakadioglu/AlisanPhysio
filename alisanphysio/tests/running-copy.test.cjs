@@ -371,6 +371,89 @@ test("let go of without a tick: the copy goes, also the one an older page still 
   });
 });
 
+test("deleted: gone from the account and from the other phone, a tick made there meanwhile stays, and Undo brings all of it back", async () => {
+  const [a, b] = [phone(), phone()];
+  const discard = (p) => {
+    const before = p.session;
+    const gone = W.deletedSession(before, NOW + 50);
+    p.session = null;
+    p.outbox.discardCopy(ME, PROGRAM, before, { dayNumber: 1, raw: rawOf(gone) });
+    return () => {
+      p.session = { ...before, changedAt: gone.changedAt + 1 };
+      p.outbox.sendCopy(ME, PROGRAM, { dayNumber: 1, raw: rawOf(p.session) });
+    };
+  };
+  await a.on(() => a.does(tick(0, 1), tick(0, 2), tick(1, 3)));
+  const loaded = onAccount();
+  await b.on(() => b.meet(loaded));
+  let undo;
+  await a.on(async () => {
+    undo = discard(a);
+    await a.outbox.sendRecords(ME);
+    await a.meet(loaded);
+    assert.equal(a.session, null, "the page still had the copy it was loaded with");
+    await a.meet(onAccount());
+    assert.equal(a.session, null, "nor does its empty state come back");
+  });
+  await b.on(async () => {
+    await b.meet(onAccount());
+    assert.equal(b.session, null, "the other phone lets go of it");
+  });
+  await a.on(async () => {
+    undo();
+    await a.outbox.sendRecords(ME);
+    await a.meet(onAccount());
+  });
+  assert.deepEqual(a.session.ticks, [2, 1, 0]);
+  await b.on(() => b.meet(onAccount()));
+  assert.deepEqual(b.session.ticks, [2, 1, 0], "and it is back on both");
+  assert.equal(db.workouts.size, 0, "never written down as a workout");
+
+  // Another phone that trained on meanwhile did something: that is not thrown away.
+  await b.on(() => b.does(tick(2, 60)));
+  await a.on(async () => {
+    discard(a);
+    await a.outbox.sendRecords(ME);
+    await a.meet(onAccount());
+  });
+  assert.deepEqual(b.session.ticks, [2, 1, 1]);
+  assert.ok(db.running.size === 1 && onAccount()[0].raw.includes('"ticks":[2,1,1]'), "its work is still on the account");
+});
+
+test("deleted without a connection: it goes from the account later, and a reload in between does not bring it back", async () => {
+  const a = phone();
+  await a.on(() => a.does(tick(0, 1)));
+  const loaded = onAccount();
+  a.online = false;
+  await a.on(async () => {
+    const before = a.session;
+    a.session = null;
+    a.outbox.discardCopy(ME, PROGRAM, before, { dayNumber: 1, raw: rawOf(W.deletedSession(before, NOW + 50)) });
+    await a.outbox.sendRecords(ME);
+    await a.meet(loaded);
+    assert.equal(a.session, null);
+  });
+  const reloaded = phone();
+  for (const [k, v] of a.store) reloaded.store.set(k, v);
+  await reloaded.on(async () => {
+    await reloaded.meet(loaded);
+    assert.equal(reloaded.session, null, "the waiting change is the later one");
+    await reloaded.meet(onAccount());
+    assert.equal(reloaded.session, null);
+  });
+});
+
+test("where a finished workout is: said as it is, \"Saved\" only once the account has it", async () => {
+  const { whereIs } = require("../src/components/workout/outbox.ts");
+  const item = workoutOf(begin());
+  const state = { items: [item], onPhone: true, stuck: false, saved: new Map(), noPlace: false, news: 0 };
+  assert.equal(whereIs(state, item.id), "sending");
+  assert.equal(whereIs({ ...state, stuck: true }, item.id), "waiting");
+  assert.equal(whereIs({ ...state, stuck: true, onPhone: false }, item.id), "page", "the phone keeps nothing: it is lost with the page");
+  assert.equal(whereIs({ ...state, items: [] }, item.id), "account");
+  assert.equal(whereIs({ ...state, items: [workoutOf(begin())] }, item.id), "account", "another one waits");
+});
+
 test("before 0027: one question, then none; the finished workout goes out all the same", async () => {
   fail = (call) => (call.table === "running_workouts" ? { code: "PGRST205" } : null);
   const a = phone();

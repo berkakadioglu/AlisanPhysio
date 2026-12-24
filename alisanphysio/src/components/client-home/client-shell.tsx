@@ -16,6 +16,7 @@ import type { ClientMenu } from "@/lib/program-home-data";
 import AccountMenu from "./account-menu";
 import LinkPulse from "./link-pulse";
 import ProgramsSheet from "./programs-sheet";
+import { useFresh } from "./use-fresh";
 import styles from "./client-home.module.css";
 
 export interface ClientTab {
@@ -50,6 +51,7 @@ export default function ClientShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  useFresh(!preview);
   const active = activeTabFor(pathname, base);
   const [sheet, setSheet] = useState<"menu" | "programs" | null>(null);
   // Another page: whatever was open belongs to the one before.

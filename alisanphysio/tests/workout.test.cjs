@@ -183,6 +183,7 @@ test("a new session: nothing started, nothing ticked, the first exercise", () =>
     skipped: [false, false, false, false, false, false],
     at: 0,
     timer: null,
+    asked: false,
     finishedAt: null,
   });
   assert.equal(isStarted(s), false);
@@ -339,11 +340,41 @@ test("timer: Done without it ticks one side and stops it; another exercise pause
   assert.equal(left.since, T0, "the stopwatch goes on");
 });
 
-test("timer after a locked phone: the side that was running is ticked, the next one is never counted unseen", () => {
-  const s = clock(timer(newSession(ASKS), 2, T0), T0 + PREP_MS);
-  const late = clock(s, T0 + 20 * MIN);
-  assert.equal(late.ticks[2], 1);
-  assert.equal(late.timer, null, "the other side waits for a tap");
+test("timer after a locked phone: the clock decides, both sides are where they would be with the screen on", () => {
+  const SIDE = 45_000;
+  const begun = timer(newSession(ASKS), 2, T0);
+  const leftDone = T0 + PREP_MS + SIDE;
+  // Whatever the page saw in between, the phone ends up at the same place.
+  for (const after of [0, 2000, PREP_MS + 1, PREP_MS + 20_000, PREP_MS + SIDE, 20 * MIN]) {
+    let seen = begun;
+    for (let now = T0; now < leftDone + after; now += 200) seen = clock(seen, now);
+    seen = clock(seen, leftDone + after);
+    const locked = clock(begun, leftDone + after);
+    assert.deepEqual([locked.ticks, locked.timer, locked.lastTickAt, locked.changedAt === null], [seen.ticks, seen.timer, seen.lastTickAt, false], `${after} ms after the left side`);
+  }
+  const right = clock(begun, leftDone + PREP_MS + 20_000);
+  assert.equal(right.ticks[2], 1);
+  assert.deepEqual(currentUnit(right, ASKS, 2), { side: 1, set: 1 });
+  assert.deepEqual([timerView(right, ASKS, 2, leftDone + PREP_MS + 20_000).phase, timerView(right, ASKS, 2, leftDone + PREP_MS + 20_000).leftMs], ["run", 25_000]);
+  const late = clock(begun, T0 + 20 * MIN);
+  assert.deepEqual([late.ticks[2], late.timer, late.lastTickAt], [2, null, leftDone + PREP_MS + SIDE], "ticked at the moment it ended, not when the phone was unlocked");
+});
+
+test("a second set never starts by itself, also after a locked phone", () => {
+  const asks = [exerciseAsk({ name: "Side Plank", sets: 2, reps: "20 sec each side", instructions: null })];
+  const late = clock(timer(newSession(asks), 0, T0, asks), T0 + 20 * MIN, asks);
+  assert.deepEqual([late.ticks[0], late.timer], [2, null], "one set, both sides");
+});
+
+test('"did you do the ones before this too?" is kept with the workout, and is no change of its own', () => {
+  const s = tick(newSession(ASKS), 1, T0);
+  assert.equal(s.asked, false);
+  const asked = act(s, { type: "asked", asked: true, now: T0 + 1000 });
+  assert.deepEqual([asked.asked, asked.changedAt], [true, s.changedAt]);
+  assert.equal(act(asked, { type: "asked", asked: true, now: T0 + 2000 }), asked);
+  const print = dayFingerprint(DAY.map((e) => e.name));
+  assert.equal(parseStoredSession(serializeSession(asked, print), print, ASKS, T0 + 5000).asked, true, "also after a reload");
+  assert.equal(parseStoredSession(serializeSession(s, print), print, ASKS, T0 + 5000).asked, false);
 });
 
 test("timer: only on a timed exercise; a hold inside a rep dose is not one; sets x sides counts every side", () => {

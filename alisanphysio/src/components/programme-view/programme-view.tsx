@@ -7,6 +7,7 @@
  * (components/client-home). No exercise totals anywhere.
  */
 import { useId, useMemo, useState } from "react";
+import { coachWhatsAppUrl } from "@/lib/brand";
 import { t, type Lang } from "@/lib/i18n";
 import type { ViewDay } from "@/lib/programme-view";
 import { isRichTextEmpty, richTextToPlain } from "@/lib/rich-text";
@@ -67,6 +68,8 @@ export default function ProgrammeView({
           log={workouts.log}
           preview={false}
           account={null}
+          keptWhere={() => "phone"}
+          askCoach={coachWhatsAppUrl}
           resting={routine}
           onClose={closeDay}
         />
@@ -93,7 +96,7 @@ function LinkDaily({
   onSheet: (open: boolean) => void;
 }) {
   const desk = useDaily({ day, program: scope ?? "", scope, today: today ?? localDay(0) });
-  return <DailyRoutine lang={lang} day={day} dayNumber={dayNumber} desk={desk} className="mt-3 rounded-[18px] border border-border bg-brand-tint px-3" onSheet={onSheet} />;
+  return <DailyRoutine lang={lang} day={day} dayNumber={dayNumber} desk={desk} askCoach={coachWhatsAppUrl} className="mt-3 rounded-[18px] border border-border bg-brand-tint px-3" onSheet={onSheet} />;
 }
 
 /** Notes from Alişan. */

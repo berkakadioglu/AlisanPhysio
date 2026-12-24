@@ -51,7 +51,8 @@ export function usePhoneLogs(
       const phone = readStoredWorkouts(program);
       const theirs = copies.filter((copy) => copy.program === program);
       const finished = new Set([...(account?.finished ?? []), ...log.map((entry) => entry.id ?? "")]);
-      const met = account ? meet(phone, theirs, { days: [], finished, unsent: account.unsent(), now }).workouts : phone;
+      const { workouts: met, absorbed } = account ? meet(phone, theirs, { days: [], finished, unsent: account.unsent(), now }) : { workouts: phone, absorbed: [] };
+      for (const copy of theirs) if (absorbed.some(({ id }) => id === copy.id)) account?.drop(copy);
       const nameOf = ({ raw }: StoredWorkout) => readKept(raw)?.session.id ?? raw;
       /** What is still going stays on the phone as it is until its program is opened. */
       const going = new Set<string>();

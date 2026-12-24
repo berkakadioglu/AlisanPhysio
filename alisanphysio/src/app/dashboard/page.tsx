@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import ClientHome from "@/components/client-home/client-home";
+import LiveHome from "@/components/client-home/live-home";
 import { pageTitle } from "@/lib/brand";
 import { DASHBOARD_BASE } from "@/lib/client-view";
 import { t } from "@/lib/i18n";
@@ -30,5 +30,5 @@ export default async function DashboardPage() {
     fallbackName: user.email?.split("@")[0] || t(lang, "dash.clientFallback"),
   });
   if (!page) redirect("/login");
-  return <ClientHome key={page.program?.id ?? "empty"} lang={lang} base={DASHBOARD_BASE} page={page} />;
+  return <LiveHome lang={lang} base={DASHBOARD_BASE} page={page} />;
 }

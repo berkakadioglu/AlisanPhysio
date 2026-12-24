@@ -237,6 +237,20 @@ test("meet 5, two different unfinished workouts of the same day: one, the earlie
   assert.deepEqual([up.sessions[0].id, up.closed.map((e) => e.id)], ["rec-5", ["rec-1"]]);
 });
 
+test("meet: deleted by the client, on any phone: gone, never written down, and its trace goes after 90 days", () => {
+  const s = trained(UPPER, [3, 1]);
+  const gone = W.deletedSession(s, T0 + 5 * 60_000);
+  assert.deepEqual([W.hasTicks(gone), W.worthKeeping(gone), W.isEmptied(gone), gone.id], [false, false, false, s.id]);
+  const copy = { id: "rec-1", program: "p", changedAt: gone.changedAt, ...store(1, UPPER, gone) };
+  const at = (now, phone = [store(1, UPPER, s)]) => meet(phone, [copy], { days: [UPPER, LOWER], finished: new Set(), unsent: new Map(), now });
+  // The tablet that was left open comes back after a week: it neither goes on nor is it written down as forgotten.
+  for (const later of [HOUR, 7 * 24 * HOUR]) assert.deepEqual(at(T0 + later), { workouts: [], absorbed: [] });
+  assert.deepEqual(at(T0 + 91 * 24 * HOUR).absorbed, [{ id: "rec-1", changedAt: gone.changedAt }]);
+  // A new workout on the same day is another one.
+  const next = store(1, UPPER, { ...trained(UPPER, [1], "rec-2"), changedAt: gone.changedAt + 60_000 });
+  assert.deepEqual(at(T0 + HOUR, [next]), { workouts: [next], absorbed: [] });
+});
+
 test("meet: nothing that was done disappears, in any order of two phones and one edit", () => {
   let seed = 7;
   const rnd = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;

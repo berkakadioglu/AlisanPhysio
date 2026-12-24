@@ -187,13 +187,17 @@ test("ONE player for the whole visit, muted, asked for nothing but the origin; t
   assert.match(read("components/deck/deck-page.tsx"), /youtubeWatchUrl\([\s\S]*deck\.openYouTube/);
 });
 
-test("a video starts with the client's tap only, and everything else ends it", () => {
+test("a video starts by itself when its page stands still, or with a tap, and everything else ends it", () => {
   const deck = read("components/deck/deck.tsx");
-  assert.equal(deck.match(/\bsetTap\(\(now\) =>/g).length, 1, "one way in: the tap on the still");
+  assert.equal(deck.match(/\bsetTap\(\(now\) =>/g).length, 2, "two ways in: the tap on the still, and the page that stands still");
+  assert.match(deck, /if \(!starts \|\| !place \|\| !videoId\) return;\s*const id = window\.setTimeout\(/, "never at once: it has to stand still for a moment");
+  assert.match(deck, /return \(\) => window\.clearTimeout\(id\);\s*\}, \[starts, place, videoId\]\);/, "and a swipe before that starts nothing");
+  assert.match(deck, /const stands = open && !moving && sheet === null && !finished;/);
   assert.match(deck, /if \(tap && tap\.place !== place\) setTap\(null\);/, "another exercise, the days, the last screen");
   assert.match(deck, /if \(next\) onQuiet\(\);\s*showSheet\(next\);/, "any sheet");
   assert.equal(deck.match(/\bshowSheet\(/g).length, 1, "and there is no other way to open one");
-  assert.match(deck, /usePager\(\{[^}]*onMove: onQuiet \}\)/, "a finger that begins to swipe");
+  assert.match(deck, /const onMove = useCallback\(\(\) => \{\s*setMoving\(true\);\s*onQuiet\(\);/);
+  assert.match(deck, /usePager\(\{[^}]*onMove, onStill \}\)/, "a finger that begins to swipe, an arrow, a tile");
   assert.match(deck, /visibilityState === "hidden"\) setTap\(null\)/, "the page in the background");
   const player = read("components/deck/deck-player.tsx");
   assert.equal(player.match(/\.start\(/g).length, 1);
@@ -207,6 +211,87 @@ test("a video starts with the client's tap only, and everything else ends it", (
   assert.match(html(day.exercises[0], { loading: true }), /aria-label="The video is loading" aria-busy="true"/);
   for (const [why, out] of [["no video", html(day.exercises[1])], ["can't play here", html(day.exercises[0], { failed: true })], ["skipped by Alişan", html({ ...day.exercises[0], off: true })]])
     assert.doesNotMatch(out, /data-twa-play/, why);
+});
+
+test("when a video starts by itself: every single reason against it is enough", () => {
+  const { startsByItself, visiblePart, STANDS_MS, START_LATE_MS, VISIBLE_PART } = require("../src/lib/video-start.ts");
+  const yes = { open: true, still: true, sheet: false, hidden: false, video: true, playing: false, held: false, calm: false, saving: false, online: true };
+  assert.equal(startsByItself(yes), true);
+  for (const key of Object.keys(yes)) assert.equal(startsByItself({ ...yes, [key]: !yes[key] }), false, key);
+  assert.deepEqual([STANDS_MS, START_LATE_MS, VISIBLE_PART], [250, 3500, 0.5]);
+  const screen = { width: 400, height: 800 };
+  assert.equal(visiblePart({ left: 0, right: 400, top: 100, bottom: 300 }, screen), 1);
+  assert.equal(visiblePart({ left: 0, right: 400, top: 700, bottom: 900 }, screen), 0.5, "exactly half is not more than half");
+  assert.equal(visiblePart({ left: 400, right: 800, top: 100, bottom: 300 }, screen), 0);
+  assert.equal(visiblePart({ left: 0, right: 0, top: 0, bottom: 0 }, screen), 0);
+});
+
+test("nobody asked for a video that starts by itself: it never leaves a black box behind", () => {
+  const player = read("components/deck/deck-player.tsx");
+  assert.match(player, /else if \(update\.autoplayBlocked && wanted\.auto\) callsRef\.current\.onGiveUp\(\);/, "refused by the browser");
+  assert.match(player, /if \(tap\.auto \|\| !navigator\.onLine\) return callsRef\.current\.onGiveUp\(\);/, "too late, or no connection");
+  assert.match(player, /START_LATE_MS\)/);
+  const deck = read("components/deck/deck.tsx");
+  assert.match(deck, /const onGiveUp = useCallback\(\(\) => \{\s*setTap\(null\);\s*setHeld\(place\);/, "and it is not tried again on this exercise");
+  assert.match(deck, /setHeld\(paused \? place : null\)/, "one the client paused stays paused");
+  for (const rel of ["components/deck/deck.tsx", "components/daily/daily-sheet.tsx"]) {
+    assert.match(read(rel), /navigator\.onLine/, rel);
+    assert.match(read(rel), /deck\.noConnection/, `${rel} says it instead of YouTube's black box`);
+  }
+});
+
+const PARTS = "../src/components/deck/deck-parts.tsx";
+const plain = (element) => renderToString(element).replace(/<!-- -->/g, "");
+
+test('"did you do the 5 before this too?": one line, its words, and the way back', () => {
+  const { BeforeThis } = require(PARTS);
+  const line = (asked, open, lang = "en") => plain(React.createElement(BeforeThis, { lang, asked, open, onYes() {}, onNo() {}, onUndo() {} }));
+  const five = line({ kind: "ask", position: 5 }, 5);
+  assert.match(five, /role="status"/, "read politely");
+  assert.match(five, /Did you do the 5 before this too\?/);
+  assert.match(five, />Tick them</);
+  assert.match(line({ kind: "ask", position: 1 }, 1), /Did you do the one before this too\?[\s\S]*>Tick it</);
+  assert.match(line({ kind: "ask", position: 5 }, 5, "tr"), /Bundan önceki 5 hareketi de yaptın mı\?[\s\S]*>Hepsini işaretle</);
+  assert.doesNotMatch(line({ kind: "ask", position: 5 }, 0), /<button/, "ticked in the list meanwhile: nothing to ask");
+  assert.doesNotMatch(line(null, 0), /<button|data-twa-on/);
+  assert.match(line({ kind: "ticked", marks: [{}, {}, {}] }, 0), /3 ticked\.[\s\S]*>Undo</);
+  const css = read("components/deck/deck.module.css");
+  assert.doesNotMatch(/\.before \{([^}]*)\}/.exec(css)[1], /position: (absolute|fixed)/, "it lies over nothing");
+  // On a wide screen the bar is on the right: the line stands over it there, and the text ends above the line.
+  assert.match(css, /\.main:has\(\.before\[data-twa-on\]\) \.text \{\s*margin-bottom: calc\(132px/);
+});
+
+test("the bar of buttons is the same on every exercise; skipping an optional one stands on its page", () => {
+  assert.doesNotMatch(read("components/deck/deck-dock.tsx"), /deck\.skip|onSkip/);
+  const { default: DeckPage } = require("../src/components/deck/deck-page.tsx");
+  const [day] = viewDays([{ title: "A", exercises: [raw("Hip Flexor Stretch", null, { instructions: "OPTIONAL!!!" })] }], "en");
+  const page = (more = {}, lang = "en") =>
+    plain(React.createElement(DeckPage, { lang, exercise: day.exercises[0], ask: W.exerciseAsk(day.exercises[0]), position: 0, current: true, loading: false, failed: false, skipped: false, onPlay() {}, onAllSteps() {}, pain: null, ...more }));
+  assert.match(page({ onSkip() {} }), />Optional<\/span><button[^>]*data-twa-skip[^>]*>Skip this exercise</);
+  assert.doesNotMatch(page(), /data-twa-skip/, "something was done of it, or it is not the one on the screen");
+  assert.match(page({ skipped: true }), />Skipped</);
+  const { coachWhatsAppUrl } = require("../src/lib/brand.ts");
+  const { t } = require("../src/lib/i18n.ts");
+  const chat = page({ onAskCoach: (name) => coachWhatsAppUrl(t("en", "deck.askCoachText", { day: "Upper body", name })) });
+  assert.match(chat, /href="https:\/\/wa\.me\/\d+\?text=Upper%20body%2C%20Hip%20Flexor%20Stretch%3A%20"[^>]*data-twa-ask-coach/);
+  assert.match(chat, />Ask Alişan</);
+  assert.doesNotMatch(page(), /wa\.me/, "not in the staff preview");
+});
+
+test("Finish: the third, quiet way out asks once; the last screen says where the workout really is", () => {
+  const { FinishSheet, FinishedScreen } = require(PARTS);
+  const asks = [askOf(3, "10"), askOf(3, "10")];
+  const session = W.workoutStep(W.newSession(asks), { type: "tick", position: 0, now: T0 }, asks);
+  const sheet = plain(React.createElement(FinishSheet, { lang: "en", asks: asks.map((a, i) => ({ ...a, name: `e${i}` })), session, onFinish() {}, onDelete() {}, onClose() {} }));
+  assert.match(sheet, /Finish and save[\s\S]*Keep going[\s\S]*Delete this workout</, "last and quiet");
+  assert.doesNotMatch(sheet, /data-twa-delete-yes/, "one tap deletes nothing");
+  const entry = { id: "x", dayNumber: 1, dayTitle: "Upper body", finishedAt: T0, seconds: 60, done: 1, leftOut: [], exercises: null };
+  const end = (kept, lang = "en") => plain(React.createElement(FinishedScreen, { lang, entry, log: [entry], kept, pain: [], onWords() {}, onBack() {} }));
+  assert.match(end("account"), />Saved\.</);
+  for (const kept of ["sending", "waiting", "phone", "page", "nowhere"]) assert.doesNotMatch(end(kept), />Saved\.</, kept);
+  assert.match(end("waiting"), />Saved on this phone\. It goes to your account when you(&#x27;|')re online\.</);
+  assert.match(end("waiting", "tr"), />Bu telefonda kayıtlı\. İnternete bağlanınca hesabına da geçer\.</);
+  assert.match(end("nowhere"), /Preview only/);
 });
 
 test("the deck calms down when the phone asks for less motion, and uses the theme's colours only", () => {

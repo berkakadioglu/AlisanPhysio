@@ -1,9 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/app/i18n-provider";
 import { useToast } from "@/app/toast";
+import type { PhoneWorkout } from "@/components/workout/use-phone-logs";
+import { readWorkoutLog } from "@/components/workout/workout-storage";
+import type { TrainedWorkout } from "@/lib/client-training";
+import { daysTrained, withPhone } from "@/lib/progress";
+import { monthName } from "@/lib/week";
+import { countedWorkouts, type DaysByProgram } from "@/lib/workout-days";
 import { submitReview } from "./actions";
 
 export type ReviewExercise = { id: string; name: string };
@@ -18,8 +24,13 @@ const checkbox = "h-4 w-4 flex-none accent-brand";
 const primaryBtn =
   "rounded-xl bg-brand-solid px-5 py-2.5 text-sm font-semibold text-brand-solid-fg shadow-soft transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60";
 
+const NONE: PhoneWorkout[] = [];
+
 export default function ReviewForm({
   programId,
+  month,
+  training,
+  daysOf,
   maxDays,
   programs,
   initialDays,
@@ -29,6 +40,11 @@ export default function ReviewForm({
   isEdit,
 }: {
   programId: string;
+  /** "2026-12-01" */
+  month: string;
+  /** What the server has of the client's workouts, and which days of their programs are workouts. */
+  training: TrainedWorkout[];
+  daysOf: DaysByProgram;
   maxDays: number;
   programs: ReviewProgram[];
   initialDays: string;
@@ -37,10 +53,23 @@ export default function ReviewForm({
   initialNote: string;
   isEdit: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const router = useRouter();
-  const [days, setDays] = useState(initialDays);
+  // The days trained, as Progress counts them, with what only this phone knows. Nothing known: they are asked for.
+  const [phone, setPhone] = useState(NONE);
+  useEffect(() => {
+    // Only read: what was forgotten is written down by the program's own page.
+    const read = () => setPhone(Object.keys(daysOf).flatMap((program) => readWorkoutLog(program).map((entry) => ({ program, entry }))));
+    const id = window.setTimeout(read, 0);
+    return () => window.clearTimeout(id);
+  }, [daysOf]);
+  const known = useMemo(() => daysTrained(countedWorkouts(withPhone(training, phone), daysOf), month), [training, phone, daysOf, month]);
+  /** What was typed; null: what the app knows. */
+  const [typed, setTyped] = useState<string | null>(initialDays || null);
+  const asks = isEdit || typed !== null || known === 0;
+  const days = typed ?? (known > 0 ? String(known) : "");
+  const daysField = useRef<HTMLInputElement>(null);
   const [done, setDone] = useState<Set<string>>(new Set(initialDone));
   const [hard, setHard] = useState<Set<string>>(new Set(initialHard));
   const [note, setNote] = useState(initialNote);
@@ -90,20 +119,39 @@ export default function ReviewForm({
       <fieldset disabled={isEdit || pending} className="min-w-0 space-y-6">
       {/* Days attended */}
       <section className={card}>
-        <label htmlFor="rv-days" className="block text-sm font-medium text-foreground">
-          {t("review.daysAttended")}
-        </label>
-        <input
-          id="rv-days"
-          type="number"
-          inputMode="numeric"
-          min="0"
-          max={maxDays}
-          value={days}
-          onChange={(e) => setDays(e.target.value)}
-          className="mt-2 w-24 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15"
-          placeholder="0"
-        />
+        {asks ? (
+          <>
+            <label htmlFor="rv-days" className="block text-sm font-medium text-foreground">
+              {t("review.daysAttended")}
+            </label>
+            <input
+              ref={daysField}
+              id="rv-days"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              max={maxDays}
+              value={days}
+              onChange={(e) => setTyped(e.target.value)}
+              className="mt-2 w-24 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground shadow-sm outline-none transition focus:border-brand/40 focus:ring-2 focus:ring-brand/15"
+              placeholder="0"
+            />
+          </>
+        ) : (
+          <p className="flex flex-wrap items-center gap-x-3 text-foreground" data-twa-days-trained={known}>
+            <span className="font-medium">{t(known === 1 ? "review.trainedOne" : "review.trained", { n: known, month: monthName(lang, month) })}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setTyped(String(known));
+                window.setTimeout(() => daysField.current?.select(), 0);
+              }}
+              className="min-h-11 px-1 text-sm font-semibold text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+            >
+              {t("review.change")}
+            </button>
+          </p>
+        )}
       </section>
 
       {/* Programs done */}

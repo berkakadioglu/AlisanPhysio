@@ -8,7 +8,7 @@
 import { useEffect, useMemo } from "react";
 import type { WorkoutSession } from "@/lib/workout";
 import type { AccountWorkout, KnownVersions, StoredWorkout } from "@/lib/workout-keep";
-import { accountCopies, dropCopy, holdFor, isOver, knowCopy, sendCopy, sendCopyIfNew, unsentCopies } from "./outbox";
+import { accountCopies, discardCopy, dropCopy, holdFor, isOver, knowCopy, sendCopy, sendCopyIfNew, unsentCopies } from "./outbox";
 import { readStoredWorkouts } from "./workout-storage";
 
 /** While a workout runs: also what alone would wait for the next tick (another exercise on the screen). */
@@ -26,6 +26,8 @@ export interface AccountSide {
   sendIfNew: (workout: StoredWorkout) => void;
   /** Nothing of it is left to keep. */
   drop: (session: Pick<WorkoutSession, "id" | "changedAt">, dayNumber: number) => void;
+  /** Deleted by the client: `emptied` is its last state, for every phone that still has it. */
+  discard: (session: Pick<WorkoutSession, "id" | "changedAt">, emptied: StoredWorkout) => void;
 }
 
 export function useAccountSide({
@@ -53,6 +55,9 @@ export function useAccountSide({
       sendIfNew: (workout) => sendCopyIfNew(client, program, workout),
       drop: ({ id, changedAt }, dayNumber) => {
         if (id && changedAt !== null) dropCopy(client, program, { id, dayNumber, changedAt });
+      },
+      discard: ({ id, changedAt }, emptied) => {
+        if (id && changedAt !== null) discardCopy(client, program, { id, changedAt }, emptied);
       },
     };
   }, [client, program, loaded, news]);

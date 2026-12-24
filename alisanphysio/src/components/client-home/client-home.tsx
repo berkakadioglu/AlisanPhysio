@@ -18,7 +18,7 @@ import DayCards from "@/components/programme-view/day-cards";
 import { useProgramme } from "@/components/programme-view/use-programme";
 import WeekDots from "@/components/week-dots";
 import WhatsAppIcon from "@/components/whatsapp-icon";
-import { accountCopies, dropCopy, record, recordWorkout, unsentCopies, useOutbox, type OutboxState } from "@/components/workout/outbox";
+import { accountCopies, dropCopy, record, recordWorkout, unsentCopies, useOutbox, whereIs, type OutboxState } from "@/components/workout/outbox";
 import { useAccountSide } from "@/components/workout/use-account-side";
 import { usePhoneLogs, type OtherCopies } from "@/components/workout/use-phone-logs";
 import { BRAND, coachWhatsAppUrl, pageTitle } from "@/lib/brand";
@@ -53,6 +53,7 @@ export default function ClientHome({
   page,
   readOnly = false,
   coachPhoto,
+  onBusy,
 }: {
   lang: Lang;
   /** The route root: "/dashboard", or the staff preview's. */
@@ -61,6 +62,8 @@ export default function ClientHome({
   readOnly?: boolean;
   /** Alişan's picture, once there is one. */
   coachPhoto?: string;
+  /** Something of this program is open that must not be taken away: a workout, or a sheet. */
+  onBusy?: (busy: boolean) => void;
 }) {
   const { program, client, records, running: onAccount } = page;
   const programId = program?.id ?? null;
@@ -146,6 +149,9 @@ export default function ClientHome({
   /** The daily routine is open: its sheet has the page's one video player then. */
   const [routine, setRoutine] = useState(false);
 
+  const busy = isOpen || routine || programs;
+  useEffect(() => onBusy?.(busy), [onBusy, busy]);
+
   const scroller = useRef<HTMLDivElement>(null);
   const question = useRef<HTMLDivElement>(null);
   const unread = useRef<HTMLDivElement>(null);
@@ -158,12 +164,14 @@ export default function ClientHome({
   }, []);
 
   // The chat opens at its newest line. When that hides the question over many
-  // days, or a new message, it opens there instead.
+  // days, or a new message, it opens there instead; also when the message came
+  // while the page was open (components/client-home/use-fresh).
+  const firstUnread = page.items.find((item) => item.kind === "message" && item.unread)?.key;
   useLayoutEffect(() => {
     const box = scroller.current;
-    const target = unread.current ?? question.current;
+    const target = firstUnread ? unread.current : question.current;
     if (box && target && target.getBoundingClientRect().top < box.getBoundingClientRect().top) showFrom(target, "instant");
-  }, [showFrom]);
+  }, [showFrom, firstUnread]);
 
   const [daysAway, setDaysAway] = useState(false);
   useEffect(() => {
@@ -200,7 +208,6 @@ export default function ClientHome({
       lastSaid: page.items.findLast((item) => item.kind !== "line")?.key ?? null,
     };
   }, [page.items, pain.reports, programId]);
-  const firstUnread = page.items.find((item) => item.kind === "message" && item.unread)?.key;
 
   return (
     <main id="main-content" className={styles.home} data-twa-home>
@@ -244,6 +251,7 @@ export default function ClientHome({
           outbox={outbox}
           today={workouts.ready && states !== null ? today : page.today}
           pain={pain}
+          askCoach={readOnly ? null : coachWhatsAppUrl}
           onSheet={setRoutine}
         />
       )}
@@ -286,7 +294,7 @@ export default function ClientHome({
                 {/* Another month: its routine can still be looked at, but not ticked. */}
                 {daily && !page.isHome && (
                   <div className="w-full px-[7px]">
-                    <DailyRoutine lang={lang} day={daily} dayNumber={days.length + 1} desk={null} className="rounded-[18px] bg-[var(--bubble)] px-3" onSheet={setRoutine} />
+                    <DailyRoutine lang={lang} day={daily} dayNumber={days.length + 1} desk={null} askCoach={readOnly ? null : coachWhatsAppUrl} className="rounded-[18px] bg-[var(--bubble)] px-3" onSheet={setRoutine} />
                   </div>
                 )}
               </>
@@ -351,7 +359,21 @@ export default function ClientHome({
       )}
 
       {days.length > 0 && (
-        <Deck lang={lang} days={days} open={open} warmId={warmId} workouts={workouts} log={everything} preview={readOnly} account={accountNews} pain={pain} resting={routine} onClose={closeDay} />
+        <Deck
+          lang={lang}
+          days={days}
+          open={open}
+          warmId={warmId}
+          workouts={workouts}
+          log={everything}
+          preview={readOnly}
+          account={accountNews}
+          keptWhere={(id) => (recorder && records.ready ? whereIs(outbox, id) : "phone")}
+          askCoach={readOnly ? null : coachWhatsAppUrl}
+          pain={pain}
+          resting={routine}
+          onClose={closeDay}
+        />
       )}
     </main>
   );
@@ -381,6 +403,7 @@ function HomeDaily({
   outbox,
   today,
   pain,
+  askCoach,
   onSheet,
 }: {
   lang: Lang;
@@ -393,13 +416,14 @@ function HomeDaily({
   outbox: OutboxState;
   today: string;
   pain: PainDesk;
+  askCoach: ((text: string) => string | null) | null;
   onSheet: (open: boolean) => void;
 }) {
   const leftOut = useMemo(() => day.exercises.map((exercise) => pain.find(exercise, null).now?.choice === "skip"), [day, pain]);
   const desk = useDaily({ day, program, scope, server, client, outbox, today, leftOut });
   return (
     <div className={`${styles.daily} ${desk.state.all ? "" : "bg-brand-tint"}`}>
-      <DailyRoutine lang={lang} day={day} dayNumber={dayNumber} desk={desk} pain={pain} className={`${styles.bar} px-3.5`} onSheet={onSheet} />
+      <DailyRoutine lang={lang} day={day} dayNumber={dayNumber} desk={desk} pain={pain} askCoach={askCoach} className={`${styles.bar} px-3.5`} onSheet={onSheet} />
     </div>
   );
 }

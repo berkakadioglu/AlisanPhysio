@@ -34,6 +34,10 @@ export const amountText = (lang: Lang, exercises: number, seconds: number): stri
 /** "once", "twice", "three times" … then "11 times". */
 export const timesText = (lang: Lang, n: number): string => t(lang, n <= 10 ? `times.${n}` : "times.n", { n });
 
+/** On how many days of a month ("2026-12-01") the client trained, twice on one day being one day. For the monthly review. */
+export const daysTrained = (workouts: readonly TrainedWorkout[], month: string): number =>
+  new Set(workouts.filter((w) => w.day.slice(0, 7) === month.slice(0, 7)).map((w) => w.day)).size;
+
 export interface WeekStory {
   title: string;
   line: string;

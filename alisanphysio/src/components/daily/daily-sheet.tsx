@@ -18,6 +18,7 @@ import type { PainDesk } from "@/components/pain/use-pain";
 import CoachingView from "@/components/programme-view/coaching-view";
 import { RichBlocks } from "@/components/rich-text";
 import Sheet, { SHEET_BUTTON_MAIN } from "@/components/sheet";
+import WhatsAppIcon from "@/components/whatsapp-icon";
 import { doseLine } from "@/components/workout/workout-text";
 import { coachingContent } from "@/lib/coaching-blocks";
 import { weekText } from "@/lib/daily";
@@ -36,6 +37,7 @@ export default function DailySheet({
   dayNumber,
   desk,
   pain,
+  askCoach,
   written,
   onDone,
   onClose,
@@ -46,6 +48,7 @@ export default function DailySheet({
   /** Null: an older month, only to look at. */
   desk: DailyDesk | null;
   pain: PainDesk | null;
+  askCoach: ((text: string) => string | null) | null;
   written: boolean;
   /** The last one was ticked, and the sheet closes itself. */
   onDone: () => void;
@@ -62,7 +65,10 @@ export default function DailySheet({
 
   const exercise = row === null ? null : day.exercises[row];
 
-  const start = useCallback((id: string | null) => setTap(id ? { id, n: ++taps.current } : null), []);
+  const start = useCallback((id: string | null) => setTap(id && navigator.onLine ? { id, n: ++taps.current } : null), []);
+  const noVideo = () => {
+    if (!navigator.onLine) say(t(lang, "deck.noConnection"));
+  };
   function openRow(at: number) {
     const next = row === at ? null : at;
     setRow(next);
@@ -207,7 +213,10 @@ export default function DailySheet({
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => start(e.videoId)}
+                                onClick={() => {
+                                  start(e.videoId);
+                                  noVideo();
+                                }}
                                 aria-label={t(lang, tap ? "deck.videoLoading" : "deck.playVideo")}
                                 aria-busy={tap !== null || undefined}
                                 className={deck.play}
@@ -221,7 +230,16 @@ export default function DailySheet({
                             )}
                           </div>
                         )}
-                        <Detail lang={lang} exercise={e} pain={pain} at={i} report={report(i)} onHurts={openHurts} onFined={() => say(t(lang, "pain.fineToast"))} />
+                        <Detail
+                          lang={lang}
+                          exercise={e}
+                          pain={pain}
+                          chat={askCoach?.(t(lang, "deck.askCoachText", { day: day.title, name: e.name })) ?? null}
+                          at={i}
+                          report={report(i)}
+                          onHurts={openHurts}
+                          onFined={() => say(t(lang, "pain.fineToast"))}
+                        />
                       </div>
                     )}
                   </li>
@@ -234,7 +252,10 @@ export default function DailySheet({
               vertical={exercise?.vertical ?? false}
               title={exercise?.name ?? ""}
               onFailed={(id) => setFailed((ids) => new Set(ids).add(id))}
-              onGiveUp={() => start(null)}
+              onGiveUp={() => {
+                start(null);
+                noVideo();
+              }}
             />
           </div>
         )}
@@ -274,6 +295,7 @@ function Detail({
   lang,
   exercise,
   pain,
+  chat,
   at,
   report,
   onHurts,
@@ -282,6 +304,8 @@ function Detail({
   lang: Lang;
   exercise: ViewExercise;
   pain: PainDesk | null;
+  /** The address of Alişan's chat about it. */
+  chat: string | null;
   at: number;
   report: ReturnType<PainDesk["find"]> | null;
   onHurts: (at: number) => void;
@@ -323,6 +347,12 @@ function Detail({
         {exercise.externalUrl && (
           <a href={exercise.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
             {t(lang, "prog.watchDemo")} <span aria-hidden>↗</span>
+          </a>
+        )}
+        {chat && (
+          <a href={chat} target="_blank" rel="noopener noreferrer" className={styles.ask} data-twa-ask-coach>
+            <WhatsAppIcon className="size-[18px]" />
+            {t(lang, "deck.askCoach")}
           </a>
         )}
       </div>

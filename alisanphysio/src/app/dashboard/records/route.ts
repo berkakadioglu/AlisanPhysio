@@ -98,6 +98,11 @@ async function writeCopy(db: Db, clientId: string, item: RunningItem): Promise<{
   return now.data ? other(now.data) : { error: null, answer: { is: "finished" } };
 }
 
+/** "Are you there, and am I signed in?" (components/client-home/use-fresh). `proxy.ts` answers for somebody who is not. */
+export function GET() {
+  return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
+}
+
 /**
  * The waiting list of a client's phone (lib/outbox). A plain request and not a
  * server action: it never touches the page that is open, and it may still be on

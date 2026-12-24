@@ -6,7 +6,7 @@
  * numbers, the purpose and the cues. A vertical video stands at the left with
  * the name and the dose beside it.
  */
-import { memo, useMemo, type CSSProperties } from "react";
+import { memo, useMemo, type CSSProperties, type UIEvent } from "react";
 import { Play } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import type { PainReport } from "@/lib/pain";
@@ -17,6 +17,7 @@ import type { CoachingSection } from "@/lib/coaching-blocks";
 import { doseStats } from "@/components/workout/workout-text";
 import { ExerciseNote, HurtsPill } from "@/components/pain/pain-parts";
 import CoachingView from "@/components/programme-view/coaching-view";
+import WhatsAppIcon from "@/components/whatsapp-icon";
 import { RichBlocks } from "@/components/rich-text";
 import Still from "./still";
 import styles from "./deck.module.css";
@@ -76,6 +77,9 @@ function DeckPage({
   failed,
   onPlay,
   onAllSteps,
+  onAskCoach,
+  onSkip,
+  skipped,
   pain,
   onHurts,
   onFine,
@@ -93,6 +97,11 @@ function DeckPage({
   failed: boolean;
   onPlay: () => void;
   onAllSteps: (key: string) => void;
+  /** The address of Alişan's chat about an exercise; none in the staff preview. */
+  onAskCoach?: (name: string) => string | null;
+  /** An optional one that nothing was done of can be left out. */
+  onSkip?: () => void;
+  skipped: boolean;
   /** Null on the private link page. */
   pain: ExercisePain | null;
   /** Only where a report can be saved: never for staff or on the private link page. */
@@ -104,7 +113,16 @@ function DeckPage({
   const head = (
     <>
       <h2 className={styles.name}>{exercise.name}</h2>
-      {ask.optional && <span className={styles.chip}>{t(lang, "view.optional")}</span>}
+      {ask.optional && (
+        <div className={styles.optional}>
+          <span className={styles.chip}>{t(lang, skipped ? "deck.skipped" : "view.optional")}</span>
+          {onSkip && (
+            <button type="button" onClick={onSkip} data-twa-skip>
+              {t(lang, "deck.skip")}
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
   // While the last time's question stands there, its own buttons do the asking.
@@ -112,6 +130,7 @@ function DeckPage({
     onHurts && !exercise.off && !pain?.before ? (
       <HurtsPill lang={lang} reported={Boolean(pain?.now)} onOpen={() => onHurts(exercise.key)} />
     ) : null;
+  const chat = onAskCoach?.(exercise.name) ?? null;
   return (
     <section
       aria-label={exercise.name}
@@ -124,7 +143,7 @@ function DeckPage({
       data-twa-page
     >
       <div className={styles.stage}>
-        <div className={styles.picture}>
+        <div className={styles.picture} data-twa-picture>
           <Still videoId={exercise.videoId} vertical={tall} size="large" name={exercise.name} />
           {/* What Alişan skipped shows its picture only. */}
           {exercise.videoId && !failed && !exercise.off && (
@@ -155,7 +174,7 @@ function DeckPage({
           </div>
         )}
       </div>
-      <div className={styles.text} tabIndex={-1}>
+      <div className={styles.text} tabIndex={-1} onScroll={pill ? hideUnderPill : undefined} data-twa-pilled={pill ? true : undefined}>
         <div className={styles.column}>
           {pill && (
             <div className={styles.pillSpace} aria-hidden inert>
@@ -189,7 +208,7 @@ function DeckPage({
               <HowTo sections={coaching.shown} lang={lang} />
             </div>
           )}
-          {(coaching.more || exercise.externalUrl) && (
+          {(coaching.more || exercise.externalUrl || chat) && (
             <div className="mt-4 flex flex-wrap gap-2.5">
               {coaching.more && (
                 <button type="button" onClick={() => onAllSteps(exercise.key)} className={styles.more}>
@@ -201,6 +220,12 @@ function DeckPage({
                   {t(lang, "prog.watchDemo")} <span aria-hidden>↗</span>
                 </a>
               )}
+              {chat && (
+                <a href={chat} target="_blank" rel="noopener noreferrer" className={styles.more} data-twa-ask-coach>
+                  <WhatsAppIcon className="size-[18px]" />
+                  {t(lang, "deck.askCoach")}
+                </a>
+              )}
             </div>
           )}
         </div>
@@ -208,6 +233,14 @@ function DeckPage({
       {pill && <div className={styles.pill}>{pill}</div>}
     </section>
   );
+}
+
+/** The first lines stand beside "Hurts?" and not under it: only this far may they move. */
+const BESIDE_PX = 2;
+
+/** Said on the element itself: a scroll is no reason to draw the page again. */
+function hideUnderPill({ currentTarget: el }: UIEvent<HTMLDivElement>) {
+  el.toggleAttribute("data-twa-moved", el.scrollTop > BESIDE_PX);
 }
 
 export default memo(DeckPage);
