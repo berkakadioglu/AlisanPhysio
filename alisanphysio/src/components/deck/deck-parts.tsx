@@ -1,22 +1,28 @@
 "use client";
 
 /** The deck's smaller parts: the stopwatch, the row of tiles, the sheets, the end of a workout. */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Ban, Check, List } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import type { ViewDay } from "@/lib/programme-view";
 import { localDay, trainingWeek } from "@/lib/week";
 import {
+  doneCount,
   isComplete,
+  marksOf,
   notTicked,
+  openAbove,
+  readyToFinish,
   stopwatchMs,
   type ExerciseAsk,
+  type ExerciseMark,
+  type WorkoutInput,
   type WorkoutLogEntry,
   type WorkoutSession,
 } from "@/lib/workout";
 import type { PainReport } from "@/lib/pain";
 import { PainRow } from "@/components/pain/pain-parts";
-import { doseLine, formatClock, nameList } from "@/components/workout/workout-text";
+import { doseLine, formatClock, nameList, partDone } from "@/components/workout/workout-text";
 import Sheet, { SHEET_BUTTON_MAIN, SHEET_BUTTON_QUIET } from "@/components/sheet";
 import WeekDots from "@/components/week-dots";
 import Still from "./still";
@@ -134,14 +140,24 @@ export function Tiles({
   );
 }
 
-/** Every exercise of the day with its tick: any order is fine, and a whole exercise can be ticked here. */
+/** What the foot of the list offers after a tap on a tick, until the next one. */
+type Offer =
+  | { kind: "above"; position: number; count: number }
+  | { kind: "ticked"; count: number; marks: ExerciseMark[] }
+  | { kind: "unticked"; name: string; marks: ExerciseMark[] };
+
+/**
+ * Every exercise of the day with its tick: any order is fine, and a whole
+ * exercise can be ticked here. It opens at the one on the screen.
+ */
 export function AllExercisesSheet({
   lang,
   day,
   asks,
   session,
   onGo,
-  onSet,
+  onAct,
+  onFinish,
   onClose,
 }: {
   lang: Lang;
@@ -149,53 +165,117 @@ export function AllExercisesSheet({
   asks: readonly ExerciseAsk[];
   session: WorkoutSession;
   onGo: (position: number) => void;
-  onSet: (position: number, done: boolean) => void;
+  onAct: (input: WorkoutInput) => WorkoutSession;
+  /** Everything required is done: the big button leads to the finish sheet. */
+  onFinish: () => void;
   onClose: () => void;
 }) {
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const { done, total } = doneCount(session, asks);
+  const ready = readyToFinish(session, asks);
+
+  // The Sheet has opened by now (its own effect runs first): the current exercise in the middle.
+  const listRef = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const row = listRef.current?.querySelector("[aria-current]");
+    const box = row?.closest("[data-twa-scroll]");
+    if (!row || !box) return;
+    const [r, b] = [row.getBoundingClientRect(), box.getBoundingClientRect()];
+    box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+  }, []);
+
+  function tick(position: number) {
+    const ticked = isComplete(session, asks, position);
+    const marks = marksOf(session, [position]);
+    const after = onAct({ type: "setAll", position, done: !ticked });
+    const above = ticked ? [] : openAbove(after, asks, position);
+    if (ticked) setOffer({ kind: "unticked", name: day.exercises[position].name, marks });
+    else setOffer(above.length ? { kind: "above", position, count: above.length } : null);
+  }
+
+  function tickAbove(position: number) {
+    const marks = marksOf(session, openAbove(session, asks, position));
+    onAct({ type: "setAbove", position });
+    setOffer({ kind: "ticked", count: marks.length, marks });
+  }
+
+  function putBack(marks: ExerciseMark[]) {
+    onAct({ type: "putBack", marks });
+    setOffer(null);
+  }
+
+  const one = offer !== null && offer.kind !== "unticked" && offer.count === 1;
+  const words =
+    offer &&
+    (offer.kind === "unticked"
+      ? t(lang, "deck.unticked", { name: offer.name })
+      : t(lang, offer.kind === "ticked" ? "deck.ticked" : one ? "deck.aboveOne" : "deck.above", { n: offer.count }));
+
   return (
-    <Sheet title={day.title} closeLabel={t(lang, "deck.close")} onClose={onClose}>
-      <ul>
+    <Sheet
+      title={day.title}
+      below={<p className="mt-1 text-[15px] text-muted-foreground">{t(lang, "deck.countDone", { n: done, total })}</p>}
+      under={
+        <div aria-hidden className={styles.listBar}>
+          <i style={{ width: `${(done / Math.max(1, total)) * 100}%` }} />
+        </div>
+      }
+      foot={
+        <>
+          <div role="status">
+            {offer && (
+              <div key={`${offer.kind}-${words}`} className={styles.offer} data-twa-offer>
+                <span>{words}</span>
+                <button type="button" onClick={() => (offer.kind === "above" ? tickAbove(offer.position) : putBack(offer.marks))}>
+                  {t(lang, offer.kind !== "above" ? "deck.undo" : one ? "deck.tickItToo" : "deck.tickThemToo")}
+                </button>
+              </div>
+            )}
+          </div>
+          <button type="button" onClick={ready ? onFinish : onClose} className={SHEET_BUTTON_MAIN} data-twa-list-main>
+            {t(lang, ready ? "deck.finishWorkout" : "deck.backToWorkout")}
+          </button>
+        </>
+      }
+      closeLabel={t(lang, "deck.close")}
+      onClose={onClose}
+      pull
+    >
+      <ul ref={listRef} className={styles.list}>
         {day.exercises.map((exercise, i) => {
           const ask = asks[i];
-          const done = isComplete(session, asks, i);
+          const ticks = session.ticks[i] ?? 0;
+          const full = isComplete(session, asks, i);
           const note = ask.off
             ? t(lang, "adjust.off")
             : session.skipped[i]
               ? t(lang, "deck.skipped")
-              : ask.optional
-                ? `${doseLine(lang, ask)} · ${t(lang, "view.optional")}`
-                : doseLine(lang, ask);
+              : [ticks > 0 && !full ? partDone(lang, ask, ticks) : doseLine(lang, ask), ask.optional && t(lang, "view.optional")]
+                  .filter(Boolean)
+                  .join(" · ");
           return (
-            <li key={exercise.key} className="flex items-center gap-3 border-t border-border">
-              <button
-                type="button"
-                onClick={() => onGo(i)}
-                className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand"
-              >
+            <li key={exercise.key} aria-current={i === session.at || undefined} data-twa-done={full || undefined} data-twa-row>
+              <button type="button" onClick={() => onGo(i)}>
                 <span className={styles.rowPicture} data-twa-dim={ask.off || session.skipped[i] || undefined}>
                   <Still videoId={exercise.videoId} vertical={exercise.vertical} lazy />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{exercise.name}</span>
-                  <span className="block text-sm text-muted-foreground">{note}</span>
+                  <b>{exercise.name}</b>
+                  <small>{note}</small>
                 </span>
               </button>
               <button
                 type="button"
-                aria-pressed={done}
+                aria-pressed={full}
                 aria-label={`${t(lang, "deck.markDone")}: ${exercise.name}`}
                 disabled={ask.off}
-                onClick={() => onSet(i, !done)}
-                className="grid size-12 flex-none place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand disabled:invisible"
+                onClick={() => tick(i)}
+                className={styles.tick}
+                data-twa-tick
               >
-                <span
-                  aria-hidden
-                  className={`grid size-7 place-items-center rounded-full border-2 transition ${
-                    done ? "border-play-badge bg-play-badge text-play-badge-fg" : "border-subtle-foreground text-transparent"
-                  }`}
-                >
-                  <Check strokeWidth={3.2} className="size-[17px]" />
-                </span>
+                <i aria-hidden style={{ "--p": `${(Math.min(ticks, ask.units) / ask.units) * 100}%` } as CSSProperties}>
+                  <Check strokeWidth={3.2} />
+                </i>
               </button>
             </li>
           );

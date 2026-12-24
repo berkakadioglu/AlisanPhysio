@@ -54,6 +54,11 @@ export function doseLine(lang: Lang, ask: ExerciseAsk): string {
   return what || t(lang, "deck.ownPace");
 }
 
+/** A half-done exercise in the list: "1 of 3 sets done", or its sides when the timer asks for each. */
+export function partDone(lang: Lang, ask: ExerciseAsk, ticks: number): string {
+  return t(lang, ask.timedSides === 2 ? "deck.sidesDone" : "deck.setsDone", { n: Math.min(ticks, ask.units), total: ask.units });
+}
+
 /** m:ss, or h:mm:ss from an hour on. Counting down rounds up (never 0:00 before it is done). */
 export function formatClock(ms: number, roundUp = false): string {
   const total = Math.max(0, roundUp ? Math.ceil(ms / 1000) : Math.floor(ms / 1000));

@@ -430,10 +430,11 @@ function DeckBody({
             setSheet(null);
             go(position);
           }}
-          onSet={(position, done) => {
-            if (done) onGesture();
-            act(dayIndex, { type: "setAll", position, done });
+          onAct={(input) => {
+            if (input.type !== "setAll" || input.done) onGesture();
+            return act(dayIndex, input);
           }}
+          onFinish={askFinish}
           onClose={() => setSheet(null)}
         />
       )}
@@ -471,7 +472,7 @@ function DeckBody({
         />
       )}
       {steps && (
-        <Sheet title={steps.name} closeLabel={t(lang, "deck.close")} onClose={() => setSheet(null)}>
+        <Sheet title={steps.name} closeLabel={t(lang, "deck.close")} onClose={() => setSheet(null)} pull>
           <AllSteps lang={lang} exercise={steps} />
         </Sheet>
       )}

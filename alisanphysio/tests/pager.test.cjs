@@ -116,3 +116,13 @@ test("a quick finger on a busy phone: two moments are enough, and none of its wa
   assert.match(hook, /const onUp = [^{]*\{\s*onPointerMove\(event\);/, "where it was lifted counts too");
   assert.equal(P.swipeStep(-50, W, P.endSpeed([[0, 0]], -50, 80)), 1);
 });
+
+test("a sheet pulled down by its head: 90 px, or a flick", () => {
+  assert.equal(P.pullCloses(91, 0), true);
+  assert.equal(P.pullCloses(90, 0), false);
+  assert.equal(P.pullCloses(40, 0.6), true);
+  assert.equal(P.pullCloses(30, 3), false, "a tap that slipped");
+  assert.equal(P.pullCloses(60, 0.3), false, "slow");
+  assert.equal(P.pullCloses(60, -1), false, "pushed back up");
+  assert.deepEqual(P.sampled([[0, 0], [100, 5], [200, 9]], [210, 12]), [[200, 9], [210, 12]], "only the last 110 ms are kept");
+});

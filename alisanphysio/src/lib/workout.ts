@@ -254,6 +254,10 @@ export type WorkoutAction =
   | { type: "undo"; position: number; now: number }
   /** The check in the list of all exercises: everything ticked, or nothing. */
   | { type: "setAll"; position: number; done: boolean; now: number }
+  /** "Tick them too" in the list: the open ones above (openAbove), all at once. */
+  | { type: "setAbove"; position: number; now: number }
+  /** "Undo" in the list: these exercises are exactly what they were (marksOf). */
+  | { type: "putBack"; marks: readonly ExerciseMark[]; now: number }
   /** Another exercise on the screen. */
   | { type: "go"; position: number; now: number }
   /** "Skip this exercise" on an optional one, or on any that hurts. */
@@ -268,6 +272,13 @@ export type WorkoutAction =
   | { type: "leave"; now: number }
   /** Finish and save, with "Mark the rest as done too" or without. */
   | { type: "finish"; markRest: boolean; now: number };
+
+/** What one exercise had: to bring it back after a tap in the list. */
+export interface ExerciseMark {
+  position: number;
+  ticks: number;
+  skipped: boolean;
+}
 
 /** An action as the screens send it; its time is added where it is applied. */
 export type WorkoutInput = WorkoutAction extends infer A ? (A extends { now: number } ? Omit<A, "now"> : never) : never;
@@ -306,6 +317,22 @@ export const isSettled = (s: WorkoutSession, asks: readonly RecordAsk[], i: numb
 /** Still open today: required, not fully ticked, and not left out because it hurt. In order. */
 export const notTicked = (s: WorkoutSession, asks: readonly RecordAsk[]): number[] =>
   asks.map((_, i) => i).filter((i) => isRequired(asks, i) && !s.skipped[i] && !isComplete(s, asks, i));
+
+/** The open ones above an exercise in the list. Optional ones and those that were skipped, by whomever, are not missing. */
+export const openAbove = (s: WorkoutSession, asks: readonly RecordAsk[], position: number): number[] =>
+  notTicked(s, asks).filter((i) => i < position);
+
+export const marksOf = (s: WorkoutSession, positions: readonly number[]): ExerciseMark[] =>
+  positions.map((position) => ({ position, ticks: s.ticks[position] ?? 0, skipped: Boolean(s.skipped[position]) }));
+
+/** "12 of 23 exercises done": every exercise of the day but those Alişan skipped. */
+export function doneCount(s: WorkoutSession, asks: readonly RecordAsk[]): { done: number; total: number } {
+  const counted = asks.map((_, i) => i).filter((i) => !asks[i].off);
+  return { done: counted.filter((i) => isComplete(s, asks, i)).length, total: counted.length };
+}
+
+/** Something was done and nothing required is left: the list offers Finish. */
+export const readyToFinish = (s: WorkoutSession, asks: readonly RecordAsk[]): boolean => hasTicks(s) && notTicked(s, asks).length === 0;
 
 /**
  * Where the set button leads once `from` is settled: the first unsettled
@@ -467,6 +494,21 @@ export function workoutStep(session: WorkoutSession, action: WorkoutAction, asks
       const count = done ? asks[position].units : 0;
       if (s.ticks[position] === count && !s.skipped[position]) return s;
       return setTicks(done ? running(s, now) : s, position, count, now);
+    }
+
+    case "setAbove": {
+      const open = openAbove(s, asks, action.position);
+      return open.length ? open.reduce((next, i) => setTicks(next, i, asks[i].units, now), running(s, now)) : s;
+    }
+
+    case "putBack": {
+      const marks = action.marks.filter(({ position, ticks, skipped }) => {
+        if (!inRange(asks, position) || asks[position].off || ticks < 0 || ticks > asks[position].units) return false;
+        return s.ticks[position] !== ticks || s.skipped[position] !== skipped;
+      });
+      if (marks.length === 0) return s;
+      const back = marks.reduce((next, { position, ticks }) => setTicks(next, position, ticks, now), s);
+      return { ...back, skipped: back.skipped.map((v, i) => marks.find((m) => m.position === i)?.skipped ?? v) };
     }
 
     case "go": {

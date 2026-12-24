@@ -214,3 +214,37 @@ test("the deck calms down when the phone asks for less motion, and uses the them
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.deck,\s*\.deck \* \{\s*animation: none !important;\s*transition: none !important;/);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i);
 });
+
+test("the list of all exercises: the count, half-done sets, the current one marked, the big button", () => {
+  const { AllExercisesSheet } = require("../src/components/deck/deck-parts.tsx");
+  const { partDone } = require("../src/components/workout/workout-text.ts");
+  const [day] = viewDays([{ title: "Upper body", exercises: [raw("Press", null), raw("Row", null, { reps: "10", instructions: "OPTIONAL!!!" }), raw("Curl", null)] }], "en");
+  const asks = day.exercises.map(W.exerciseAsk);
+  const html = (session, lang = "en") =>
+    renderToString(React.createElement(AllExercisesSheet, { lang, day, asks, session, onGo() {}, onAct: () => session, onFinish() {}, onClose() {} })).replace(/<!-- -->/g, "");
+  let s = W.workoutStep(W.newSession(asks), { type: "tick", position: 0, now: T0 }, asks);
+  s = W.workoutStep(s, { type: "go", position: 2, now: T0 }, asks);
+  const half = html(s);
+  assert.match(half, /0 of 3 exercises done/);
+  assert.match(half, /1 of 3 sets done/);
+  assert.match(half, /--p:33\.33/);
+  assert.match(half, /3 × 10 reps · Optional/);
+  assert.match(half, /Back to workout/);
+  assert.equal(half.match(/aria-current="true"/g).length, 1);
+  assert.match(half, /aria-current="true"[^>]*>(?:(?!<li).)*Curl/s, "the exercise on the screen");
+  for (const position of [0, 2]) s = W.workoutStep(s, { type: "setAll", position, done: true, now: T0 }, asks);
+  assert.match(html(s), /2 of 3 exercises done[\s\S]*Finish workout/, "the optional one does not hold it up");
+  assert.match(html(s, "tr"), /2\/3 hareket tamam[\s\S]*Antrenmanı bitir/);
+  assert.equal(partDone("en", askOf(null, "30 sec each side"), 1), "1 of 2 sides done");
+  assert.equal(partDone("tr", askOf(3, "10"), 2), "2/3 set tamam");
+});
+
+test("a sheet's title and X stay at the top and its foot at the bottom, only the middle scrolls", () => {
+  const Sheet = require("../src/components/sheet.tsx").default;
+  const html = renderToString(React.createElement(Sheet, { title: "All steps", closeLabel: "Close", onClose() {}, foot: "foot" }, "text"));
+  assert.match(html, /twa-sheet__head[\s\S]*aria-label="Close"[\s\S]*twa-sheet__body[^>]*>text<\/div><div class="twa-sheet__foot">foot/);
+  const css = read("app/globals.css");
+  assert.match(/\.twa-sheet \{([^}]*)\}/.exec(css)[1], /overflow: hidden/);
+  assert.match(/\.twa-sheet__body \{([^}]*)\}/.exec(css)[1], /overflow-y: auto/);
+  assert.match(css, /\.twa-sheet\[open\] \{\s*display: flex;/, "a closed dialog stays hidden");
+});

@@ -12,7 +12,7 @@
  * that is still going is finished at once when the next one begins.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { DECIDE_PX, endSpeed, FLICK_MS, followed, MOVE_MS, NO_WHEEL, swipeAxis, swipeStep, wheelStep, type Sample } from "@/lib/pager";
+import { DECIDE_PX, endSpeed, followed, MOVE_MS, NO_WHEEL, sampled, swipeAxis, swipeStep, wheelStep, type Sample } from "@/lib/pager";
 
 export const prefersStill = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
@@ -126,7 +126,7 @@ export function usePager({
       }
       const { count } = now.current;
       d.dx = followed(dx - d.from, el.clientWidth, { first: shown.current === 0, last: shown.current === count - 1 });
-      d.samples = [...d.samples.filter(([t]) => event.timeStamp - t < FLICK_MS), [event.timeStamp, d.dx]];
+      d.samples = sampled(d.samples, [event.timeStamp, d.dx]);
       el.style.setProperty("--dx", `${d.dx}px`);
     };
     const onUp = (event: PointerEvent) => {

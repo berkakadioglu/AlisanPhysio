@@ -34,6 +34,9 @@ export function followed(dx: number, width: number, { first, last }: { first: bo
 /** Where the page was at a moment of the gesture. */
 export type Sample = readonly [at: number, dx: number];
 
+/** What endSpeed needs of the gesture so far, with its newest moment. */
+export const sampled = (samples: readonly Sample[], next: Sample): Sample[] => [...samples.filter(([at]) => next[0] - at < FLICK_MS), next];
+
 /** Its speed when the finger let go, in px per ms; 0 for a finger that had stopped. */
 export function endSpeed(samples: readonly Sample[], dx: number, now: number): number {
   const from = samples.find(([at]) => now - at < FLICK_MS);
@@ -72,3 +75,8 @@ export function wheelStep(state: WheelState, dx: number, dy: number, now: number
   const turns = !before.spent && Math.abs(sum) >= WHEEL_PX;
   return { state: { last: now, sum, spent: before.spent || turns }, mine: true, step: turns ? (sum > 0 ? 1 : -1) : 0 };
 }
+
+/** A sheet pulled down by its head goes past this, or with a flick (`speed` as in endSpeed). */
+export const PULL_PX = 90;
+
+export const pullCloses = (way: number, speed: number): boolean => way > PULL_PX || (way > 30 && speed > 0.5);

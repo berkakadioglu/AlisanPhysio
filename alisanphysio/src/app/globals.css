@@ -261,20 +261,66 @@ body {
   max-height: 94dvh;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border: 0;
   border-radius: 24px 24px 0 0;
   background: var(--surface);
   color: var(--text);
+  transform: translateY(var(--y, 0));
   animation: twa-sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* The head and the foot stay, what is between them scrolls. */
+.twa-sheet[open] {
+  display: flex;
+  flex-direction: column;
 }
 .twa-sheet::backdrop {
   background: var(--scrim);
   animation: twa-fade-in 0.2s;
 }
+.twa-sheet__head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 20px 14px;
+}
 .twa-sheet__body {
-  padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.twa-sheet__foot {
+  flex: none;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+}
+.twa-sheet__body:has(+ .twa-sheet__foot) {
+  padding-bottom: 0;
+}
+/* A sheet that can be pulled down by its head says so (phones). */
+@media (max-width: 639px) {
+  .twa-sheet[data-twa-pull] .twa-sheet__head {
+    padding-top: 24px;
+    touch-action: none;
+  }
+  .twa-sheet[data-twa-pull] .twa-sheet__head::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    width: 40px;
+    height: 5px;
+    margin-left: -20px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+  }
+  .twa-sheet[data-twa-let-go] {
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 @media (min-width: 640px) {
   .twa-sheet {
@@ -285,8 +331,14 @@ body {
     margin: auto;
     border-radius: 24px;
   }
+  .twa-sheet__head {
+    padding: 24px 24px 14px;
+  }
   .twa-sheet__body {
-    padding: 24px;
+    padding: 0 24px 24px;
+  }
+  .twa-sheet__foot {
+    padding: 12px 20px 20px;
   }
 }
 @keyframes twa-sheet-in {
@@ -304,6 +356,7 @@ body {
   .twa-sheet,
   .twa-sheet::backdrop {
     animation: none;
+    transition: none;
   }
 }
 

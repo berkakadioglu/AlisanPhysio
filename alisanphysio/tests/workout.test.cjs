@@ -42,6 +42,7 @@ const {
   WORKOUT_AUTO_CLOSE_MS,
   WORKOUT_LOG_MAX,
 } = require("../src/lib/workout.ts");
+const W = require("../src/lib/workout.ts");
 
 const T0 = 1_700_000_000_000;
 const MIN = 60_000;
@@ -500,4 +501,49 @@ test("session storage: another day, another version, a broken shape or a finishe
   const noTimer = parse({ ...raw, timer: { position: 0, phase: "run", baseMs: 0, since: T0 } });
   assert.equal(noTimer.timer, null, "the exercise is not timed any more");
   assert.equal(hasTicks(noTimer), true);
+});
+
+test("the list, ticking the ones above: only what is missing, all at once, and half-done ones are finished", () => {
+  const { openAbove, doneCount, readyToFinish } = W;
+  const asks = [...DAY.slice(0, 5), { ...DAY[5], off: true }, { ...DAY[1], name: "Row" }, { ...DAY[0], name: "Curl" }].map(exerciseAsk);
+  let s = tick(newSession(asks), 0, T0, asks); // 0: 1 of 3 sets
+  s = act(s, { type: "skip", position: 1, hurts: true, now: T0 }, asks); // 1: hurt, skipped by the client
+  s = act(s, { type: "setAll", position: 7, done: true, now: T0 + MIN }, asks);
+  assert.deepEqual(openAbove(s, asks, 7), [0, 2, 3, 6], "not the skipped (1), the optional (4), nor Alişan's (5)");
+  assert.deepEqual(openAbove(s, asks, 0), []);
+  assert.deepEqual(doneCount(s, asks), { done: 1, total: 7 }, "what Alişan skipped does not count");
+  assert.equal(readyToFinish(s, asks), false);
+
+  const all = act(s, { type: "setAbove", position: 7, now: T0 + 2 * MIN }, asks);
+  assert.deepEqual(all.ticks, [3, 0, 2, 1, 0, 0, 1, 3]);
+  assert.equal(all.skipped[1], true);
+  assert.equal(all.lastTickAt, T0 + 2 * MIN);
+  assert.equal(readyToFinish(all, asks), true, "the optional one never holds it up");
+  assert.equal(act(all, { type: "setAbove", position: 7, now: T0 + 3 * MIN }, asks), all, "nothing left: the same object");
+  assert.equal(readyToFinish(newSession([asks[4]]), [asks[4]]), false, "nothing done: nothing to finish");
+});
+
+test("the list, Undo: exactly what was there comes back, also 1 of 3 sets or a skip", () => {
+  const { openAbove, marksOf } = W;
+  let s = tick(newSession(ASKS), 0, T0);
+  s = act(s, { type: "skip", position: 4, now: T0 });
+  s = act(s, { type: "setAll", position: 5, done: true, now: T0 });
+  const marks = marksOf(s, openAbove(s, ASKS, 5));
+  assert.deepEqual(marks.map((m) => [m.position, m.ticks]), [[0, 1], [1, 0], [2, 0], [3, 0]]);
+  const back = act(act(s, { type: "setAbove", position: 5, now: T0 + 1 }), { type: "putBack", marks, now: T0 + 2 });
+  assert.deepEqual([back.ticks, back.skipped], [s.ticks, s.skipped]);
+  assert.equal(back.lastTickAt, T0 + 2, "bringing it back is the newest thing that happened");
+
+  // A whole one is unticked, a skipped one with one set is ticked: each comes back as it was.
+  const none = act(s, { type: "setAll", position: 5, done: false, now: T0 + 3 });
+  assert.equal(act(none, { type: "putBack", marks: marksOf(s, [5]), now: T0 + 4 }).ticks[5], 1);
+  const hurt = act(s, { type: "skip", position: 0, hurts: true, now: T0 + 3 });
+  const ticked = act(hurt, { type: "setAll", position: 0, done: true, now: T0 + 4 });
+  assert.deepEqual([ticked.ticks[0], ticked.skipped[0]], [3, false]);
+  const again = act(ticked, { type: "putBack", marks: marksOf(hurt, [0]), now: T0 + 5 });
+  assert.deepEqual([again.ticks[0], again.skipped[0]], [1, true]);
+
+  assert.equal(act(s, { type: "putBack", marks: marksOf(s, [0, 5]), now: T0 }), s, "nothing to bring back");
+  for (const bad of [{ position: 9, ticks: 1, skipped: false }, { position: 0, ticks: 4, skipped: false }, { position: 0, ticks: -1, skipped: false }])
+    assert.equal(act(s, { type: "putBack", marks: [bad], now: T0 }), s, JSON.stringify(bad));
 });
