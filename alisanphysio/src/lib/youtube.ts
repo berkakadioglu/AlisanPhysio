@@ -122,13 +122,14 @@ export function youtubePlayerUrl(id: string): string {
 /**
  * The workout deck's ONE player: created once per visit, then given one video
  * after the other over the IFrame API (`enablejsapi`, `origin`), because a new
- * iframe per exercise starts slowly and flashes black. Muted, since iOS lets an
- * iframe start by itself only without sound, and inline. YouTube's own control
+ * iframe per exercise starts slowly and flashes black. It never starts by
+ * itself: the client's tap does (linkYouTubePlayer). Muted, so it leaves their
+ * music alone and iOS lets the page start it, and inline. YouTube's own control
  * bar stays: nothing of ours is ever drawn over it. `origin` is the page's own
  * origin, never a path.
  */
-export function youtubeDeckUrl(id: string, origin: string, autoplay: boolean): string {
-  return `${youtubeEmbedUrl(id)}?autoplay=${autoplay ? 1 : 0}&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+export function youtubeDeckUrl(id: string, origin: string): string {
+  return `${youtubeEmbedUrl(id)}?autoplay=0&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
 }
 
 /** The origin the nocookie player posts from, and the only one we post to. */
@@ -149,7 +150,7 @@ export type YouTubePlayerUpdate = {
   muted?: boolean;
   /** The video can't play here: removed, private, or not allowed in other sites (2, 5, 100, 101, 150, 153). */
   error?: number;
-  /** The browser refused to start it by itself (Low Power Mode, or sound without a tap). */
+  /** The browser refused to start it (Low Power Mode). */
   autoplayBlocked?: boolean;
 };
 
@@ -212,10 +213,10 @@ const LOOP_BEFORE_END_S = 0.4;
 
 /** A live link to the deck's player iframe (see linkYouTubePlayer). */
 export type YouTubePlayerLink = {
-  /** Another video in the same player; it starts by itself. */
-  load(id: string): void;
-  play(): void;
-  pause(): void;
+  /** The client tapped: this video plays, without sound. */
+  start(id: string): void;
+  /** Silent and still, whatever it was doing or about to do. */
+  stop(): void;
   disconnect(): void;
 };
 
@@ -224,13 +225,15 @@ export type YouTubePlayerLink = {
  * the IFrame API's postMessage protocol, without YouTube's script: it knocks
  * with {"event":"listening"} until the player answers, then the player posts
  * its state and accepts {"event":"command","func":…}. Only messages from the
- * nocookie origin AND this iframe's window count. What is asked before the
- * player listens is kept (the latest only) and sent once it does.
+ * nocookie origin AND this iframe's window count. A start asked before the
+ * player listens is kept and sent once it does, unless it was stopped meanwhile.
  *
+ * It plays between start() and stop() and at no other time: a video that was
+ * still loading when it was stopped is paused the moment it begins. Every
+ * start is without sound, also when the viewer turned it on for the one before.
  * Looping is ours: `loop=1` knows only the first video, so the video goes back
- * to its start just before it ends. A start the browser refuses because the
- * viewer had turned the sound on is tried once more without sound; any other
- * refusal is the caller's to show. `win` is injectable for tests.
+ * to its start just before it ends. A start the browser refuses is the
+ * caller's to show. `win` is injectable for tests.
  */
 export function linkYouTubePlayer(
   iframe: HTMLIFrameElement,
@@ -238,13 +241,11 @@ export function linkYouTubePlayer(
   win: Window = window,
 ): YouTubePlayerLink {
   let ready = false;
-  let pendingId: string | null = null;
-  let pendingPlay: boolean | null = null;
-  let muted = true;
+  let wanted: string | null = null; // what the client asked for; null = nothing plays
+  let current: string | null = null; // the video in the player
   let state = -1;
   let duration = 0;
   let rewound = false; // sent back to the start, not yet reported there
-  let retriedMuted = false; // once per video
   let timer: number | undefined; // win.setInterval's id
   let tries = 0;
 
@@ -254,29 +255,35 @@ export function linkYouTubePlayer(
       YOUTUBE_PLAYER_ORIGIN,
     );
   const command = (func: string, args: unknown[] = []) => post({ event: "command", func, args });
-  const applyLoad = (id: string) => {
+  const play = (id: string) => {
+    command("mute");
+    if (id === current) return command("playVideo");
+    current = id;
     duration = 0;
     rewound = false;
-    retriedMuted = false;
     command("loadVideoById", [id]);
   };
-  const applyPlay = (playing: boolean) => command(playing ? "playVideo" : "pauseVideo");
-  const stop = () => {
+  const quiet = () => {
+    command("pauseVideo");
+    command("mute");
+  };
+  const stopKnocking = () => {
     if (timer !== undefined) win.clearInterval(timer);
     timer = undefined;
   };
   const listen = () => {
-    stop();
+    stopKnocking();
     tries = 0;
     post({ event: "listening" });
     timer = win.setInterval(() => {
-      if (ready || ++tries > LISTEN_TRIES) return stop();
+      if (ready || ++tries > LISTEN_TRIES) return stopKnocking();
       post({ event: "listening" });
     }, LISTEN_EVERY_MS);
   };
   // A (re)loaded player is a new player: knock again.
   const onLoad = () => {
     ready = false;
+    current = null;
     listen();
   };
   const onMessage = (e: MessageEvent) => {
@@ -285,20 +292,20 @@ export function linkYouTubePlayer(
     if (!update) return;
     if (!ready) {
       ready = true;
-      stop();
+      stopKnocking();
+      current = update.videoId ?? null;
       // Events are opt-in; these two say what the state alone does not.
       command("addEventListener", ["onAutoplayBlocked"]);
       command("addEventListener", ["onError"]);
-      if (pendingId !== null) applyLoad(pendingId);
-      if (pendingPlay !== null) applyPlay(pendingPlay);
-      pendingId = null;
-      pendingPlay = null;
+      if (wanted !== null) play(wanted);
     }
-    if (update.muted !== undefined) muted = update.muted;
     if (update.playerState !== undefined) state = update.playerState;
     if (update.duration !== undefined) duration = update.duration;
 
-    if (update.playerState === 0) {
+    if (wanted === null) {
+      // It was still loading when it was stopped, or a headset's button started it.
+      if (update.playerState === 1) quiet();
+    } else if (update.playerState === 0) {
       command("seekTo", [0, true]);
       command("playVideo");
     } else if (update.currentTime !== undefined && duration > 1) {
@@ -307,13 +314,6 @@ export function linkYouTubePlayer(
         rewound = true;
         command("seekTo", [0, true]);
       }
-    }
-    if (update.autoplayBlocked && !muted && !retriedMuted) {
-      retriedMuted = true;
-      muted = true;
-      command("mute");
-      command("playVideo");
-      return;
     }
     onUpdate(update);
   };
@@ -326,21 +326,16 @@ export function linkYouTubePlayer(
   if (iframe.contentDocument === null) listen();
 
   return {
-    load(id) {
-      if (ready) return applyLoad(id);
-      pendingId = id;
-      pendingPlay = null;
+    start(id) {
+      wanted = id;
+      if (ready) play(id);
     },
-    play() {
-      if (ready) applyPlay(true);
-      else pendingPlay = true;
-    },
-    pause() {
-      if (ready) applyPlay(false);
-      else pendingPlay = false;
+    stop() {
+      wanted = null;
+      if (ready) quiet();
     },
     disconnect() {
-      stop();
+      stopKnocking();
       win.removeEventListener("message", onMessage);
       iframe.removeEventListener("load", onLoad);
     },

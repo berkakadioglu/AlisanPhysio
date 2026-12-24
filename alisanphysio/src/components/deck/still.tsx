@@ -3,8 +3,7 @@
 /**
  * An exercise's picture: its video's still, or a drawn tile (khaki, a
  * dumbbell, the name) when it has no video or the still can't be loaded.
- * Never a play badge: the video starts by itself. `size` picks the file:
- * "small" for tiles and lists, "large" for the stage.
+ * `size` picks the file: "small" for tiles and lists, "large" for the stage.
  */
 import { useState } from "react";
 import { youtubeListThumb, youtubeThumb } from "@/lib/youtube";

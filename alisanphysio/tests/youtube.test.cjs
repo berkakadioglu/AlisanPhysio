@@ -134,13 +134,12 @@ test("a video's shape: only a Shorts link says it is vertical, and storing it ke
 
 test("the deck's player URL: muted, inline, the IFrame API, the page's origin only; YouTube's own controls stay", () => {
   const { youtubeDeckUrl } = require("../src/lib/youtube.ts");
-  const u = new URL(youtubeDeckUrl(V, "https://www.trainwithalisan.com", true));
+  const u = new URL(youtubeDeckUrl(V, "https://www.trainwithalisan.com"));
   assert.equal(u.hostname, "www.youtube-nocookie.com");
   assert.equal(u.pathname, `/embed/${V}`);
   assert.deepEqual(Object.fromEntries(u.searchParams), {
-    autoplay: "1", mute: "1", playsinline: "1", rel: "0", enablejsapi: "1", origin: "https://www.trainwithalisan.com",
-  });
-  assert.equal(new URL(youtubeDeckUrl(V, "http://localhost:3000", false)).searchParams.get("autoplay"), "0", "prepared, not started");
+    autoplay: "0", mute: "1", playsinline: "1", rel: "0", enablejsapi: "1", origin: "https://www.trainwithalisan.com",
+  }, "prepared, never started by its address");
 });
 
 test("default player URL is unchanged (admin editor, library): no controls=0, no API, not muted", () => {
@@ -249,49 +248,73 @@ test("linkYouTubePlayer knocks with 'listening' after load until the player answ
   assert.equal(q.knocks(), 1, "already on YouTube's page: knocks at once");
 });
 
-test("linkYouTubePlayer: another exercise loads another video into the same player; play and pause", () => {
+test("linkYouTubePlayer: nothing plays before a start; the prepared video plays, another one is loaded into the same player", () => {
+  const p = fakePlayer();
+  p.load();
+  p.say(MSG.initial); // prepared with V
+  assert.deepEqual(p.commands(), SUBSCRIBE, "prepared only");
+  p.link.start(V);
+  p.link.stop();
+  p.link.start(W);
+  p.link.stop();
+  p.link.start(W);
+  assert.deepEqual(p.commands().slice(2), [
+    ["mute"], ["playVideo"], ["pauseVideo"], ["mute"],
+    ["mute"], ["loadVideoById", W], ["pauseVideo"], ["mute"],
+    ["mute"], ["playVideo"],
+  ]);
+});
+
+test("linkYouTubePlayer: a stopped video stays stopped: one that was still loading, or that a headset starts, is paused at once", () => {
   const p = fakePlayer();
   p.load();
   p.say(MSG.initial);
-  p.link.load(W);
-  p.link.pause();
-  p.link.play();
-  assert.deepEqual(p.commands().slice(2), [["loadVideoById", W], ["pauseVideo"], ["playVideo"]]);
+  p.link.start(W);
+  p.link.stop();
+  const sent = p.commands().length;
+  p.say(MSG.playing); // the load was on its way
+  assert.deepEqual(p.commands().slice(sent), [["pauseVideo"], ["mute"]]);
+  p.say(MSG.ended);
+  p.say(at(14.9));
+  assert.equal(p.commands().length, sent + 2, "and it does not loop");
+  p.link.start(W);
+  p.say(MSG.playing);
+  assert.deepEqual(p.commands().slice(-2), [["mute"], ["playVideo"]], "the next tap plays");
 });
 
 test("linkYouTubePlayer: what is asked before the player answers is sent once it does (the latest only)", () => {
   const p = fakePlayer();
   p.load();
-  p.link.play();
-  p.link.load("AAAAAAAAAAA");
-  p.link.load(W);
+  p.link.start("AAAAAAAAAAA");
+  p.link.start(W);
   assert.deepEqual(p.commands(), [], "nothing reaches a player that is not listening yet");
   p.say(MSG.ready);
-  assert.deepEqual(p.commands(), [...SUBSCRIBE, ["loadVideoById", W]], "loading starts it: no extra play");
+  assert.deepEqual(p.commands(), [...SUBSCRIBE, ["mute"], ["loadVideoById", W]], "loading starts it: no extra play");
   p.say(MSG.playing);
-  assert.equal(p.commands().length, 3, "sent once");
+  assert.equal(p.commands().length, 4, "sent once");
 
   const q = fakePlayer();
   q.load();
-  q.link.play();
-  q.link.pause();
+  q.link.start(W);
+  q.link.stop();
   q.say(MSG.ready);
-  assert.deepEqual(q.commands().slice(2), [["pauseVideo"]]);
+  assert.deepEqual(q.commands(), SUBSCRIBE, "swiped away before the player was there: it never starts");
 });
 
 test("linkYouTubePlayer: the video loops by going back just before its end, once per round; the end itself also restarts it", () => {
   const p = fakePlayer();
   p.load();
   p.say(MSG.initial);
+  p.link.start(V);
   p.say(MSG.playing); // 15 s long
   p.say(at(14.5));
-  assert.equal(p.commands().length, 2, "not yet");
+  assert.equal(p.commands().length, 4, "not yet");
   p.say(at(14.7));
   p.say(at(14.9));
-  assert.deepEqual(p.commands().slice(2), [["seekTo", 0, true]], "once, while the player still reports the old time");
+  assert.deepEqual(p.commands().slice(4), [["seekTo", 0, true]], "once, while the player still reports the old time");
   p.say(at(0.1));
   p.say(at(14.8));
-  assert.equal(p.commands().length, 4, "and again in the next round");
+  assert.equal(p.commands().length, 6, "and again in the next round");
   p.say(MSG.ended);
   assert.deepEqual(p.commands().slice(-2), [["seekTo", 0, true], ["playVideo"]]);
 });
@@ -308,26 +331,19 @@ test("linkYouTubePlayer: only the nocookie origin AND this iframe's window are h
   assert.equal(p.timers.size, 1, "still knocking: none of those was our player");
 });
 
-test("linkYouTubePlayer: a start refused because the sound is on is tried once without; any other refusal is told", () => {
+test("linkYouTubePlayer: every start is without sound, also when the viewer had turned it on; a refusal is told", () => {
   const p = fakePlayer();
   p.load();
   p.say(MSG.initial);
+  p.link.start(V);
+  p.say(MSG.playing);
   p.say(MSG.unmuted); // the viewer turned the sound on
-  p.link.load(W);
-  p.say(MSG.blocked);
-  assert.deepEqual(p.commands().slice(-2), [["mute"], ["playVideo"]]);
-  assert.equal(p.updates.some((u) => u.autoplayBlocked), false, "handled here");
+  p.link.start(W); // straight on to another one, without a stop in between
+  assert.deepEqual(p.commands().slice(-2), [["mute"], ["loadVideoById", W]], "silent before it loads");
   const sent = p.commands().length;
-  p.say(MSG.blocked); // refused without sound too (Low Power Mode)
-  assert.equal(p.commands().length, sent, "no loop");
+  p.say(MSG.blocked); // Low Power Mode
+  assert.equal(p.commands().length, sent, "no second try");
   assert.equal(p.updates.at(-1).autoplayBlocked, true, "the page is told");
-
-  const q = fakePlayer();
-  q.load();
-  q.say(MSG.initial);
-  q.say(MSG.blocked);
-  assert.deepEqual(q.commands(), SUBSCRIBE);
-  assert.equal(q.updates.at(-1).autoplayBlocked, true);
 });
 
 test("linkYouTubePlayer: a video that can't play here is told, and the player takes the next one", () => {
@@ -336,7 +352,7 @@ test("linkYouTubePlayer: a video that can't play here is told, and the player ta
   p.say(MSG.initial);
   p.say(MSG.refusedVideo);
   assert.equal(p.updates.at(-1).error, 150);
-  p.link.load(W);
+  p.link.start(W);
   assert.deepEqual(p.commands().slice(-1), [["loadVideoById", W]]);
 });
 
@@ -346,7 +362,7 @@ test("linkYouTubePlayer: a reloaded player is knocked again; disconnect stops ev
   p.say(MSG.ready);
   p.load(); // the iframe navigated again
   assert.equal(p.timers.size, 1);
-  p.link.load(W);
+  p.link.start(W);
   assert.deepEqual(p.commands(), SUBSCRIBE, "waits for the new player");
   p.say(MSG.ready);
   assert.deepEqual(p.commands().slice(-1), [["loadVideoById", W]]);

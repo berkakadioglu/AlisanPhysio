@@ -8,9 +8,11 @@
  *
  * The body (bar, tiles, pages, set button) is made new for every day; the
  * player is its sibling and lies over the place the page leaves for it
- * (deck.module.css keeps both in the same variables).
+ * (deck.module.css keeps both in the same variables). A video plays from the
+ * client's tap until anything else happens: a swipe, another exercise, a
+ * sheet, Finish, the days, the page in the background.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import type { ViewDay } from "@/lib/programme-view";
@@ -24,7 +26,7 @@ import Sheet from "@/components/sheet";
 import { beep } from "./beep";
 import DeckDock from "./deck-dock";
 import DeckPage, { AllSteps } from "./deck-page";
-import DeckPlayer from "./deck-player";
+import DeckPlayer, { type VideoTap } from "./deck-player";
 import { AllExercisesSheet, FinishedScreen, FinishSheet, Stopwatch, Tiles } from "./deck-parts";
 import { useModalLayer } from "./use-modal-layer";
 import { usePager } from "./use-pager";
@@ -34,6 +36,8 @@ const TIMER_MS = 200;
 const TOAST_MS = 6000;
 const NOTICE_MS = 3000;
 const NO_REPORTS: never[] = [];
+
+type OpenSheet = { kind: "all" | "finish" } | { kind: "steps"; key: string } | { kind: "pain"; position: number; words: boolean };
 
 export default function Deck({
   lang,
@@ -64,7 +68,6 @@ export default function Deck({
   const rootRef = useRef<HTMLDivElement>(null);
   /** The day in the layer: it stays while the layer fades out. */
   const [dayIndex, setDayIndex] = useState(open);
-  const [moving, setMoving] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [finished, setFinished] = useState<{ entry: WorkoutLogEntry; session: WorkoutSession } | null>(null);
 
@@ -74,7 +77,6 @@ export default function Deck({
     if (open !== null) {
       setDayIndex(open);
       setFinished(null);
-      setMoving(false);
     }
   }
 
@@ -83,10 +85,24 @@ export default function Deck({
   const at = session?.at ?? 0;
   const exercise = day?.exercises[at];
 
-  // Another number for every exercise shown: the player answers for this one only.
-  const place = `${open}:${at}`;
-  const [visit, setVisit] = useState({ place, n: 0 });
-  if (visit.place !== place) setVisit({ place, n: visit.n + 1 });
+  // The video the client tapped, while its exercise is on the screen.
+  const place = open === null || finished ? null : `${open}:${at}`;
+  const [tap, setTap] = useState<(VideoTap & { place: string }) | null>(null);
+  if (tap && tap.place !== place) setTap(null);
+  const taps = useRef(0);
+  const videoId = exercise?.videoId ?? null;
+  const onPlay = useCallback(() => {
+    const n = ++taps.current;
+    if (place && videoId) setTap((now) => now ?? { id: videoId, n, place });
+  }, [place, videoId]);
+  const onQuiet = useCallback(() => setTap(null), []);
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") setTap(null);
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    return () => document.removeEventListener("visibilitychange", onHidden);
+  }, []);
 
   const running = open !== null && !finished && session?.since != null;
   const { requestWakeLock } = useWakeLock(running);
@@ -120,23 +136,23 @@ export default function Deck({
           saved={saved}
           pain={pain}
           failed={failed}
+          tapped={tap !== null}
+          onPlay={onPlay}
+          onQuiet={onQuiet}
           finished={finished?.entry ?? null}
           onFinished={(entry) => setFinished({ entry, session })}
-          onMoving={setMoving}
           onGesture={requestWakeLock}
           onClose={onClose}
         />
       )}
       <DeckPlayer
-        // What Alişan skipped shows its picture only.
-        videoId={(!exercise?.off && exercise?.videoId) || null}
-        warmId={warmId}
-        visit={visit.n}
-        open={open !== null && !finished}
-        moving={moving}
+        tap={tap}
+        // A day that is open already (a reload) most likely starts where it stands.
+        warmId={(open !== null && !exercise?.off && videoId) || warmId}
         vertical={exercise?.vertical ?? false}
         title={exercise?.name ?? ""}
         onFailed={onFailed}
+        onGiveUp={onQuiet}
       />
     </div>
   );
@@ -154,9 +170,11 @@ function DeckBody({
   saved,
   pain,
   failed,
+  tapped,
+  onPlay,
+  onQuiet,
   finished,
   onFinished,
-  onMoving,
   onGesture,
   onClose,
 }: {
@@ -171,16 +189,25 @@ function DeckBody({
   saved: boolean;
   pain: PainDesk | null;
   failed: ReadonlySet<string>;
+  /** The exercise's video was tapped and may play. */
+  tapped: boolean;
+  onPlay: () => void;
+  /** No video any more, and the still is back. */
+  onQuiet: () => void;
   finished: WorkoutLogEntry | null;
   onFinished: (entry: WorkoutLogEntry) => void;
-  onMoving: (moving: boolean) => void;
   onGesture: () => void;
   onClose: () => void;
 }) {
   const { act, clock, finish } = workouts;
-  const [sheet, setSheet] = useState<
-    { kind: "all" | "finish" } | { kind: "steps"; key: string } | { kind: "pain"; position: number; words: boolean } | null
-  >(null);
+  const [sheet, showSheet] = useState<OpenSheet | null>(null);
+  const setSheet = useCallback(
+    (next: OpenSheet | null) => {
+      if (next) onQuiet();
+      showSheet(next);
+    },
+    [onQuiet],
+  );
   /** The line over the button; `undo` is the exercise that was just skipped. */
   const [toast, setToast] = useState<{ text: string; undo: number | null } | null>(null);
   const at = session.at;
@@ -192,7 +219,7 @@ function DeckBody({
     return all.filter((r, i) => all.findIndex((o) => o.id === r.id) === i);
   }, [hurts]);
   const positionOf = useCallback((key: string) => day.exercises.findIndex((e) => e.key === key), [day]);
-  const onHurts = useCallback((key: string) => setSheet({ kind: "pain", position: positionOf(key), words: false }), [positionOf]);
+  const onHurts = useCallback((key: string) => setSheet({ kind: "pain", position: positionOf(key), words: false }), [positionOf, setSheet]);
   const onFine = useCallback(
     (key: string) => {
       const before = hurts[positionOf(key)]?.before;
@@ -204,8 +231,8 @@ function DeckBody({
   );
 
   const go = useCallback((position: number) => void act(dayIndex, { type: "go", position }), [act, dayIndex]);
-  const { ref: pagerRef, onScroll, onTouch } = usePager({ at, count: day.exercises.length, onSwipe: go, onMoving });
-  const onAllSteps = useCallback((key: string) => setSheet({ kind: "steps", key }), []);
+  const pagerRef = usePager({ at, count: day.exercises.length, onStep: go, onMove: onQuiet });
+  const onAllSteps = useCallback((key: string) => setSheet({ kind: "steps", key }), [setSheet]);
 
   const counting = open && session.timer != null && session.timer.since !== null;
   useEffect(() => {
@@ -330,24 +357,26 @@ function DeckBody({
         />
 
         <div className={styles.main}>
-          <div ref={pagerRef} className={styles.pager} onScroll={onScroll} onPointerDown={onTouch} onWheel={onTouch} data-twa-pager>
-            {day.exercises.map((exercise, i) =>
-              Math.abs(i - at) <= 1 ? (
-                <DeckPage
-                  key={exercise.key}
-                  lang={lang}
-                  exercise={exercise}
-                  ask={asks[i]}
-                  current={i === at}
-                  failed={exercise.videoId !== null && failed.has(exercise.videoId)}
-                  onAllSteps={onAllSteps}
-                  pain={hurts[i]}
-                  onHurts={pain?.asks ? onHurts : undefined}
-                  onFine={pain?.asks ? onFine : undefined}
-                />
-              ) : (
-                <section key={exercise.key} aria-hidden className={styles.page} />
-              ),
+          <div ref={pagerRef} className={styles.pager} style={{ "--at": at } as CSSProperties} data-twa-pager>
+            {day.exercises.map(
+              (exercise, i) =>
+                Math.abs(i - at) <= 1 && (
+                  <DeckPage
+                    key={exercise.key}
+                    lang={lang}
+                    exercise={exercise}
+                    ask={asks[i]}
+                    position={i}
+                    current={i === at}
+                    loading={i === at && tapped}
+                    failed={exercise.videoId !== null && failed.has(exercise.videoId)}
+                    onPlay={onPlay}
+                    onAllSteps={onAllSteps}
+                    pain={hurts[i]}
+                    onHurts={pain?.asks ? onHurts : undefined}
+                    onFine={pain?.asks ? onFine : undefined}
+                  />
+                ),
             )}
           </div>
           <DeckDock

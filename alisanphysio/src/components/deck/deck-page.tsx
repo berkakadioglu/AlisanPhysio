@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * One exercise of the deck: its still (the player appears over exactly this
- * place), the name, the dose in large numbers, the purpose and the cues. A
- * vertical video stands at the left with the name and the dose beside it.
+ * One exercise of the deck: its still with a play button (the player appears
+ * over exactly this place once the video plays), the name, the dose in large
+ * numbers, the purpose and the cues. A vertical video stands at the left with
+ * the name and the dose beside it.
  */
-import { memo, useMemo } from "react";
+import { memo, useMemo, type CSSProperties } from "react";
+import { Play } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import type { PainReport } from "@/lib/pain";
 import type { ViewExercise } from "@/lib/programme-view";
@@ -68,8 +70,11 @@ function DeckPage({
   lang,
   exercise,
   ask,
+  position,
   current,
+  loading,
   failed,
+  onPlay,
   onAllSteps,
   pain,
   onHurts,
@@ -78,10 +83,15 @@ function DeckPage({
   lang: Lang;
   exercise: ViewExercise;
   ask: ExerciseAsk;
+  /** Its place in the row of pages. */
+  position: number;
   /** The exercise on the screen; its neighbours are drawn too, but can't be reached. */
   current: boolean;
+  /** Its video was tapped and is on its way. */
+  loading: boolean;
   /** Its video can't play inside another page. */
   failed: boolean;
+  onPlay: () => void;
   onAllSteps: (key: string) => void;
   /** Null on the private link page. */
   pain: ExercisePain | null;
@@ -108,6 +118,7 @@ function DeckPage({
       aria-hidden={!current || undefined}
       inert={!current}
       className={styles.page}
+      style={{ "--i": position } as CSSProperties}
       data-twa-tall={tall || undefined}
       data-twa-off={ask.off || undefined}
       data-twa-page
@@ -115,6 +126,22 @@ function DeckPage({
       <div className={styles.stage}>
         <div className={styles.picture}>
           <Still videoId={exercise.videoId} vertical={tall} size="large" name={exercise.name} />
+          {/* What Alişan skipped shows its picture only. */}
+          {exercise.videoId && !failed && !exercise.off && (
+            <button
+              type="button"
+              onClick={onPlay}
+              aria-label={t(lang, loading ? "deck.videoLoading" : "deck.playVideo")}
+              aria-busy={loading || undefined}
+              className={styles.play}
+              data-twa-loading={loading || undefined}
+              data-twa-play
+            >
+              <i aria-hidden>
+                <Play strokeWidth={0} fill="currentColor" />
+              </i>
+            </button>
+          )}
           {failed && exercise.videoId && (
             <a href={youtubeWatchUrl(exercise.videoId)} target="_blank" rel="noopener noreferrer" className={styles.outside}>
               {t(lang, "deck.openYouTube")}

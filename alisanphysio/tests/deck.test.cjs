@@ -187,6 +187,28 @@ test("ONE player for the whole visit, muted, asked for nothing but the origin; t
   assert.match(read("components/deck/deck-page.tsx"), /youtubeWatchUrl\([\s\S]*deck\.openYouTube/);
 });
 
+test("a video starts with the client's tap only, and everything else ends it", () => {
+  const deck = read("components/deck/deck.tsx");
+  assert.equal(deck.match(/\bsetTap\(\(now\) =>/g).length, 1, "one way in: the tap on the still");
+  assert.match(deck, /if \(tap && tap\.place !== place\) setTap\(null\);/, "another exercise, the days, the last screen");
+  assert.match(deck, /if \(next\) onQuiet\(\);\s*showSheet\(next\);/, "any sheet");
+  assert.equal(deck.match(/\bshowSheet\(/g).length, 1, "and there is no other way to open one");
+  assert.match(deck, /usePager\(\{[^}]*onMove: onQuiet \}\)/, "a finger that begins to swipe");
+  assert.match(deck, /visibilityState === "hidden"\) setTap\(null\)/, "the page in the background");
+  const player = read("components/deck/deck-player.tsx");
+  assert.equal(player.match(/\.start\(/g).length, 1);
+  assert.match(player, /if \(!tap\) \{\s*linkRef\.current\?\.stop\(\);/);
+
+  const { default: DeckPage } = require("../src/components/deck/deck-page.tsx");
+  const [day] = viewDays([{ title: "A", exercises: [raw("a", `https://youtu.be/${V}`), raw("b", null)] }], "en");
+  const html = (exercise, more = {}) =>
+    renderToString(React.createElement(DeckPage, { lang: "en", exercise, ask: W.exerciseAsk(exercise), position: 0, current: true, loading: false, failed: false, onPlay() {}, onAllSteps() {}, pain: null, ...more }));
+  assert.match(html(day.exercises[0]), /<button[^>]*aria-label="Play the video"/);
+  assert.match(html(day.exercises[0], { loading: true }), /aria-label="The video is loading" aria-busy="true"/);
+  for (const [why, out] of [["no video", html(day.exercises[1])], ["can't play here", html(day.exercises[0], { failed: true })], ["skipped by Alişan", html({ ...day.exercises[0], off: true })]])
+    assert.doesNotMatch(out, /data-twa-play/, why);
+});
+
 test("the deck calms down when the phone asks for less motion, and uses the theme's colours only", () => {
   const css = read("components/deck/deck.module.css");
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.deck,\s*\.deck \* \{\s*animation: none !important;\s*transition: none !important;/);

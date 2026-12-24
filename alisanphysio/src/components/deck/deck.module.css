@@ -195,7 +195,6 @@
   scrollbar-width: none;
 }
 .rail::-webkit-scrollbar,
-.pager::-webkit-scrollbar,
 .text::-webkit-scrollbar {
   display: none;
 }
@@ -370,26 +369,31 @@
   display: flex;
   flex-direction: column;
 }
+/* The pages lie side by side: page --i stands --i minus --at widths from here.
+   use-pager.ts sets --at (always a whole number) and, under a finger, --dx. */
 .pager {
+  --dx: 0px;
+  position: relative;
   flex: 1;
   min-height: 0;
-  display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+  overflow: hidden;
+}
+/* Sideways is ours, up and down is the text's: also on every button in here. */
+.pager,
+.deck .pager * {
+  touch-action: pan-y;
 }
 .page {
-  position: relative;
-  flex: 0 0 100%;
-  min-width: 0;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
   contain: layout paint;
+  transform: translate3d(calc((var(--i) - var(--at)) * 100% + var(--dx)), 0, 0);
+}
+/* lib/pager's MOVE_MS */
+.pager[data-twa-moving] .page {
+  transition: transform 0.28s var(--e);
 }
 .stage {
   flex: none;
@@ -422,6 +426,54 @@
 .page[data-twa-off] .beside,
 .page[data-twa-off] .column > :not([data-twa-note]) {
   opacity: 0.45;
+}
+/* The whole still is the button. */
+.play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+.deck .play:focus-visible {
+  outline-offset: -5px;
+}
+.play i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--video-tile) 80%, transparent);
+  color: var(--video-tile-fg);
+  transition: transform 0.15s;
+}
+.play:active i {
+  transform: scale(0.92);
+}
+.play svg {
+  width: 32px;
+  height: 32px;
+  margin-left: 5px;
+  transition: opacity 0.2s;
+}
+.play[data-twa-loading] svg {
+  opacity: 0.45;
+}
+.play[data-twa-loading] i::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 3px solid transparent;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .outside {
   position: absolute;

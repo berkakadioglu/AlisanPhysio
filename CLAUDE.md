@@ -164,7 +164,12 @@ subdirectory — run all commands from there.
   sending it twice is harmless. What was ticked is never thrown away, also not
   when Alişan changed the day meanwhile (`lib/workout-keep.ts`).
 - **One player.** A workout has a single YouTube iframe that changes its video;
-  never one per exercise. Sounds and playing start from the client's tap.
+  never one per exercise. A video plays only from the client's tap until the next
+  thing happens (swipe, sheet, days, background), and every start is muted, so
+  their music goes on. Nothing of ours is ever drawn over YouTube's player.
+- **One swipe, one exercise.** The pages are moved by `use-pager.ts` (a whole
+  number plus the finger), not by a scroll position, so they can't rest between
+  two; what a gesture means is decided in `lib/pager.ts`.
 - **Pain reports are health data:** only the client and staff may read them, and
   they never appear in a link preview, a PDF or a shared link.
 - **New code must survive an older database** (the maintainer runs migrations by
