@@ -114,7 +114,6 @@ const en: Dict = {
   "ed.row.playVideo": "Play the video for {name}",
   "ed.row.duplicateShort": "Already in this day",
   "ed.row.exercise": "Exercise",
-  "ed.row.saveToLibrary": "Also save this to my library for reuse",
   "ed.row.prescription": "Prescription",
   "ed.row.sets": "Sets",
   "ed.row.setsMore": "More than 5 sets",
@@ -152,10 +151,6 @@ const en: Dict = {
   "ed.add.inDay": "In this day",
   "ed.add.added": "Added {name}",
   "ed.chip.eachSide": "each side",
-  "ed.chip.eachLeg": "each leg",
-  "ed.chip.secHold": "sec hold",
-  "ed.chip.toFailure": "to failure",
-  "ed.chip.amrap": "AMRAP",
   // [i18n:saved-days:en]
   "ed.dose.reps": "reps",
   "ed.dose.sec": "sec",
@@ -189,7 +184,6 @@ const en: Dict = {
   "ed.video.toLibraryInstead": "Save to the library instead",
   "ed.video.saving": "Saving to the library…",
   "ed.video.libraryError": "The library couldn't be updated, so nothing was saved. Please try again.",
-  "ed.video.undone": "Video change undone",
   // Prompt 4 B: a linked entry that already has a video.
   "ed.video.changeLabel": "Change video",
   "ed.video.changeHintClient": "Paste a link, then choose: replace it in the library or use it only for this client.",
@@ -237,7 +231,6 @@ const en: Dict = {
   "np.moveUp": "Move {name} up",
   "np.moveDown": "Move {name} down",
   "np.remove": "Remove {name}",
-  "np.pickedAs": "{name}: Day {n}",
   "np.missing": "Some saved days were not found (they may have been deleted). The editor opened with the ones that still exist.",
   "sd.addDays": "Add {days}",
   "ed.toast.insertedMany": "{count} saved days added as Days {from}–{to}",
@@ -297,7 +290,6 @@ const en: Dict = {
   "sd.insertTitle": "Insert saved days",
   "sd.insertSubtitle": "Copies are added as new last days, in the order you pick them. Your existing days stay as they are.",
   "sd.addAsDay": "Add as Day {n}",
-  "sd.selectHint": "Choose a saved day to see its exercises.",
   "sd.insertEmpty": "You don’t have any saved days yet. Save a day from any programme, or create one in Saved days.",
   "sd.goToSavedDays": "Go to Saved days",
   "sd.newTab": "(opens in a new tab)",
@@ -335,7 +327,6 @@ const en: Dict = {
   "sd.updatedToast": "Updated “{name}”",
   "sd.updateUndone": "Update undone",
   "sd.updateError": "The saved day couldn’t be updated. Please try again.",
-  "sd.updateGone": "“{name}” is no longer in Saved days, so it can’t be updated.",
   "sd.needsMigration22": "This needs a database update (migration 0022) that hasn’t been applied yet.",
   // ---- Library sync from the programme editor ----
   "lib.sync.add": "Add to library",
@@ -368,7 +359,6 @@ const en: Dict = {
   "nutrition.error": "Could not change nutrition access. Please try again.",
   "requests.biggestExpectation": "What is your biggest expectation from me?",
 
-  "editor.dayName": "Training day name",
   "editor.ungrouped": "Additional training",
   "catalog.heading": "Programmes",
   "catalog.create": "New programme",
@@ -615,9 +605,7 @@ const en: Dict = {
   "cat.all": "All",
   "cat.add": "Add category",
   "cat.namePlaceholder": "Category name",
-  "cat.create": "Add",
   "cat.rename": "Rename",
-  "cat.renameHeading": "Rename category",
   "cat.save": "Save",
   "cat.delete": "Delete category",
   "cat.confirmDelete":
@@ -736,7 +724,6 @@ const en: Dict = {
   // Measurement optional-field hints
 
   // BMI classification (WHO) — category names + neutral one-liners
-  "bmi.title": "Body Mass Index",
   "bmi.value": "BMI {value}",
   "bmi.underweight": "Below the reference range",
   "bmi.normal": "Within the reference range",
@@ -847,8 +834,6 @@ const en: Dict = {
   "food.filterTracked": "Nutrition tracked",
   "food.filterMissing": "Nutrition missing",
   "food.filterMissingEquivalent": "Gram equivalent missing",
-  "food.name": "Name",
-  "food.defaultPortion": "Default portion",
   "food.defaultPortionPlaceholder": "e.g. 1 cup, 150 g",
   "food.servingDetails": "Serving used for nutrition",
   "food.servingQty": "Serving quantity",
@@ -895,9 +880,7 @@ const en: Dict = {
   "nutri.editSubtitle": "Author {name}'s current nutrition plan.",
   "nutri.notes": "General notes",
   "nutri.notesPlaceholder": "Overall guidance — hydration, timing, anything…",
-  "nutri.meals": "Meals",
   "nutri.mealLabel": "Meal {n}",
-  "nutri.mealTitle": "Meal name",
   "nutri.mealTitlePlaceholder": "e.g. Breakfast, Lunch…",
   "nutri.presetsLabel": "Quick pick",
   "nutri.addMeal": "Add meal",
@@ -906,10 +889,8 @@ const en: Dict = {
   "nutri.moveMealUp": "Move meal up",
   "nutri.moveMealDown": "Move meal down",
   "nutri.confirmDeleteMeal": "Delete this meal and its foods?",
-  "nutri.portion": "Portion",
   "nutri.itemNote": "Note (optional)",
   "nutri.saveToFoodLibrary": "Also save this to the food library",
-  "nutri.noMeals": "No meals yet — add one to start the plan.",
   "nutri.save": "Save plan",
   "nutri.deletePlan": "Delete plan",
   "nutri.confirmDeletePlan":
@@ -969,13 +950,11 @@ const en: Dict = {
   "toast.nutritionDeleted": "Nutrition plan deleted",
 
   // Nutrition — client-facing
-  "nutriClient.emptyHint": "Alişan will add one if it's part of your plan.",
   "nutriClient.heading": "Nutrition",
   "nutriClient.emptyFull": "You don't have a nutrition plan yet.",
   "nutriClient.emptyFullHint":
     "Alişan will add one when it's part of your plan.",
   "nutriClient.notesFrom": "Notes from Alişan",
-  "nutriClient.viewPlan": "View plan",
   "nutriClient.eyebrow": "Your nutrition",
   "nutriClient.dailySummary": "Daily nutrition",
   "nutriClient.dailyTotal": "Daily total",
@@ -1518,7 +1497,6 @@ const tr: Dict = {
   "ed.row.playVideo": "{name} videosunu oynat",
   "ed.row.duplicateShort": "Bu günde zaten var",
   "ed.row.exercise": "Egzersiz",
-  "ed.row.saveToLibrary": "Tekrar kullanmak için kütüphaneme de kaydet",
   "ed.row.prescription": "Egzersiz dozu",
   "ed.row.sets": "Set",
   "ed.row.setsMore": "5'ten fazla set",
@@ -1556,10 +1534,6 @@ const tr: Dict = {
   "ed.add.inDay": "Bu günde var",
   "ed.add.added": "{name} eklendi",
   "ed.chip.eachSide": "her iki taraf",
-  "ed.chip.eachLeg": "her bacak",
-  "ed.chip.secHold": "sn bekleme",
-  "ed.chip.toFailure": "tükenene kadar",
-  "ed.chip.amrap": "AMRAP",
   // [i18n:saved-days:tr]
   "ed.dose.reps": "tekrar",
   "ed.dose.sec": "sn",
@@ -1593,7 +1567,6 @@ const tr: Dict = {
   "ed.video.toLibraryInstead": "Bunun yerine kütüphaneye kaydet",
   "ed.video.saving": "Kütüphaneye kaydediliyor…",
   "ed.video.libraryError": "Kütüphane güncellenemedi, hiçbir şey kaydedilmedi. Lütfen tekrar deneyin.",
-  "ed.video.undone": "Video değişikliği geri alındı",
   "ed.video.changeLabel": "Videoyu değiştir",
   "ed.video.changeHintClient": "Bir bağlantı yapıştırın, sonra seçin: kütüphanede değiştirin ya da yalnızca bu danışan için kullanın.",
   "ed.video.changeHintProgramme": "Bir bağlantı yapıştırın, sonra seçin: kütüphanede değiştirin ya da yalnızca bu program için kullanın.",
@@ -1640,7 +1613,6 @@ const tr: Dict = {
   "np.moveUp": "{name} yukarı taşı",
   "np.moveDown": "{name} aşağı taşı",
   "np.remove": "{name} kaldır",
-  "np.pickedAs": "{name}: {n}. Gün",
   "np.missing": "Bazı kayıtlı günler bulunamadı (silinmiş olabilirler). Editör, hâlâ mevcut olanlarla açıldı.",
   "sd.addDays": "{days} ekle",
   "ed.toast.insertedMany": "{count} kayıtlı gün {from}–{to}. günler olarak eklendi",
@@ -1700,7 +1672,6 @@ const tr: Dict = {
   "sd.insertTitle": "Kayıtlı günler ekle",
   "sd.insertSubtitle": "Kopyalar, seçtiğiniz sırayla yeni son günler olarak eklenir. Mevcut günleriniz olduğu gibi kalır.",
   "sd.addAsDay": "{n}. Gün olarak ekle",
-  "sd.selectHint": "Egzersizlerini görmek için bir kayıtlı gün seçin.",
   "sd.insertEmpty": "Henüz kayıtlı gününüz yok. Herhangi bir programdan bir günü kaydedin ya da Kayıtlı günler’de yeni bir tane oluşturun.",
   "sd.goToSavedDays": "Kayıtlı günlere git",
   "sd.newTab": "(yeni sekmede açılır)",
@@ -1738,7 +1709,6 @@ const tr: Dict = {
   "sd.updatedToast": "“{name}” güncellendi",
   "sd.updateUndone": "Güncelleme geri alındı",
   "sd.updateError": "Kayıtlı gün güncellenemedi. Lütfen tekrar deneyin.",
-  "sd.updateGone": "“{name}” artık Kayıtlı günler’de değil, bu yüzden güncellenemiyor.",
   "sd.needsMigration22": "Bu işlem henüz uygulanmamış bir veritabanı güncellemesi (0022) gerektiriyor.",
   // ---- Program düzenleyicisinden kütüphane güncelleme ----
   "lib.sync.add": "Kütüphaneye ekle",
@@ -1771,7 +1741,6 @@ const tr: Dict = {
   "nutrition.error": "Beslenme erişimi değiştirilemedi. Lütfen tekrar deneyin.",
   "requests.biggestExpectation": "Benden en büyük beklentin ne?",
 
-  "editor.dayName": "Antrenman günü adı",
   "editor.ungrouped": "Ek antrenman",
   "catalog.heading": "Programlar",
   "catalog.create": "Yeni program",
@@ -2018,9 +1987,7 @@ const tr: Dict = {
   "cat.all": "Tümü",
   "cat.add": "Kategori ekle",
   "cat.namePlaceholder": "Kategori adı",
-  "cat.create": "Ekle",
   "cat.rename": "Yeniden adlandır",
-  "cat.renameHeading": "Kategoriyi yeniden adlandır",
   "cat.save": "Kaydet",
   "cat.delete": "Kategoriyi sil",
   "cat.confirmDelete":
@@ -2140,7 +2107,6 @@ const tr: Dict = {
   // Measurement optional-field hints
 
   // BMI classification (WHO) — category names + neutral one-liners
-  "bmi.title": "Vücut Kitle İndeksi",
   "bmi.value": "VKİ {value}",
   "bmi.underweight": "Referans aralığının altında",
   "bmi.normal": "Referans aralığında",
@@ -2251,8 +2217,6 @@ const tr: Dict = {
   "food.filterTracked": "Besin değerleri kayıtlı",
   "food.filterMissing": "Besin değerleri eksik",
   "food.filterMissingEquivalent": "Gram karşılığı eksik",
-  "food.name": "Ad",
-  "food.defaultPortion": "Varsayılan porsiyon",
   "food.defaultPortionPlaceholder": "örn. 1 su bardağı, 150 g",
   "food.servingDetails": "Besin değerlerinin ait olduğu porsiyon",
   "food.servingQty": "Porsiyon miktarı",
@@ -2300,9 +2264,7 @@ const tr: Dict = {
   "nutri.notes": "Genel notlar",
   "nutri.notesPlaceholder":
     "Genel öneriler — su tüketimi, zamanlama, aklınıza gelen her şey…",
-  "nutri.meals": "Öğünler",
   "nutri.mealLabel": "{n}. Öğün",
-  "nutri.mealTitle": "Öğün adı",
   "nutri.mealTitlePlaceholder": "örn. Kahvaltı, Öğle…",
   "nutri.presetsLabel": "Hızlı seç",
   "nutri.addMeal": "Öğün ekle",
@@ -2311,10 +2273,8 @@ const tr: Dict = {
   "nutri.moveMealUp": "Öğünü yukarı taşı",
   "nutri.moveMealDown": "Öğünü aşağı taşı",
   "nutri.confirmDeleteMeal": "Bu öğün ve besinleri silinsin mi?",
-  "nutri.portion": "Porsiyon",
   "nutri.itemNote": "Not (isteğe bağlı)",
   "nutri.saveToFoodLibrary": "Bunu besin kütüphanesine de kaydet",
-  "nutri.noMeals": "Henüz öğün yok — plana başlamak için bir tane ekleyin.",
   "nutri.save": "Planı kaydet",
   "nutri.deletePlan": "Planı sil",
   "nutri.confirmDeletePlan":
@@ -2374,13 +2334,11 @@ const tr: Dict = {
   "toast.nutritionDeleted": "Beslenme planı silindi",
 
   // Nutrition — client-facing
-  "nutriClient.emptyHint": "Planınızın parçasıysa Alişan bir tane ekleyecek.",
   "nutriClient.heading": "Beslenme",
   "nutriClient.emptyFull": "Henüz bir beslenme planın yok.",
   "nutriClient.emptyFullHint":
     "Planının parçası olduğunda Alişan bir tane ekleyecek.",
   "nutriClient.notesFrom": "Alişan'dan notlar",
-  "nutriClient.viewPlan": "Planı gör",
   "nutriClient.eyebrow": "Beslenmen",
   "nutriClient.dailySummary": "Günlük beslenme",
   "nutriClient.dailyTotal": "Günlük toplam",

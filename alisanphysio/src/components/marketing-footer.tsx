@@ -14,13 +14,7 @@ import styles from "@/components/home/site.module.css";
  * have a URL (SOCIAL_LINKS in lib/brand.ts; an empty one is not rendered),
  * then the service note and the studio credit.
  */
-export default function MarketingFooter({
-  lang,
-  prefetch = true,
-}: {
-  lang: Lang;
-  prefetch?: boolean;
-}) {
+export default function MarketingFooter({ lang }: { lang: Lang }) {
   const copy = MARKETING.footer;
   const social = (Object.keys(copy.socialNames) as (keyof typeof copy.socialNames)[])
     .map((key) => ({ key, name: copy.socialNames[key], href: SOCIAL_LINKS[key].trim() }))
@@ -37,7 +31,7 @@ export default function MarketingFooter({
         </span>
         <nav aria-label={marketingText(lang, copy.navLabel)}>
           {copy.links.map((link) => (
-            <Link key={link.href} href={link.href} prefetch={prefetch}>
+            <Link key={link.href} href={link.href}>
               {marketingText(lang, link.label)}
             </Link>
           ))}

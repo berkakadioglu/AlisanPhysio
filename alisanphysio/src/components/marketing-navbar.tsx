@@ -17,7 +17,7 @@ const loadPanel = () => import("@/components/site/sign-in-panel");
 type Panel = Awaited<ReturnType<typeof loadPanel>>["default"];
 
 /**
- * The header of the live public pages (/demo has its own). The khaki pill is
+ * The header of the live public pages. The khaki pill is
  * the clients' door and always there: signed out it opens the sign-in panel
  * (without the page's script it is a link to /login), signed in it leads to
  * their program. Up to 980 px the links, language and theme move into a menu

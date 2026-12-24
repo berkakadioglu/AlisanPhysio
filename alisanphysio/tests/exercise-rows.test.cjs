@@ -5,7 +5,6 @@ const assert = require("node:assert/strict");
 const {
   doseParts,
   doseText,
-  appendChip,
   moveItem,
   dropIndex,
   dragTarget,
@@ -17,8 +16,8 @@ const {
   videoSource,
   foldSearch,
 } = require("../src/app/admin/editor/dose.ts");
-const { t } = require("../src/lib/i18n.ts");
 
+const { t } = require("../src/lib/i18n.ts");
 const LONG = "8 reps each side · 3–5 sec hold";
 const V = "dQw4w9WgXcQ";
 const W = "SCVCLChPQFY";
@@ -50,39 +49,6 @@ test("dose pill: reps only, and nothing at all", () => {
   assert.deepEqual(doseParts(null, null, "en"), { sets: null, rest: "" });
   assert.deepEqual(doseParts(null, "  ", "tr"), { sets: null, rest: "" });
   assert.equal(doseText(doseParts(null, null, "en")), "");
-});
-
-test("appendChip: one separating space, never doubled", () => {
-  assert.equal(appendChip("3–5", "sec hold"), "3–5 sec hold");
-  assert.equal(appendChip("3–5 ", "sec hold"), "3–5 sec hold");
-  assert.equal(appendChip("8–12  \t", "each side"), "8–12 each side");
-  assert.equal(appendChip("", "AMRAP"), "AMRAP");
-  assert.equal(appendChip(null, "each leg"), "each leg");
-  assert.equal(appendChip("   ", "to failure"), "to failure");
-  assert.equal(appendChip("8 reps", " each side "), "8 reps each side");
-  assert.equal(appendChip("8 reps · 3–5", "sec hold"), "8 reps · 3–5 sec hold");
-});
-
-test("appendChip: the same chip twice in a row is not repeated", () => {
-  assert.equal(appendChip("8 each side", "each side"), "8 each side");
-  assert.equal(appendChip("8 Each Side", "each side"), "8 Each Side");
-  assert.equal(appendChip("AMRAP", "AMRAP"), "AMRAP");
-  // Only a whole-word suffix counts.
-  assert.equal(appendChip("8 reps-each side", "each side"), "8 reps-each side each side");
-  assert.equal(appendChip("8 each side", "sec hold"), "8 each side sec hold");
-});
-
-test("appendChip: Turkish chip text from i18n", () => {
-  const sn = t("tr", "ed.chip.secHold");
-  assert.equal(appendChip("3–5", sn), `3–5 ${sn}`);
-  for (const k of ["eachSide", "eachLeg", "secHold", "toFailure", "amrap"]) {
-    const en = t("en", `ed.chip.${k}`);
-    const tr = t("tr", `ed.chip.${k}`);
-    assert.ok(en && en !== `ed.chip.${k}`, `en ${k}`);
-    assert.ok(tr && tr !== `ed.chip.${k}`, `tr ${k}`);
-  }
-  assert.equal(t("en", "ed.chip.eachSide"), "each side");
-  assert.equal(t("tr", "ed.chip.eachSide"), "her iki taraf");
 });
 
 test("moveItem moves one item and returns the same array for no-ops", () => {

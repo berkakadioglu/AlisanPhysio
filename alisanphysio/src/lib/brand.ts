@@ -40,10 +40,7 @@ export function coachWhatsAppUrl(text: string, number: string = COACH_WHATSAPP):
   return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
 
-/**
- * Public pages that search engines may index (sitemap + canonical links).
- * /demo is not here: it stays reachable by URL but is noindex.
- */
+/** Public pages that search engines may index (sitemap + canonical links). */
 export const INDEXABLE_PATHS = [
   "/",
   "/assessment",

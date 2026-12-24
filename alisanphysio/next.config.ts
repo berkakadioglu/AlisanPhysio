@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
     return [
       // The pricing page became the home page's plans band (with the booking).
       { source: "/pricing", destination: "/#plans", permanent: true },
+      // The sample dashboard is gone, but it was linked to: never a 404.
+      ...gone(["/demo"], "/"),
       ...gone(
         ["programme", "past", "upcoming", "availability", "profile"].map((page) => `/dashboard/${page}`),
         "/dashboard",

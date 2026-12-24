@@ -5,7 +5,7 @@ import { parseYouTubeId } from "@/lib/youtube";
 
 /**
  * Pure helpers behind the editor's exercise rows (no React, so the Node tests
- * can load them): the dose pill, the reps quick chips, list reordering, the
+ * can load them): the dose pill, the reps presets, list reordering, the
  * duplicate-in-day check, the video source line and the library search.
  */
 
@@ -131,25 +131,6 @@ export function toggleSide(text: string | null | undefined, lang: Lang): string 
 /** An en dash between numbers for display ("8-12" → "8–12"); the stored text is never changed. */
 export function displayDose(text: string): string {
   return text.replace(/(\d)\s*-\s*(?=\d)/g, "$1–");
-}
-
-/**
- * Append a quick-chip text to the reps field with exactly one separating
- * space ("3–5" + "sec hold" → "3–5 sec hold"). Trailing whitespace is dropped
- * first so there are never double spaces, and a chip already at the end isn't
- * repeated ("8 each side" + "each side" stays as is).
- */
-export function appendChip(reps: string | null, chip: string): string {
-  const base = (reps ?? "").replace(/\s+$/u, "");
-  const text = chip.trim();
-  if (!text) return base;
-  if (!base) return text;
-  if (base.toLowerCase().endsWith(text.toLowerCase())) {
-    const before = base.slice(0, base.length - text.length);
-    // Only a whole-word match counts ("eachside" is not "each side").
-    if (before === "" || /\s$/u.test(before)) return base;
-  }
-  return `${base} ${text}`;
 }
 
 /**

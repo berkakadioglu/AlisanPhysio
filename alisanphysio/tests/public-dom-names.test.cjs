@@ -112,7 +112,6 @@ const ROUTES = {
   "/": () => [app("(marketing)/page.tsx"), {}],
   "/fms": () => [app("(marketing)/fms/layout.tsx"), app("(marketing)/fms/page.tsx"), {}],
   "/assessment": () => [app("(marketing)/assessment/layout.tsx"), app("(marketing)/assessment/page.tsx"), { searchParams: Promise.resolve({}) }],
-  "/demo": () => [app("(marketing)/demo/layout.tsx"), app("(marketing)/demo/page.tsx"), {}],
   "/privacy": () => [app("(marketing)/privacy/layout.tsx"), app("(marketing)/privacy/page.tsx"), {}],
   "/assessment?prep=1": () => [app("(marketing)/assessment/layout.tsx"), app("(marketing)/assessment/page.tsx"), { searchParams: Promise.resolve({ prep: "1" }) }],
 };
@@ -292,7 +291,6 @@ test("the home page order: hero, his name, the month, coach, plan with booking, 
     assert.match(sectionById(html, "plans"), /id="book"/, `${lang}: the booking is part of the plan`);
     assert.doesNotMatch(html, /href="\/pricing/, `${lang}: a link still points at /pricing`);
     assert.doesNotMatch(html, /href="\/assessment/, `${lang}: a public CTA still points at /assessment`);
-    assert.doesNotMatch(html, /href="\/demo/, `${lang}: the home page still links to /demo`);
     // One h1, and no heading level is skipped.
     const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
     assert.equal(levels.filter((level) => level === 1).length, 1, `${lang}: one h1`);
@@ -416,10 +414,7 @@ test("content renders once it exists: portrait, approach, answered questions, so
   assert.equal(BRAND.SOCIAL_LINKS.instagram, "");
 });
 
-test("/demo is noindex and out of the sitemap; /privacy is in it", async () => {
-  const demo = require(path.join(SRC, "app/(marketing)/demo/page.tsx"));
-  const meta = await demo.generateMetadata();
-  assert.deepEqual(meta.robots, { index: false, follow: false });
+test("/privacy is in the sitemap, /demo is not", async () => {
   const urls = require(path.join(SRC, "app/sitemap.ts")).default().map((entry) => entry.url);
   assert.equal(urls.some((u) => u.endsWith("/demo")), false);
   assert.ok(urls.some((u) => u.endsWith("/privacy")));
@@ -428,8 +423,6 @@ test("/demo is noindex and out of the sitemap; /privacy is in it", async () => {
   assert.equal((await privacy.generateMetadata()).title, "Privacy | Train with Alisan");
   request.lang = "tr";
   assert.equal((await privacy.generateMetadata()).title, "Gizlilik | Train with Alisan");
-  // The demo page itself still renders for anyone with the URL.
-  assert.match(await renderRoute("/demo", "en"), /twa-container/);
 });
 
 test("/privacy covers what, why, where, who, how long and deletion, in both languages", async () => {

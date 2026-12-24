@@ -12,7 +12,6 @@ export const AFTER_LOGIN_PATH = "/dashboard";
 /** Public routes that do not require authentication. */
 export const PUBLIC_PATHS = [
   "/",
-  "/demo",
   "/assessment",
   "/fms",
   "/privacy",

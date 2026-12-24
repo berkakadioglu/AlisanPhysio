@@ -8,7 +8,7 @@ import type { MenuViewer } from "@/components/site/phone-menu";
 
 const PORTAL = { visitor: "/login", client: "/dashboard", staff: "/admin" } as const;
 
-/** Auth-aware chrome used only by the live marketing pages, never /demo. */
+/** Auth-aware chrome used only by the live marketing pages. */
 export default async function MarketingSiteFrame({
   children,
   reveal = false,

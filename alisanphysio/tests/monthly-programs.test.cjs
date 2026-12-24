@@ -7,7 +7,6 @@ const path = require("node:path");
 const month = require("../src/lib/month.ts");
 const { editorDays } = require("../src/lib/program-editor-data.ts");
 const { formatMonth, t } = require("../src/lib/i18n.ts");
-const { DEMO_DATA } = require("../src/lib/demo-data.ts");
 
 test("calendar month boundary follows Toronto, not the coach or UTC", () => {
   const now = new Date("2026-10-01T01:00:00Z");
@@ -44,16 +43,8 @@ test("copy is independent and ungrouped exercises survive serialization and relo
   const rows = payload.flatMap((d,i)=>d.exercises.map((e,j)=>({...e,day_id:days[i].id,order_index:j})));
   assert.deepEqual(editorDays(days,rows,"Additional training").flatMap(d=>d.exercises.map(e=>e.name)),["Press","Carry","Row"]);
 });
-test("demo uses named monthly sessions and monthly review copy in both languages", () => {
-  assert.deepEqual(DEMO_DATA.programme.months.map(m => m.range.en), ["July 1–31", "August 1–31", "September 1–30"]);
-  for (const lang of ["en","tr"]) {
-    for (const m of DEMO_DATA.programme.months) for (const d of m.days) assert.doesNotMatch(d.title[lang],/Day \d|\d\. Gün/);
-    assert.doesNotMatch(DEMO_DATA.overview.reviewTitle[lang],/Sunday|pazar/i);
-    assert.match(DEMO_DATA.overview.reviewEyebrow[lang],/Monthly|Aylık/);
-  }
-});
 test("new translated labels exist in both languages", () => {
-  for (const lang of ["en","tr"]) for (const key of ["catalog.create","catalog.assign","editor.dayName","err.programMonthTaken","review.notDue","err.reviewAlreadySubmitted","pdf.notesFrom"]) {
+  for (const lang of ["en","tr"]) for (const key of ["catalog.create","catalog.assign","err.programMonthTaken","review.notDue","err.reviewAlreadySubmitted","pdf.notesFrom"]) {
     assert.notEqual(t(lang,key),key);
   }
 });

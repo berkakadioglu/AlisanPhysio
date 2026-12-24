@@ -14,8 +14,8 @@ subdirectory — run all commands from there.
 
 - **Next.js 16** (App Router, TypeScript, React 19) + **Supabase** (auth +
   Postgres with RLS) + **Tailwind v4**. Deployed on Vercel (root directory =
-  `alisanphysio/`) at https://www.trainwithalisan.com (apex redirects to www;
-  demo at https://www.trainwithalisan.com/demo). The old
+  `alisanphysio/`) at https://www.trainwithalisan.com (apex redirects to www).
+  The old
   https://alisanphysio.vercel.app still works as a secondary address. The
   canonical origin lives in one constant, `SITE_URL` in `lib/brand.ts`.
 - Rendered class names, ids and data attributes on the public site never
@@ -29,9 +29,9 @@ subdirectory — run all commands from there.
     his name, "Your month with Alişan" `#month`, `#coach`, `#plans` with the
     free-call booking inline at `#book`, `#faq`, closing; `/pricing` permanently
     redirects to `/#plans`), the standalone free-call
-    page `/fms` (same `components/free-call-booking.tsx`), the assessment
-    request form, and `/demo` (static sample data from `lib/demo-data.ts`,
-    no database access).
+    page `/fms` (same `components/free-call-booking.tsx`) and the assessment
+    request form. `/demo` is gone but linked to from outside: `next.config.ts`
+    sends it and everything under it to `/`, it must never be a 404.
   - `app/[username]` and `app/[username]/[month]` — a client's own address
     (`trainwithalisan.com/deniz-celik/december-2026`): signed out it is the
     sign-in page, signed in it leads to the program. It answers the same for a
@@ -94,8 +94,7 @@ subdirectory — run all commands from there.
 - **RLS everywhere**, isolating client data: a client reads only their own rows;
   staff get broad access via `is_staff()`. This is the security core.
 - **Public site:** EN/TR home page (free 30-minute call booked inline, no
-  account, visitor's time zone), `/fms`, the assessment request form, and the
-  `/demo` dashboard (still the look of before V3). All words live in
+  account, visitor's time zone), `/fms` and the assessment request form. All words live in
   `lib/marketing-content.ts`, the price once in `MARKETING.pricing`. The
   exercises are drawn on purpose: no YouTube stills there. Content Alişan has
   not delivered (intro video `hero.videoId`, portrait, his approach) is empty and

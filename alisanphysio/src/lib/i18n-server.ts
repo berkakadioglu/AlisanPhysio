@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { LANG_COOKIE, type Lang } from "@/lib/i18n";
 import { resolveLanguagePreference } from "@/lib/language-resolution";
-import { DEMO_REQUEST_HEADER } from "@/lib/demo-route";
+import { getViewer } from "@/lib/viewer";
 
 /**
  * Resolve language before rendering so <html lang>, server content and the
@@ -9,10 +9,7 @@ import { DEMO_REQUEST_HEADER } from "@/lib/demo-route";
  */
 export async function getLang(): Promise<Lang> {
   const requestHeaders = await headers();
-  const isDemo = requestHeaders.get(DEMO_REQUEST_HEADER) === "1";
-  const viewer = isDemo
-    ? null
-    : await (await import("@/lib/viewer")).getViewer();
+  const viewer = await getViewer();
   const store = await cookies();
 
   return resolveLanguagePreference({

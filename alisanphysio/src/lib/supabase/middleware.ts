@@ -2,7 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { PUBLIC_PATHS } from "@/lib/constants";
 import { routeRedirect } from "@/lib/route-access";
-import { DEMO_REQUEST_HEADER } from "@/lib/demo-route";
 import { loginPath } from "@/lib/next-path";
 import { SESSION_COOKIE_OPTIONS } from "@/lib/supabase/session-cookies";
 
@@ -20,11 +19,8 @@ import { SESSION_COOKIE_OPTIONS } from "@/lib/supabase/session-cookies";
  * one, and the renewed cookies go out with every kind of answer, redirects too.
  */
 export async function updateSession(request: NextRequest) {
-  const responseForApp = () => {
-    const forwardedHeaders = new Headers(request.headers);
-    forwardedHeaders.set(DEMO_REQUEST_HEADER, "0");
-    return NextResponse.next({ request: { headers: forwardedHeaders } });
-  };
+  // The page gets the request with a renewed session's cookies in it.
+  const responseForApp = () => NextResponse.next({ request: { headers: new Headers(request.headers) } });
   let supabaseResponse = responseForApp();
 
   const supabase = createServerClient(

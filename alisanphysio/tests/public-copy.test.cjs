@@ -37,11 +37,10 @@ test("titles: the home page is exactly the brand; other public pages are '<Page>
   assert.deepEqual(MARKETING.metadata.homeTitle, { en: "Train with Alisan", tr: "Train with Alisan" });
   assert.equal(pageTitle(fmsCopy("en").book.pageTitle), "Free call | Train with Alisan");
   assert.equal(pageTitle(fmsCopy("tr").book.pageTitle), "Ücretsiz görüşme | Train with Alisan");
-  assert.deepEqual(MARKETING.demo.metadata.title, { en: "Demo | Train with Alisan", tr: "Demo | Train with Alisan" });
   assert.deepEqual(MARKETING.assessment.metaTitle, { en: "Assessment | Train with Alisan", tr: "Değerlendirme | Train with Alisan" });
   assert.equal(pageTitle(MARKETING.privacy.page.en), "Privacy | Train with Alisan");
   assert.equal(pageTitle(MARKETING.privacy.page.tr), "Gizlilik | Train with Alisan");
-  for (const [at, title] of [...strings(MARKETING.demo.metadata.title), ...strings(MARKETING.assessment.metaTitle)]) {
+  for (const [at, title] of strings(MARKETING.assessment.metaTitle)) {
     assert.match(title, / \| Train with Alisan$/, at);
   }
   assert.match(read("app/(marketing)/privacy/page.tsx"), /pageTitle\(marketingText\(lang, MARKETING\.privacy\.page\)\)/);
@@ -76,8 +75,8 @@ test("Turkish on the public funnel speaks as 'sen' (home, booking, assessment fo
 test("the amount is written once, in the pricing config", () => {
   assert.equal(priceLabel(MARKETING.pricing.plans[0].price.en), "CAD 120");
   assert.equal(priceLabel(MARKETING.pricing.plans[0].price.tr), "CAD 120", "prices stay in CAD in Turkish");
-  const { pricing, demo, ...rest } = MARKETING;
-  void pricing; void demo;
+  const { pricing, ...rest } = MARKETING;
+  void pricing;
   assert.deepEqual(strings(rest).filter(([, s]) => /CAD|\b120\b/.test(s)), []);
   // The two facts above the button.
   assert.deepEqual([MARKETING.hero.free, MARKETING.hero.freeNote, MARKETING.hero.priceNote], [
@@ -139,7 +138,6 @@ test("sampleProgramHref: /p/<token> while a token is set, nothing while it is em
 });
 
 test("the public funnel uses Canadian spelling: program, personalized (home, /privacy, booking, assessment)", () => {
-  // The demo is sample dashboard copy and keeps the dashboard's wording.
   const { hero, phone, month, plans, coach, faq, closing, nav, footer, privacy, pricing, assessment } = MARKETING;
   const en = [
     ...strings({ hero, phone, month, plans, coach, faq, closing, nav, footer, privacy, pricing, assessment }),
@@ -149,18 +147,14 @@ test("the public funnel uses Canadian spelling: program, personalized (home, /pr
   assert.deepEqual(en.filter(([, s]) => /programme|personalis/i.test(s)), []);
 });
 
-test("navigation: Your month · Your coach · Plan · Questions, no Demo link; /demo is not indexed", () => {
+test("navigation: Your month · Your coach · Plan · Questions; /demo is gone", () => {
   assert.deepEqual(MARKETING.nav.links.map((l) => l.href), ["/#month", "/#coach", "/#plans", "/#faq"]);
   assert.deepEqual(MARKETING.nav.links.map((l) => l.label.en), ["Your month", "Your coach", "Plan", "Questions"]);
   assert.deepEqual(MARKETING.nav.links.map((l) => l.label.tr), ["Bir ayın", "Koçun", "Plan", "Sorular"]);
   assert.deepEqual([MARKETING.nav.portal.client, MARKETING.nav.portal.staff], [{ en: "My program", tr: "Programım" }, { en: "Admin", tr: "Yönetim" }]);
   assert.deepEqual(MARKETING.footer.links.map((l) => l.href), ["/#plans", "/#book", "/login", "/privacy"]);
-  for (const [at, s] of strings({ nav: MARKETING.nav, footer: MARKETING.footer, hero: MARKETING.hero, plans: MARKETING.plans })) {
-    assert.notEqual(s, "/demo", at);
-  }
-  assert.equal(INDEXABLE_PATHS.includes("/demo"), false);
-  assert.equal(PUBLIC_PATHS.includes("/demo"), true, "the demo stays reachable by URL");
-  assert.match(read("app/(marketing)/demo/page.tsx"), /robots: \{ index: false, follow: false \}/);
+  assert.deepEqual(strings(MARKETING).filter(([, s]) => /\bdemo\b/i.test(s)), []);
+  assert.equal([...INDEXABLE_PATHS, ...PUBLIC_PATHS].includes("/demo"), false);
 });
 
 test("/privacy is a public, indexed page", () => {
@@ -180,7 +174,7 @@ test("/privacy is a public, indexed page", () => {
 
 test("Turkish public copy says 'görüşme', never 'Randevu al'", () => {
   const all = [...strings(MARKETING, "MARKETING"), ...strings(fmsCopy("tr").book, "fms.tr.book")];
-  assert.deepEqual(all.filter(([at, s]) => !at.startsWith("MARKETING.demo") && /randevu al/i.test(s)), []);
+  assert.deepEqual(all.filter(([, s]) => /randevu al/i.test(s)), []);
   assert.deepEqual(MARKETING.nav.book.label, { en: "Book a call", tr: "Görüşme al" });
   assert.deepEqual(MARKETING.hero.primaryCta, { en: "Book a free 30-min call", tr: "Ücretsiz 30 dk görüşme al" });
   const { hero, phone, month, plans, coach, faq, closing, nav, footer } = MARKETING;
